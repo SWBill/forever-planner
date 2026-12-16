@@ -253,6 +253,12 @@ footer{font-size:.8rem;color:var(--muted)}
 .sname2{flex:1;min-width:0;display:flex;flex-wrap:wrap;align-items:baseline;column-gap:2px}
 .sname2 a.wh{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:100%}
 .sname2 .craft{margin-left:4px}
+.scost{font-size:.82rem;color:var(--gold);font-weight:600;margin-left:4px;white-space:nowrap}
+.icost{font-size:.78rem;color:var(--gold);margin-left:6px;white-space:nowrap}
+.costbar{display:flex;flex-wrap:wrap;gap:8px;align-items:baseline;background:var(--gold-soft);border:1px solid color-mix(in srgb,var(--gold) 50%,var(--line));color:var(--gold);border-radius:10px;padding:8px 12px;font-weight:600}
+.costbar .label{color:var(--gold)}
+.cname{margin:8px 0 0}
+.stotal{margin-top:8px;padding-top:8px;border-top:1px solid var(--line);font-size:.9rem;color:var(--gold);font-weight:600;display:flex;gap:8px;align-items:baseline;flex-wrap:wrap}
 /* Collapsible sections */
 .chead{cursor:pointer}
 .ctitle{display:inline-flex;align-items:center;gap:8px;border-radius:6px}
@@ -469,7 +475,7 @@ function blankChar(o){
     faction:"",level:0,levelGoal:60,profs:[blankProf(),blankProf()],firstAid:"",fishing:"",cooking:"",rank:0,rankGoal:0,t:{},notes:"",gear:blankGear(),recipes:{}};
   if(o)for(var k in o)c[k]=o[k];return c;
 }
-function blankAccount(){return {name:"",faction:"",ruleset:"Normal",notes:"",zones:{},recipeSkill:{}}}
+function blankAccount(){return {name:"",faction:"",ruleset:"Normal",notes:"",zones:{},recipeSkill:{},currencies:{}}}
 function normChar(c){
   var b=blankChar();var out={};
   for(var k in b)out[k]=(c&&c[k]!==undefined&&c[k]!==null)?c[k]:b[k];
@@ -490,7 +496,7 @@ function normChar(c){
 }
 function normState(d){
   if(!d||!Array.isArray(d.chars))return null;
-  var a=Object.assign(blankAccount(),d.account||{});if(!a.zones||typeof a.zones!=="object")a.zones={};if(!a.recipeSkill||typeof a.recipeSkill!=="object")a.recipeSkill={};
+  var a=Object.assign(blankAccount(),d.account||{});if(!a.zones||typeof a.zones!=="object")a.zones={};if(!a.recipeSkill||typeof a.recipeSkill!=="object")a.recipeSkill={};if(!a.currencies||typeof a.currencies!=="object")a.currencies={};
   var chars=d.chars.map(normChar);
   return {v:2,example:!!d.example,account:a,chars:chars,sel:chars.some(function(c){return c.id===d.sel})?d.sel:(chars[0]?chars[0].id:null)};
 }
@@ -619,7 +625,7 @@ function zoneInfo(id){
   if(ZONES[id])return {name:ZONES[id][0],type:ZONES[id][1],known:true};
   return {name:"Zone "+id,type:"W",known:false};
 }
-function nameOf(type,id){return NAMES[type+":"+id]||""}
+function nameOf(type,id){return NAMES[type+":"+id]||(type==="currency"&&S&&S.account&&S.account.currencies&&S.account.currencies[id])||""}
 function fallbackName(type,id){return ({item:"Item ",spell:"Spell ",npc:"NPC ",quest:"Quest ",currency:"Currency ",faction:"Faction "}[type]||"")+id}
 function whLink(type,id){
   var n=nameOf(type,id);
@@ -756,13 +762,13 @@ var COLS=["record","order","name","surname","class","race","spec_1","spec_2","ha
   "first_aid","fishing","cooking","honor_rank","honor_rank_goal"];
 var TCOL={};TOGGLE_IDS.forEach(function(id){TCOL[id]=BY_ID[id].name.toLowerCase().replace(/[^a-z0-9]+/g,"_").replace(/^_|_$/g,"")});
 var ACOLS=["notes","faction","ruleset"];
-var GCOLS=["gear_link","gear_sources","gear_have","zone_names","recipes_known","recipe_skills"];
+var GCOLS=["gear_link","gear_sources","gear_have","zone_names","recipes_known","recipe_skills","currency_names"];
 function csvCell(v){v=v==null?"":String(v);return /[",\n\r]/.test(v)?'"'+v.replace(/"/g,'""')+'"':v}
 function toCSV(S){
   var head=COLS.concat(TOGGLE_IDS.map(function(id){return TCOL[id]})).concat(ACOLS).concat(GCOLS);
   var rows=[head];
   var a=S.account;
-  var ar=head.map(function(){return ""});ar[0]="account";ar[2]=a.name;ar[head.indexOf("notes")]=a.notes;ar[head.indexOf("faction")]=a.faction;ar[head.indexOf("ruleset")]=a.ruleset;ar[head.indexOf("zone_names")]=Object.keys(a.zones||{}).length?JSON.stringify(a.zones):"";ar[head.indexOf("recipe_skills")]=Object.keys(a.recipeSkill||{}).length?JSON.stringify(a.recipeSkill):"";
+  var ar=head.map(function(){return ""});ar[0]="account";ar[2]=a.name;ar[head.indexOf("notes")]=a.notes;ar[head.indexOf("faction")]=a.faction;ar[head.indexOf("ruleset")]=a.ruleset;ar[head.indexOf("zone_names")]=Object.keys(a.zones||{}).length?JSON.stringify(a.zones):"";ar[head.indexOf("recipe_skills")]=Object.keys(a.recipeSkill||{}).length?JSON.stringify(a.recipeSkill):"";ar[head.indexOf("currency_names")]=Object.keys(a.currencies||{}).length?JSON.stringify(a.currencies):"";
   rows.push(ar);
   S.chars.forEach(function(c,i){
     var r=["character",i+1,c.name,c.surname,c.cls,c.race,c.spec1,c.spec2,c.hc?"yes":"",c.level,c.levelGoal];
@@ -770,7 +776,7 @@ function toCSV(S){
     r.push(c.firstAid,c.fishing,c.cooking,c.rank,c.rankGoal);
     TOGGLE_IDS.forEach(function(id){r.push(c.t[id]||"")});
     r.push(c.notes,c.race&&RACE[c.race]&&RACE[c.race].faction!=="Both"?"":c.faction,"");
-    r.push(c.gear.link,c.gear.src,c.gear.pieces.filter(function(p){return p.have}).map(function(p){return p.k+":"+p.slot}).join("|"),"",Object.keys(c.recipes).map(function(k){return k+":"+(c.recipes[k]?1:0)}).join("|"),"");
+    r.push(c.gear.link,c.gear.src,c.gear.pieces.filter(function(p){return p.have}).map(function(p){return p.k+":"+p.slot}).join("|"),"",Object.keys(c.recipes).map(function(k){return k+":"+(c.recipes[k]?1:0)}).join("|"),"","");
     rows.push(r);
   });
   return "﻿"+rows.map(function(r){return r.map(csvCell).join(",")}).join("\r\n")+"\r\n";
@@ -797,7 +803,7 @@ function fromCSV(text){
   rows.slice(1).forEach(function(r,n){
     function g(k){var i=idx[k];return i===undefined?"":String(r[i]==null?"":r[i]).trim()}
     var rec=g("record").toLowerCase();
-    if(rec==="account"){acct.name=g("name");acct.notes=g("notes");acct.faction=pickFrom(["Alliance","Horde"],g("faction"))||"";acct.ruleset=pickFrom(["Normal","PvP","Roleplaying","Hardcore"],g("ruleset"))||"Normal";try{var zn=g("zone_names");if(zn)acct.zones=JSON.parse(zn)||{}}catch(e){warnings.push("Saved zone names couldn't be read, so they were skipped.")}try{var rs=g("recipe_skills");if(rs)acct.recipeSkill=JSON.parse(rs)||{}}catch(e){warnings.push("Saved recipe skills couldn't be read, so they were skipped.")}return}
+    if(rec==="account"){acct.name=g("name");acct.notes=g("notes");acct.faction=pickFrom(["Alliance","Horde"],g("faction"))||"";acct.ruleset=pickFrom(["Normal","PvP","Roleplaying","Hardcore"],g("ruleset"))||"Normal";try{var zn=g("zone_names");if(zn)acct.zones=JSON.parse(zn)||{}}catch(e){warnings.push("Saved zone names couldn't be read, so they were skipped.")}try{var rs=g("recipe_skills");if(rs)acct.recipeSkill=JSON.parse(rs)||{}}catch(e){warnings.push("Saved recipe skills couldn't be read, so they were skipped.")}try{var cn=g("currency_names");if(cn)acct.currencies=JSON.parse(cn)||{}}catch(e){warnings.push("Saved currency names couldn't be read, so they were skipped.")}return}
     if(!g("name"))return;
     var line=n+2;
     var cls=pickFrom(CLASS_NAMES,g("class"));if(!cls){warnings.push("Row "+line+": unknown class \""+g("class")+"\", set to Warrior.");cls="Warrior"}
@@ -1149,34 +1155,51 @@ function shopBody(acct,c){
   if(!chars.some(function(x){return x.gear.pieces.length}))return '<div class="panel empty">'+(acct?'No gear plans imported yet.':esc(c.name)+' has no gear plan yet.')+' Import one from Wowhead in the <button class="linkbtn" data-gsub="plan">Gear planner</button>.</div>';
   var L=shoppingList(chars);
   var h='<div class="shophead"><div><h2>'+(acct?esc(S.account.name||"Account")+' shopping list':dot(c.cls)+esc(fullName(c))+'\'s shopping list')+'</h2>'+
-    '<p class="note">'+(L.stops?'<b class="num">'+L.total+'</b> item'+(L.total===1?'':'s')+(L.totalE?' + <b class="num">'+L.totalE+'</b> enchant'+(L.totalE===1?'':'s'):'')+' from <b class="num">'+L.stops+'</b> place'+(L.stops===1?'':'s')+'. Click ✓ when you get a piece. Materials and costs are in the Gear planner.':'Everything is collected.')+'</p></div>'+
+    '<p class="note">'+(L.stops?'<b class="num">'+L.total+'</b> item'+(L.total===1?'':'s')+(L.totalE?' + <b class="num">'+L.totalE+'</b> enchant'+(L.totalE===1?'':'s'):'')+' from <b class="num">'+L.stops+'</b> place'+(L.stops===1?'':'s')+'. Click ✓ when you get a piece. Crafting materials are in the Gear planner.':'Everything is collected.')+'</p></div>'+
     (L.stops?'<button class="btn small" data-act="shopCopy">Copy as text</button>':'')+'</div>';
+  var allCost=sumCosts(L.cats.reduce(function(a,c){return a.concat(c.groups)},[]));
+  if(Object.keys(allCost).length)h+='<div class="costbar"><span class="label">Total cost of everything left</span> '+costHTML(allCost)+'</div>';
   if(ui.shopUndo)h+='<p class="note undo">'+esc(ui.shopUndo.label)+' marked as Have. <button class="linkbtn" data-act="shopUndo">Undo</button></p>';
   if(ui.shopCopyMsg)h+='<p class="note">'+esc(ui.shopCopyMsg)+'</p><textarea id="shopTextOut" class="copyout" readonly hidden></textarea>';
   h+='<div class="cards">';
   L.cats.forEach(function(cat){
+    var catCost=sumCosts(cat.groups);
     h+='<section class="card scard"><h3>'+cat.name+'</h3><ol class="srows">';
     cat.groups.forEach(function(g){
-      h+='<li><div class="sname"><b>'+esc(g.stop.name)+'</b> <span class="scount">'+shortCount(g)+'</span>';
+      h+='<li><div class="sname"><b>'+esc(g.stop.name)+'</b> <span class="scount">'+shortCount(g)+'</span>'+(Object.keys(g.cost).length?' <span class="scost">'+costHTML(g.cost)+'</span>':'');
       h+='</div><ul class="sitems">'+g.entries.sort(function(a,b){return GEAR_SLOTS.indexOf(a.p.slot)-GEAR_SLOTS.indexOf(b.p.slot)}).map(function(e){var p=e.p;
         return '<li'+(p.k==="e"?' class="ench"':'')+'>'+(acct?'<span class="swho">'+dot(e.c.cls)+'</span>':'')+
-          '<span class="sslot">'+esc(p.slot)+(p.k==="e"?' ench':'')+'</span><span class="sname2">'+whLink(p.idType,p.id)+(p.src.t==="craft"?craftLabelHTML(p.src):'')+'</span>'+
+          '<span class="sslot">'+esc(p.slot)+(p.k==="e"?' ench':'')+'</span><span class="sname2">'+whLink(p.idType,p.id)+(p.src.t==="craft"?craftLabelHTML(p.src):'')+(p.src.cost?'<span class="icost">'+moneyHTML(p.src.cost)+'</span>':'')+'</span>'+
           '<button class="stick" data-shave="'+e.c.id+'|'+e.c.gear.pieces.indexOf(p)+'" title="Mark as Have" aria-label="Mark '+esc(p.slot)+' as Have">✓</button></li>'}).join("")+'</ul></li>';
     });
-    h+='</ol></section>';
+    h+='</ol>'+(Object.keys(catCost).length?'<div class="stotal"><span class="label">'+(cat.key==="vendor"?'Total to spend':'Total')+'</span> '+costHTML(catCost)+'</div>'+currencyNamer(catCost):'')+'</section>';
   });
   return h+'</div>';
 }
+/* Wowhead's export gives currencies as numbers. If Wowhead's tooltips haven't supplied a name, ask once and remember it. */
+function currencyNamer(cost){
+  var ids=Object.keys(cost).filter(function(k){return k!=="gold"&&!NAMES["currency:"+k.slice(1)]}).map(function(k){return k.slice(1)});
+  if(!ids.length)return "";
+  return ids.map(function(id){var v=(S.account.currencies||{})[id]||"";
+    return '<div class="zname cname"><label class="note" for="cur-'+id+'">'+(v?'Currency '+id+' is called':'What is currency '+id+' called?')+'</label>'+
+      '<input id="cur-'+id+'" data-curname="'+id+'" value="'+esc(v)+'" placeholder="e.g. Bloodfang Tokens">'+
+      '<a href="'+WH+'currency='+id+'" target="_blank" rel="noopener">Look it up</a></div>'}).join("");
+}
+/* Add up costs (gold in copper, other currencies by id) across groups */
+function sumCosts(groups){var t={};groups.forEach(function(g){Object.keys(g.cost).forEach(function(k){t[k]=(t[k]||0)+g.cost[k]})});return t}
+function costHTML(c){return Object.keys(c).sort().map(function(k){return k==="gold"?'<span class="num">'+esc(moneyText({copper:c[k]}))+'</span>':'<span class="num">'+c[k]+'</span> × '+whLink("currency",k.slice(1))}).join(" + ")}
+function costText(c){return Object.keys(c).sort().map(function(k){return k==="gold"?moneyText({copper:c[k]}):c[k]+" × "+textName("currency",k.slice(1))}).join(" + ")}
 function shortCount(g){return [g.items?g.items+(g.items===1?" item":" items"):"",g.ench?g.ench+" ench":""].filter(Boolean).join(" + ")}
 function shoppingTextCompact(L,acct,title){
-  var out=[title];
+  var out=[title];var allC=sumCosts(L.cats.reduce(function(a,c){return a.concat(c.groups)},[]));if(Object.keys(allC).length)out.push("Total cost: "+costText(allC));
   L.cats.forEach(function(cat){
     out.push("",cat.name.toUpperCase());
     cat.groups.forEach(function(g,gi){
-      var extra="";
+      var extra=Object.keys(g.cost).length?" — "+costText(g.cost):"";
       out.push((gi+1)+". "+g.stop.name+" ("+shortCount(g)+")"+extra);
-      g.entries.forEach(function(e){out.push("   "+(acct?e.c.name+" · ":"")+e.p.slot+(e.p.k==="e"?" enchant":"")+": "+textName(e.p.idType,e.p.id)+(e.p.src.t==="craft"?" ("+craftLabelText(e.p.src)+")":""))});
+      g.entries.forEach(function(e){out.push("   "+(acct?e.c.name+" · ":"")+e.p.slot+(e.p.k==="e"?" enchant":"")+": "+textName(e.p.idType,e.p.id)+(e.p.src.t==="craft"?" ("+craftLabelText(e.p.src)+")":"")+(e.p.src.cost?" — "+moneyText(e.p.src.cost):""))});
     });
+    var tc=sumCosts(cat.groups);if(Object.keys(tc).length&&cat.groups.length>1)out.push("   Total: "+costText(tc));
   });
   return out.join("\n")+"\n";
 }
@@ -1541,6 +1564,7 @@ function handleField(el,final){
   if(el.dataset.gchar){S.sel=el.value;ui.gearMsg="";ui.gearCopyMsg="";ui.shopCopyMsg="";ui.shopUndo=null;ui.gearImportOpen=false;render();return}
   if(el.dataset.glink){var gl=charById(S.sel);if(gl){gl.gear.link=el.value.trim();if(final)changed();else scheduleSave()}return}
   if(el.id==="g-src")return;
+  if(el.dataset.curname){if(!final)return;S.account.currencies=S.account.currencies||{};var cv=el.value.trim();if(cv)S.account.currencies[el.dataset.curname]=cv;else delete S.account.currencies[el.dataset.curname];changed();return}
   if(el.dataset.rreq){if(!final)return;S.account.recipeSkill=S.account.recipeSkill||{};var rv=num(el.value,0,300,0);if(rv)S.account.recipeSkill[el.dataset.rreq]=rv;else delete S.account.recipeSkill[el.dataset.rreq];changed();return}
   if(el.dataset.zname||el.dataset.ztype){if(!final)return;var zid=el.dataset.zname||el.dataset.ztype;S.account.zones=S.account.zones||{};var zo=S.account.zones[zid]||{n:"",t:"W"};
     if(el.dataset.zname)zo.n=el.value.trim();else zo.t=el.value;
