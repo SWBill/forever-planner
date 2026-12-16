@@ -287,6 +287,13 @@ footer{font-size:.8rem;color:var(--muted)}
 .tchip.zero{opacity:.45}
 .rosterpanel{padding-top:10px}
 /* Legacy Advisor */
+.advtally{display:grid;grid-template-columns:repeat(auto-fit,minmax(120px,1fr));gap:10px;margin-top:4px}
+.tbox{border-radius:12px;padding:10px 12px;display:flex;flex-direction:column;gap:1px;border:1px solid color-mix(in srgb,currentColor 25%,transparent)}
+.tbox .tlabel{font-size:.72rem;text-transform:uppercase;letter-spacing:.09em;font-weight:700}
+.tbox b{font-family:var(--display);font-size:1.7rem;line-height:1.1;color:var(--ink)}
+.tbox .tsub2{font-size:.78rem;color:var(--muted)}
+.tbox.zero{opacity:.5}
+.tbox.ttotal{background:var(--sunk);color:var(--muted);border-color:var(--line)}
 .advbar{display:flex;flex-wrap:wrap;gap:12px 20px;align-items:end;margin-bottom:12px}
 .advbar .field{min-width:0}
 .advbar select{min-width:240px}
@@ -1376,6 +1383,13 @@ function renderAdvisor(acc){
     S.chars.filter(function(c){return !c.noLegacy}).map(function(c){return '<option value="'+c.id+'"'+(c.id===who?' selected':'')+'>'+esc(fullName(c))+' · '+c.cls+'</option>'}).join("")+'</select></label>'+
     '<div class="field"><span class="label">What</span><div class="seg big" role="group" aria-label="Kind of Legacy challenge">'+
     ADV_CATS.map(function(k){return '<button data-advcat="'+k[0]+'" aria-pressed="'+(cat===k[0])+'">'+k[1]+'</button>'}).join("")+'</div></div></div>';
+  /* Tally of the points these filters cover, by effort tag (each challenge is 1 point), planned ones included */
+  var all=open.concat(planned),tally={};EFFORT_TAGS.forEach(function(t){tally[t[0]]={n:0,p:0}});
+  all.forEach(function(x){var k=tally[x.cur]?x.cur:x.est;tally[k].n++;if(x.status==="plan")tally[k].p++});
+  var pl=planned.length;
+  h+='<div class="advtally" aria-label="Points by effort">'+EFFORT_TAGS.map(function(t){var v=tally[t[0]];
+      return '<div class="tbox e-'+t[0]+(v.n?'':' zero')+'"><span class="tlabel">'+t[1]+'</span><b class="num">'+v.n+'</b><span class="tsub2">'+(v.p?v.p+' planned':'none planned')+'</span></div>'}).join("")+
+    '<div class="tbox ttotal"><span class="tlabel">Total</span><b class="num">'+all.length+'</b><span class="tsub2">'+pl+' planned · '+open.length+' not yet</span></div></div>';
   if(ui.advMsg)h+='<p class="note undo">'+esc(ui.advMsg)+'</p>';
   ui.advShown=open.concat(planned);
   function rows(arr,offset,markN){var rank=0;return '<ol class="advlist">'+arr.map(function(s,i){
