@@ -299,11 +299,16 @@ footer{font-size:.8rem;color:var(--muted)}
 .advmain{min-width:0}
 .advmain .note{margin-top:2px;display:flex;flex-wrap:wrap;align-items:center;gap:0 4px}
 .advmain .cicon{width:18px;height:18px;margin-right:2px}
-.effort{justify-self:start;font-size:.75rem;font-weight:700;border-radius:99px;padding:3px 10px;letter-spacing:.02em}
-.e-q{background:var(--ok-soft);color:var(--ok)}
-.e-m{background:var(--accent-soft);color:var(--accent)}
-.e-b{background:var(--gold-soft);color:var(--gold)}
-.e-h{background:var(--warn-soft);color:var(--warn)}
+.effort{justify-self:start;font-size:.75rem;font-weight:700;border-radius:99px;padding:3px 22px 3px 10px;letter-spacing:.02em;border:1px solid transparent;cursor:pointer;
+  -webkit-appearance:none;appearance:none;background-image:linear-gradient(45deg,transparent 50%,currentColor 50%),linear-gradient(135deg,currentColor 50%,transparent 50%);
+  background-position:calc(100% - 11px) 55%,calc(100% - 7px) 55%;background-size:4px 4px,4px 4px;background-repeat:no-repeat;max-width:100%}
+.effort option{background:var(--surface);color:var(--ink);font-weight:500}
+.effort.custom{border-style:dashed;border-color:currentColor}
+.effort:hover{filter:brightness(1.15)}
+.e-q{background-color:var(--ok-soft);color:var(--ok)}
+.e-m{background-color:var(--accent-soft);color:var(--accent)}
+.e-b{background-color:var(--gold-soft);color:var(--gold)}
+.e-h{background-color:var(--warn-soft);color:var(--warn)}
 @media (max-width:640px){.adv{grid-template-columns:minmax(0,1fr) auto}.adv .effort{grid-column:1/-1}.advbar select{min-width:0;width:100%}}
 /* Character sub-tabs */
 .csum{color:var(--muted);font-size:.9rem;margin-top:-10px}
@@ -495,7 +500,7 @@ function blankChar(o){
     faction:"",level:0,levelGoal:60,profs:[blankProf(),blankProf()],firstAid:"",fishing:"",cooking:"",rank:0,rankGoal:0,t:{},notes:"",gear:blankGear(),recipes:{}};
   if(o)for(var k in o)c[k]=o[k];return c;
 }
-function blankAccount(){return {name:"",faction:"",ruleset:"Normal",notes:"",zones:{},recipeSkill:{},currencies:{}}}
+function blankAccount(){return {name:"",faction:"",ruleset:"Normal",notes:"",zones:{},recipeSkill:{},currencies:{},effort:{}}}
 function normChar(c){
   var b=blankChar();var out={};
   for(var k in b)out[k]=(c&&c[k]!==undefined&&c[k]!==null)?c[k]:b[k];
@@ -516,7 +521,7 @@ function normChar(c){
 }
 function normState(d){
   if(!d||!Array.isArray(d.chars))return null;
-  var a=Object.assign(blankAccount(),d.account||{});if(!a.zones||typeof a.zones!=="object")a.zones={};if(!a.recipeSkill||typeof a.recipeSkill!=="object")a.recipeSkill={};if(!a.currencies||typeof a.currencies!=="object")a.currencies={};
+  var a=Object.assign(blankAccount(),d.account||{});if(!a.zones||typeof a.zones!=="object")a.zones={};if(!a.recipeSkill||typeof a.recipeSkill!=="object")a.recipeSkill={};if(!a.currencies||typeof a.currencies!=="object")a.currencies={};if(!a.effort||typeof a.effort!=="object")a.effort={};
   var chars=d.chars.map(normChar);
   return {v:2,example:!!d.example,account:a,chars:chars,sel:chars.some(function(c){return c.id===d.sel})?d.sel:(chars[0]?chars[0].id:null)};
 }
@@ -782,13 +787,13 @@ var COLS=["record","order","name","surname","class","race","spec_1","spec_2","ha
   "first_aid","fishing","cooking","honor_rank","honor_rank_goal"];
 var TCOL={};TOGGLE_IDS.forEach(function(id){TCOL[id]=BY_ID[id].name.toLowerCase().replace(/[^a-z0-9]+/g,"_").replace(/^_|_$/g,"")});
 var ACOLS=["notes","faction","ruleset"];
-var GCOLS=["gear_link","gear_sources","gear_have","zone_names","recipes_known","recipe_skills","currency_names"];
+var GCOLS=["gear_link","gear_sources","gear_have","zone_names","recipes_known","recipe_skills","currency_names","effort_ratings"];
 function csvCell(v){v=v==null?"":String(v);return /[",\n\r]/.test(v)?'"'+v.replace(/"/g,'""')+'"':v}
 function toCSV(S){
   var head=COLS.concat(TOGGLE_IDS.map(function(id){return TCOL[id]})).concat(ACOLS).concat(GCOLS);
   var rows=[head];
   var a=S.account;
-  var ar=head.map(function(){return ""});ar[0]="account";ar[2]=a.name;ar[head.indexOf("notes")]=a.notes;ar[head.indexOf("faction")]=a.faction;ar[head.indexOf("ruleset")]=a.ruleset;ar[head.indexOf("zone_names")]=Object.keys(a.zones||{}).length?JSON.stringify(a.zones):"";ar[head.indexOf("recipe_skills")]=Object.keys(a.recipeSkill||{}).length?JSON.stringify(a.recipeSkill):"";ar[head.indexOf("currency_names")]=Object.keys(a.currencies||{}).length?JSON.stringify(a.currencies):"";
+  var ar=head.map(function(){return ""});ar[0]="account";ar[2]=a.name;ar[head.indexOf("notes")]=a.notes;ar[head.indexOf("faction")]=a.faction;ar[head.indexOf("ruleset")]=a.ruleset;ar[head.indexOf("zone_names")]=Object.keys(a.zones||{}).length?JSON.stringify(a.zones):"";ar[head.indexOf("recipe_skills")]=Object.keys(a.recipeSkill||{}).length?JSON.stringify(a.recipeSkill):"";ar[head.indexOf("currency_names")]=Object.keys(a.currencies||{}).length?JSON.stringify(a.currencies):"";ar[head.indexOf("effort_ratings")]=Object.keys(a.effort||{}).length?JSON.stringify(a.effort):"";
   rows.push(ar);
   S.chars.forEach(function(c,i){
     var r=["character",i+1,c.name,c.surname,c.cls,c.race,c.spec1,c.spec2,c.hc?"yes":"",c.level,c.levelGoal];
@@ -796,7 +801,7 @@ function toCSV(S){
     r.push(c.firstAid,c.fishing,c.cooking,c.rank,c.rankGoal);
     TOGGLE_IDS.forEach(function(id){r.push(c.t[id]||"")});
     r.push(c.notes,c.race&&RACE[c.race]&&RACE[c.race].faction!=="Both"?"":c.faction,"");
-    r.push(c.gear.link,c.gear.src,c.gear.pieces.filter(function(p){return p.have}).map(function(p){return p.k+":"+p.slot}).join("|"),"",Object.keys(c.recipes).map(function(k){return k+":"+(c.recipes[k]?1:0)}).join("|"),"","");
+    r.push(c.gear.link,c.gear.src,c.gear.pieces.filter(function(p){return p.have}).map(function(p){return p.k+":"+p.slot}).join("|"),"",Object.keys(c.recipes).map(function(k){return k+":"+(c.recipes[k]?1:0)}).join("|"),"","","");
     rows.push(r);
   });
   return "﻿"+rows.map(function(r){return r.map(csvCell).join(",")}).join("\r\n")+"\r\n";
@@ -823,7 +828,7 @@ function fromCSV(text){
   rows.slice(1).forEach(function(r,n){
     function g(k){var i=idx[k];return i===undefined?"":String(r[i]==null?"":r[i]).trim()}
     var rec=g("record").toLowerCase();
-    if(rec==="account"){acct.name=g("name");acct.notes=g("notes");acct.faction=pickFrom(["Alliance","Horde"],g("faction"))||"";acct.ruleset=pickFrom(["Normal","PvP","Roleplaying","Hardcore"],g("ruleset"))||"Normal";try{var zn=g("zone_names");if(zn)acct.zones=JSON.parse(zn)||{}}catch(e){warnings.push("Saved zone names couldn't be read, so they were skipped.")}try{var rs=g("recipe_skills");if(rs)acct.recipeSkill=JSON.parse(rs)||{}}catch(e){warnings.push("Saved recipe skills couldn't be read, so they were skipped.")}try{var cn=g("currency_names");if(cn)acct.currencies=JSON.parse(cn)||{}}catch(e){warnings.push("Saved currency names couldn't be read, so they were skipped.")}return}
+    if(rec==="account"){acct.name=g("name");acct.notes=g("notes");acct.faction=pickFrom(["Alliance","Horde"],g("faction"))||"";acct.ruleset=pickFrom(["Normal","PvP","Roleplaying","Hardcore"],g("ruleset"))||"Normal";try{var zn=g("zone_names");if(zn)acct.zones=JSON.parse(zn)||{}}catch(e){warnings.push("Saved zone names couldn't be read, so they were skipped.")}try{var rs=g("recipe_skills");if(rs)acct.recipeSkill=JSON.parse(rs)||{}}catch(e){warnings.push("Saved recipe skills couldn't be read, so they were skipped.")}try{var cn=g("currency_names");if(cn)acct.currencies=JSON.parse(cn)||{}}catch(e){warnings.push("Saved currency names couldn't be read, so they were skipped.")}try{var er=g("effort_ratings");if(er)acct.effort=JSON.parse(er)||{}}catch(e){warnings.push("Saved effort ratings couldn't be read, so they were skipped.")}return}
     if(!g("name"))return;
     var line=n+2;
     var cls=pickFrom(CLASS_NAMES,g("class"));if(!cls){warnings.push("Row "+line+": unknown class \""+g("class")+"\", set to Warrior.");cls="Warrior"}
@@ -1258,6 +1263,9 @@ var FIXED_EFFORT={"dng:1":3,"dng:2":6,"dng:3":11,"raid:lair":9,"raid:deeps":12,"
 var RANK_EFFORT={3:4,7:10,10:18,13:30,14:40};
 function levelCost(a,b){var t=0;for(var l=Math.max(1,a);l<b;l++)t+=0.25+l*0.012;return t}
 function effortLabel(e){return e<=3.5?["Quick","q"]:e<=8?["Moderate","m"]:e<=16?["Big","b"]:["Huge","h"]}
+var EFFORT_TAGS=[["q","Quick",2],["m","Moderate",6],["b","Big",12],["h","Huge",20]];
+/* The person's own rating for a challenge, if they've set one (saved with the plan, so it syncs) */
+function effortOverride(id){var k=(S.account.effort||{})[id];return EFFORT_TAGS.filter(function(t){return t[0]===k})[0]||null}
 function levelOf(c){return Math.max(c.level||0,1)}
 function advChars(who){return who==="any"?S.chars:S.chars.filter(function(c){return c.id===who})}
 /* best character for something that needs a minimum level: already there beats closest */
@@ -1322,6 +1330,7 @@ function advSuggestions(acc,who,cat){
     if(b3.cost>0.5)reason+=". "+b3.c.name+" is level "+(b3.c.level||"—");
     add({id:id,c:b3.c,effort:FIXED_EFFORT[id]+b3.cost*0.7,why:reason,act:{t:"tick",cid:b3.c.id}});
   });
+  out.forEach(function(o){o.base=o.effort;var ov=effortOverride(o.id);if(ov){o.custom=ov[0];o.effort=ov[2]+o.base/100}});
   out.sort(function(x,y){return x.effort-y.effort||x.name.localeCompare(y.name)});
   return out;
 }
@@ -1351,7 +1360,7 @@ function renderAdvisor(acc){
     return per[c.id][s.id]||s;
   }).sort(function(x,y){return x.effort-y.effort});
   var next=REWARDS.filter(function(r){return acc.proj<r[0]})[0];
-  var h='<div class="panel advisor"><div class="sechead"><div><h2>Legacy Advisor</h2><p class="note">The quickest ways to earn more Legacy Points, easiest first. Effort is a rough guide based on levels, skill and the kind of content.</p></div></div>';
+  var h='<div class="panel advisor"><div class="sechead"><div><h2>Legacy Advisor</h2><p class="note">The quickest ways to earn more Legacy Points, easiest first. Effort is a rough guide based on levels, skill and the kind of content. Change any tag to your own rating and the list re-sorts.</p></div></div>';
   h+='<div class="advbar"><label class="field"><span class="label">Who</span><select id="adv-who" data-adv="who"><option value="any">Any character, or a new one</option>'+
     S.chars.map(function(c){return '<option value="'+c.id+'"'+(c.id===who?' selected':'')+'>'+esc(fullName(c))+' · '+c.cls+'</option>'}).join("")+'</select></label>'+
     '<div class="field"><span class="label">What</span><div class="seg big" role="group" aria-label="Kind of Legacy challenge">'+
@@ -1359,9 +1368,11 @@ function renderAdvisor(acc){
   if(ui.advMsg)h+='<p class="note undo">'+esc(ui.advMsg)+'</p>';
   ui.advShown=open.concat(planned);
   function rows(arr,offset,markN){var rank=0;return '<ol class="advlist">'+arr.map(function(s,i){
-    var el=effortLabel(s.effort),mark=rank<markN;rank++;
+    var def=effortLabel(s.base!=null?s.base:s.effort),cur=s.custom||def[1],mark=rank<markN;rank++;
     var whoH=s.c?dot(s.c.cls)+'<span style="color:'+CLASS_COLOR[s.c.cls]+'">'+esc(s.c.name)+'</span>':'<span class="muted">New character</span>';
-    return '<li class="adv'+(mark?' tonext':'')+'"><span class="effort e-'+el[1]+'">'+el[0]+'</span>'+
+    var sel='<select class="effort e-'+cur+(s.custom?' custom':'')+'" data-effort="'+s.id+'" aria-label="How much effort is '+esc(s.name)+' for you?" title="'+(s.custom?'Your rating. Our estimate is '+def[0]:'Our estimate. Change it to your own rating')+'">'+
+      EFFORT_TAGS.map(function(t){return '<option value="'+t[0]+'"'+(t[0]===cur?' selected':'')+'>'+t[1]+(t[0]===def[1]?' (default)':'')+'</option>'}).join("")+'</select>';
+    return '<li class="adv'+(mark?' tonext':'')+'">'+sel+
       '<div class="advmain"><b>'+esc(s.name)+'</b> <span class="muted">· '+esc((CATS.filter(function(k){return k.key===s.cat})[0]||{}).name||"")+'</span>'+
       '<div class="note">'+whoH+' — '+esc(s.why)+'.</div></div>'+
       (s.status==="plan"?'<span class="pill plan">Planned'+(s.credit?' on '+esc(s.credit.name):'')+'</span>':'<button class="btn small" data-advadd="'+(offset+i)+'">Add to plan</button>')+'</li>'}).join("")+'</ol>'}
@@ -1720,6 +1731,8 @@ document.addEventListener("keydown",function(e){
   else if(e.key==="ArrowDown"&&i<S.chars.length-1){e.preventDefault();moveChar(g.dataset.drag,i+1,true)}
 });
 function handleField(el,final){
+  if(el.dataset.effort){if(!final)return;S.account.effort=S.account.effort||{};var eid=el.dataset.effort,def=/\(default\)/.test(el.options[el.selectedIndex].text);
+    if(def)delete S.account.effort[eid];else S.account.effort[eid]=el.value;ui.advMsg="";changed();return}
   if(el.dataset.adv){if(el.dataset.adv==="who"){ui.advWho=el.value;ui.advMsg="";render()}return}
   if(el.dataset.gchar){S.sel=el.value;ui.gearMsg="";ui.gearCopyMsg="";ui.shopCopyMsg="";ui.shopUndo=null;ui.gearImportOpen=false;render();return}
   if(el.dataset.glink){var gl=charById(S.sel);if(gl){gl.gear.link=el.value.trim();if(final)changed();else scheduleSave()}return}
