@@ -181,6 +181,9 @@ table.roster{border-collapse:collapse;width:100%;min-width:1040px;font-size:.9re
 .seg button[aria-pressed="true"].p{background:var(--accent-soft);color:var(--accent)}
 .seg button[aria-pressed="true"].d{background:var(--ink);color:var(--bg)}
 .seg button[aria-pressed="true"].n{background:var(--sunk);color:var(--ink)}
+.seg button[aria-pressed="true"].i{background:var(--warn-soft);color:var(--warn)}
+.tg.ignored>span{opacity:.5}
+.tg.ignored>span b{text-decoration:line-through;text-decoration-thickness:1px}
 
 /* Professions */
 table.profs{border-collapse:collapse;width:100%;min-width:620px}
@@ -854,7 +857,7 @@ function fromCSV(text){
       c.profs[k-1]={p:p,skill:num(g("profession_"+k+"_skill"),0,300,0),goal:num(goalRaw,0,300,/^drop/i.test(goalRaw)?0:300),drop:drop,after:af}});
     [["first_aid","firstAid"],["fishing","fishing"],["cooking","cooking"]].forEach(function(s){var v=g(s[0]);c[s[1]]=pickFrom(SEC_STATES,v)||(/^max/i.test(v)?"Max":(v?"Levelling":""))});
     c.rank=num(g("honor_rank"),0,14,0);c.rankGoal=num(g("honor_rank_goal"),0,14,0);
-    TOGGLE_IDS.forEach(function(id){var v=g(TCOL[id]).toLowerCase();if(v==="done"||v==="plan")c.t[id]=v});
+    TOGGLE_IDS.forEach(function(id){var v=g(TCOL[id]).toLowerCase();if(v==="done"||v==="plan"||v==="ignore")c.t[id]=v});
     c.gear=blankGear();c.gear.link=g("gear_link");
     c.noLegacy=/^(y|yes|true|1|x)$/i.test(g("ignore_legacy"));c.effort={};try{var ce=g("effort_ratings");if(ce)c.effort=JSON.parse(ce)||{}}catch(e){}
     c.recipes={};g("recipes_known").split("|").forEach(function(x){var m=/^(\d+):([01])$/.exec(x.trim());if(m)c.recipes[m[1]]=m[2]==="1"});
@@ -940,7 +943,7 @@ function renderRoster(acc){
 
 /* ---- Character editor ---- */
 function seg(id,val){var v=val||"none";
-  return '<span class="seg" role="group">'+[["none","—","n"],["plan","Plan","p"],["done","Done","d"]].map(function(o){
+  return '<span class="seg" role="group">'+[["none","—","n"],["plan","Plan","p"],["done","Done","d"],["ignore","Ignore","i"]].map(function(o){
     return '<button data-tg="'+id+'" data-v="'+o[0]+'" class="'+o[2]+'" aria-pressed="'+(v===o[0])+'">'+o[1]+'</button>'}).join("")+'</span>'}
 function fNum(id,f,label,val,min,max){return '<label class="field"><span class="label">'+label+'</span><input type="number" inputmode="numeric" id="'+id+'" data-f="'+f+'" min="'+min+'" max="'+max+'" value="'+val+'"></label>'}
 function fText(id,f,label,val,list,ph){return '<label class="field"><span class="label">'+label+'</span><input id="'+id+'" data-f="'+f+'" value="'+esc(val)+'"'+(list?' list="'+list+'"':'')+(ph?' placeholder="'+esc(ph)+'"':'')+' maxlength="40"></label>'}
@@ -1008,7 +1011,7 @@ function renderChar(acc){
   h+='</div></div>'; /* close .cview and the editor panel */
   return '<div class="chars">'+pick+h+'</div>';
 }
-function tgRow(c){return function(t){return '<div class="tg"><span><b>'+t[1]+'</b><small>'+esc(t[2])+'</small></span>'+seg(t[0],c.t[t[0]])+'</div>'}}
+function tgRow(c){return function(t){return '<div class="tg'+(c.t[t[0]]==="ignore"?' ignored':'')+'" title="'+(c.t[t[0]]==="ignore"?'Ignored: the Legacy Advisor won\'t suggest this':'')+'"><span><b>'+t[1]+'</b><small>'+esc(t[2])+'</small></span>'+seg(t[0],c.t[t[0]])+'</div>'}}
 function contribHTML(acc,c){
   var k=contributions(acc,c);
   var chip=function(id,cls){return '<span class="chip '+cls+'" title="'+esc(BY_ID[id].desc)+'">'+esc(BY_ID[id].name)+'</span>'};
@@ -1290,8 +1293,9 @@ function advSuggestions(acc,who,cat,ratingWho){
   if(ratingWho===undefined)ratingWho=who;
   var out=[],chars=advChars(who),normal=chars.filter(function(c){return !c.hc});
   function add(o){o.cat=BY_ID[o.id].cat;o.name=BY_ID[o.id].name;o.status=acc.res[o.id].status;o.credit=acc.res[o.id].credit;out.push(o)}
+  var ignored={};S.chars.forEach(function(c){Object.keys(c.t||{}).forEach(function(k){if(c.t[k]==="ignore")ignored[k]=1})});
   ALL.forEach(function(a){
-    if(acc.res[a.id].status==="done")return;
+    if(acc.res[a.id].status==="done"||ignored[a.id])return;
     if(cat!=="all"&&a.cat!==cat)return;
     var id=a.id,parts=id.split(":");
     if(a.cat==="cls"){
