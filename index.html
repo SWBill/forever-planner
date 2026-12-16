@@ -290,6 +290,7 @@ footer{font-size:.8rem;color:var(--muted)}
 .tchip.zero{opacity:.45}
 .rosterpanel{padding-top:10px}
 /* Legacy Advisor */
+.raised{color:var(--gold)}
 .advtally{display:grid;grid-template-columns:repeat(auto-fit,minmax(120px,1fr));gap:10px;margin-top:4px}
 .tbox{border-radius:12px;padding:10px 12px;display:flex;flex-direction:column;gap:1px;border:1px solid color-mix(in srgb,currentColor 25%,transparent)}
 .tbox .tlabel{font-size:.72rem;text-transform:uppercase;letter-spacing:.09em;font-weight:700}
@@ -1296,7 +1297,6 @@ function advSuggestions(acc,who,cat,ratingWho){
   var ignored={};S.chars.forEach(function(c){Object.keys(c.t||{}).forEach(function(k){if(c.t[k]==="ignore")ignored[k]=1})});
   ALL.forEach(function(a){
     if(acc.res[a.id].status==="done"||ignored[a.id])return;
-    if(cat!=="all"&&a.cat!==cat)return;
     var id=a.id,parts=id.split(":");
     if(a.cat==="cls"){
       var cls=parts[1],L=+parts[2],mine=chars.filter(function(c){return c.cls===cls});
@@ -1354,7 +1354,31 @@ function advSuggestions(acc,who,cat,ratingWho){
     var ov=effortOverride(o.id,ratingWho);if(ov){o.effort=ov[2]+o.base/100}
     /* in a character view the "default" is the account rating (if any); in the Any view it's the estimate */
     o.levelDefault=rc?(o.acctTag||o.est):o.est;o.custom=rc?o.charTag:o.acctTag;o.cur=o.custom||o.levelDefault});
+  /* A challenge can't be easier than one it needs first: lift its tag to the hardest unearned prerequisite */
+  var byId={};out.forEach(function(o){byId[o.id]=o});
+  var order={q:0,m:1,b:2,h:3},memo={};
+  function eff(o,seen){
+    if(memo[o.id])return memo[o.id];
+    seen=seen||{};if(seen[o.id])return {tag:o.cur,by:null};seen[o.id]=1;
+    var best={tag:o.cur,by:null};
+    advPrereqs(o).forEach(function(pid){var q=byId[pid];if(!q)return;var e=eff(q,seen);
+      if(order[e.tag]>order[best.tag])best={tag:e.tag,by:e.by&&order[e.tag]>order[q.cur]?e.by:q}});
+    return memo[o.id]=best;
+  }
+  out.forEach(function(o){var e=eff(o);if(e.by&&order[e.tag]>order[o.cur]){o.raisedFrom=o.cur;o.cur=e.tag;o.raisedBy=e.by;o.effort=tagOf(e.tag)[2]+o.base/100}});
+  if(cat!=="all")out=out.filter(function(o){return o.cat===cat});
   out.sort(function(x,y){return x.effort-y.effort||x.name.localeCompare(y.name)});
+  return out;
+}
+/* Unearned Legacy challenges that must come first. Level needs are judged on the suggested character. */
+function advPrereqs(o){
+  var id=o.id,p=id.split(":"),out=[],c=o.c;
+  function levelsTo(need,cls){var lv=c?levelOf(c):1;[25,45,60].forEach(function(L){if(L<=need&&lv<L)out.push("cls:"+cls+":"+L)})}
+  if(p[0]==="cls"){var L=+p[2];if(L===45)out.push("cls:"+p[1]+":25");if(L===60)out.push("cls:"+p[1]+":45")}
+  else if(p[0]==="prof"){var T=+p[2];if(T===225)out.push("prof:"+p[1]+":150");if(T===300)out.push("prof:"+p[1]+":225");if(c)levelsTo(PROF_LEVEL[T]||1,c.cls)}
+  else if(p[0]==="rank"){var i=RANKS.map(function(r){return r[0]}).indexOf(+p[1]);if(i>0)out.push("rank:"+RANKS[i-1][0]);if(c)levelsTo(60,c.cls)}
+  else if(p[0]==="foh"){if(p[1]==="7")out.push("foh:4");if(p[1]==="10")out.push("foh:7")}
+  else if(c){var need=o.cat==="dng"?DNG_LEVEL[id]:(id==="adv:explore"?1:o.cat==="pvp"?20:60);levelsTo(need,c.cls)}
   return out;
 }
 function applyAdvice(s){
@@ -1402,11 +1426,12 @@ function renderAdvisor(acc){
     var whoH=s.c?dot(s.c.cls)+'<span style="color:'+CLASS_COLOR[s.c.cls]+'">'+esc(s.c.name)+'</span>':'<span class="muted">New character</span>';
     var forName=who!=="any"&&charById(who)?charById(who).name:"",estName=tagOf(s.est)[1];
     var tip=s.custom?(forName?'Your rating for '+forName+' only. ':'Your rating for any character. ')+'Our estimate is '+estName+'.':(forName&&s.acctTag?'Your account-wide rating. Change it here to set one just for '+forName+'.':'Our estimate. Change it to your own rating'+(forName?' for '+forName:'')+'.');
+    if(s.raisedBy)tip+=' Lifted to '+tagOf(s.cur)[1]+' because '+s.raisedBy.name+' comes first.';
     var sel='<select class="effort e-'+cur+(s.custom?' custom':'')+'" data-effort="'+s.id+'" aria-label="How much effort is '+esc(s.name)+(forName?' for '+esc(forName):'')+'?" title="'+esc(tip)+'">'+
       EFFORT_TAGS.map(function(t){return '<option value="'+t[0]+'"'+(t[0]===cur?' selected':'')+'>'+t[1]+(t[0]===defTag[0]?' (default)':'')+'</option>'}).join("")+'</select>';
     return '<li class="adv'+(mark?' tonext':'')+'">'+sel+
       '<div class="advmain"><b>'+esc(s.name)+'</b> <span class="muted">· '+esc((CATS.filter(function(k){return k.key===s.cat})[0]||{}).name||"")+'</span>'+
-      '<div class="note">'+whoH+' — '+esc(s.why)+'.</div></div>'+
+      '<div class="note">'+whoH+' — '+esc(s.why)+'.'+(s.raisedBy?' <span class="raised">At least '+esc(tagOf(s.cur)[1])+', because it needs '+esc(s.raisedBy.name)+' first.</span>':'')+'</div></div>'+
       (s.status==="plan"?'<span class="pill plan">Planned'+(s.credit?' on '+esc(s.credit.name):'')+'</span>':'<button class="btn small" data-advadd="'+(offset+i)+'">Add to plan</button>')+'</li>'}).join("")+'</ol>'}
   h+='</div>';
   if(planned.length)h+='<div class="panel"><div class="sechead"><h2>In your plan, quickest to finish</h2><span class="muted num">'+planned.length+' challenge'+(planned.length===1?'':'s')+'</span></div>'+rows(planned,open.length,0)+'</div>';
