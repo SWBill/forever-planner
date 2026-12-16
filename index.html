@@ -1373,7 +1373,9 @@ function advSuggestions(acc,who,cat,ratingWho){
 /* Unearned Legacy challenges that must come first. Level needs are judged on the suggested character. */
 function advPrereqs(o){
   var id=o.id,p=id.split(":"),out=[],c=o.c;
-  function levelsTo(need,cls){var lv=c?levelOf(c):1;[25,45,60].forEach(function(L){if(L<=need&&lv<L)out.push("cls:"+cls+":"+L)})}
+  /* Needing a level the character hasn't reached means doing (part of) the levelling challenge that covers it:
+     level 20 sits inside Novice (25), 35 inside Experienced (45), and so on. Lower tiers follow through that challenge's own prerequisites. */
+  function levelsTo(need,cls){var lv=c?levelOf(c):1;if(lv>=need)return;var L=[25,45,60].filter(function(x){return x>=need})[0]||60;out.push("cls:"+cls+":"+L)}
   if(p[0]==="cls"){var L=+p[2];if(L===45)out.push("cls:"+p[1]+":25");if(L===60)out.push("cls:"+p[1]+":45")}
   else if(p[0]==="prof"){var T=+p[2];if(T===225)out.push("prof:"+p[1]+":150");if(T===300)out.push("prof:"+p[1]+":225");if(c)levelsTo(PROF_LEVEL[T]||1,c.cls)}
   else if(p[0]==="rank"){var i=RANKS.map(function(r){return r[0]}).indexOf(+p[1]);if(i>0)out.push("rank:"+RANKS[i-1][0]);if(c)levelsTo(60,c.cls)}
