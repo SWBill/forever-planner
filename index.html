@@ -497,7 +497,7 @@ function blankAfter(){return {p:"",skill:0,goal:300}}
 function blankProf(){return {p:"",skill:0,goal:300,drop:false,after:blankAfter()}}
 function blankChar(o){
   var c={id:uid(),name:"New character",surname:"",cls:"Warrior",race:"",spec1:"",spec2:"",hc:false,
-    faction:"",level:0,levelGoal:60,profs:[blankProf(),blankProf()],firstAid:"",fishing:"",cooking:"",rank:0,rankGoal:0,t:{},notes:"",gear:blankGear(),recipes:{}};
+    faction:"",level:0,levelGoal:60,profs:[blankProf(),blankProf()],firstAid:"",fishing:"",cooking:"",rank:0,rankGoal:0,t:{},notes:"",gear:blankGear(),recipes:{},effort:{},noLegacy:false};
   if(o)for(var k in o)c[k]=o[k];return c;
 }
 function blankAccount(){return {name:"",faction:"",ruleset:"Normal",notes:"",zones:{},recipeSkill:{},currencies:{},effort:{}}}
@@ -516,6 +516,7 @@ function normChar(c){
   if(!out.name)out.name="Unnamed";
   delete out.gender;delete out.purpose;
   out.gear=normGear(c&&c.gear);
+  out.noLegacy=!!(c&&c.noLegacy);out.effort={};if(c&&c.effort&&typeof c.effort==="object")Object.keys(c.effort).forEach(function(k){if(/^[qmbh]$/.test(c.effort[k]))out.effort[k]=c.effort[k]});
   out.recipes={};if(c&&c.recipes&&typeof c.recipes==="object")Object.keys(c.recipes).forEach(function(k){if(c.recipes[k]===true||c.recipes[k]===false)out.recipes[k]=c.recipes[k]});
   return out;
 }
@@ -553,6 +554,7 @@ function charStatus(c){
   return m;
 }
 function account(chars){
+  chars=chars.filter(function(c){return !c.noLegacy});
   var st=chars.map(function(c){return {c:c,m:charStatus(c)}});
   var res={},earned=0,proj=0;
   ALL.forEach(function(a){
@@ -787,7 +789,7 @@ var COLS=["record","order","name","surname","class","race","spec_1","spec_2","ha
   "first_aid","fishing","cooking","honor_rank","honor_rank_goal"];
 var TCOL={};TOGGLE_IDS.forEach(function(id){TCOL[id]=BY_ID[id].name.toLowerCase().replace(/[^a-z0-9]+/g,"_").replace(/^_|_$/g,"")});
 var ACOLS=["notes","faction","ruleset"];
-var GCOLS=["gear_link","gear_sources","gear_have","zone_names","recipes_known","recipe_skills","currency_names","effort_ratings"];
+var GCOLS=["gear_link","gear_sources","gear_have","zone_names","recipes_known","recipe_skills","currency_names","effort_ratings","ignore_legacy"];
 function csvCell(v){v=v==null?"":String(v);return /[",\n\r]/.test(v)?'"'+v.replace(/"/g,'""')+'"':v}
 function toCSV(S){
   var head=COLS.concat(TOGGLE_IDS.map(function(id){return TCOL[id]})).concat(ACOLS).concat(GCOLS);
@@ -801,7 +803,7 @@ function toCSV(S){
     r.push(c.firstAid,c.fishing,c.cooking,c.rank,c.rankGoal);
     TOGGLE_IDS.forEach(function(id){r.push(c.t[id]||"")});
     r.push(c.notes,c.race&&RACE[c.race]&&RACE[c.race].faction!=="Both"?"":c.faction,"");
-    r.push(c.gear.link,c.gear.src,c.gear.pieces.filter(function(p){return p.have}).map(function(p){return p.k+":"+p.slot}).join("|"),"",Object.keys(c.recipes).map(function(k){return k+":"+(c.recipes[k]?1:0)}).join("|"),"","","");
+    r.push(c.gear.link,c.gear.src,c.gear.pieces.filter(function(p){return p.have}).map(function(p){return p.k+":"+p.slot}).join("|"),"",Object.keys(c.recipes).map(function(k){return k+":"+(c.recipes[k]?1:0)}).join("|"),"","",Object.keys(c.effort||{}).length?JSON.stringify(c.effort):"",c.noLegacy?"yes":"");
     rows.push(r);
   });
   return "﻿"+rows.map(function(r){return r.map(csvCell).join(",")}).join("\r\n")+"\r\n";
@@ -847,6 +849,7 @@ function fromCSV(text){
     c.rank=num(g("honor_rank"),0,14,0);c.rankGoal=num(g("honor_rank_goal"),0,14,0);
     TOGGLE_IDS.forEach(function(id){var v=g(TCOL[id]).toLowerCase();if(v==="done"||v==="plan")c.t[id]=v});
     c.gear=blankGear();c.gear.link=g("gear_link");
+    c.noLegacy=/^(y|yes|true|1|x)$/i.test(g("ignore_legacy"));c.effort={};try{var ce=g("effort_ratings");if(ce)c.effort=JSON.parse(ce)||{}}catch(e){}
     c.recipes={};g("recipes_known").split("|").forEach(function(x){var m=/^(\d+):([01])$/.exec(x.trim());if(m)c.recipes[m[1]]=m[2]==="1"});
     if(g("gear_sources")){try{c.gear.src=g("gear_sources");c.gear.pieces=parseSources(c.gear.src);var hv=g("gear_have").split("|");c.gear.pieces.forEach(function(p){if(hv.indexOf(p.k+":"+p.slot)>=0)p.have=true})}catch(e){warnings.push("Row "+line+": the gear plan couldn't be read, so it was skipped.")}}
     chars.push({order:num(g("order"),0,9999,9999),i:chars.length,c:c});
@@ -906,7 +909,7 @@ function renderRoster(acc){
       '<td class="num" style="white-space:nowrap">'+lvl(c)+' <span class="muted">→ '+(c.levelGoal||"—")+'</span></td>'+
       '<td>'+profText(c.profs[0])+'</td><td>'+profText(c.profs[1])+'</td>'+
       '<td><span class="sec">'+SECONDARY.map(function(s){var v=c[s[0]];return '<span class="'+(v==="Max"?"max":v==="Levelling"?"lv":"")+'" title="'+s[1]+': '+(v||"not planned")+'">'+s[2]+'</span>'}).join("")+'</span></td>'+
-      '<td class="num" style="white-space:nowrap"><b>'+k.done.length+'</b>'+(k.plan.length?' <span style="color:var(--accent)">+'+k.plan.length+'</span>':'')+'</td></tr>';
+      '<td class="num" style="white-space:nowrap">'+(c.noLegacy?'<span class="muted" title="Ignored for Legacy Points">—</span>':'<b>'+k.done.length+'</b>'+(k.plan.length?' <span style="color:var(--accent)">+'+k.plan.length+'</span>':''))+'</td></tr>';
   });
   h+='</tbody></table></div></div>';
   /* Summary: one bubble of races, one of classes, split by faction when both are used */
@@ -950,7 +953,7 @@ function renderChar(acc){
   h+='<div class="subtabs" role="tablist" aria-label="Character sections">'+
     '<button role="tab" data-csub="info" aria-selected="'+(cs==="info")+'">Details</button>'+
     '<button role="tab" data-csub="profs" aria-selected="'+(cs==="profs")+'">Professions'+(toCheck?' <span class="tbadge">'+toCheck+' to check</span>':'')+'</button>'+
-    '<button role="tab" data-csub="legacy" aria-selected="'+(cs==="legacy")+'">Legacy <span class="tbadge num">'+kk.done.length+(kk.plan.length?' +'+kk.plan.length:'')+'</span></button></div><div class="cview cv-'+cs+'">';
+    '<button role="tab" data-csub="legacy" aria-selected="'+(cs==="legacy")+'">Legacy <span class="tbadge num">'+(c.noLegacy?'ignored':kk.done.length+(kk.plan.length?' +'+kk.plan.length:''))+'</span></button></div><div class="cview cv-'+cs+'">';
   if(cs==="info"){
   h+='<div class="fields">'+fText("f-name","name","Name",c.name)+fText("f-surname","surname","Surname",c.surname,"","Optional")+
     '<label class="field"><span class="label">Class</span><select id="f-cls" data-f="cls">'+opts(CLASS_NAMES,c.cls)+'</select></label>'+
@@ -960,7 +963,8 @@ function renderChar(acc){
     fNum("f-level","level","Level now (0 = not made)",c.level,0,60)+fNum("f-levelGoal","levelGoal","Level goal",c.levelGoal,0,60)+'</div>';
   h+='<datalist id="dl-spec">'+SPECS[c.cls].map(function(p){return '<option value="'+p+'">'}).join("")+'</datalist>';
   if(rp)h+='<p class="note warn">'+esc(rp)+'</p>';
-  h+='<label class="check"><input type="checkbox" id="f-hc" data-f="hc"'+(c.hc?' checked':'')+'> Hardcore character</label>';
+  h+='<div class="row" style="gap:8px 24px"><label class="check"><input type="checkbox" id="f-hc" data-f="hc"'+(c.hc?' checked':'')+'> Hardcore character</label>'+
+    '<label class="check" title="For bank characters and alts that won\'t do Legacy: they earn nothing toward your total and the Legacy Advisor skips them"><input type="checkbox" id="f-nolegacy" data-f="noLegacy"'+(c.noLegacy?' checked':'')+'> Ignore for Legacy Points</label></div>';
   }
 
   if(cs==="profs"){
@@ -980,7 +984,8 @@ function renderChar(acc){
   h+='<div class="fields">'+SECONDARY.map(function(s){return '<label class="field"><span class="label">'+s[1]+'</span><select id="f-'+s[0]+'" data-f="'+s[0]+'">'+opts([["","Not planned"],["Levelling","Levelling"],["Max","Max"]],c[s[0]])+'</select></label>'}).join("")+'</div></div>';
   }
 
-  if(cs==="legacy"){
+  if(cs==="legacy"&&c.noLegacy)h+='<div class="block"><p class="note">'+esc(c.name)+' is set to <b>Ignore for Legacy Points</b>, so nothing here counts toward your total and the Legacy Advisor leaves this character out. Turn it off on the Details tab to plan Legacy again.</p></div>';
+  if(cs==="legacy"&&!c.noLegacy){
   h+='<div class="block"><h3>PvP</h3>';
   if(c.hc)h+='<p class="note">PvP Legacy challenges can\'t be completed on Hardcore.</p>';
   else{var ro=[];for(var r=0;r<=14;r++)ro.push([String(r),r?"Rank "+r:"Unranked"]);
@@ -991,7 +996,7 @@ function renderChar(acc){
   }
   if(cs==="info")h+='<div class="block"><label class="field"><span class="label">Notes</span><textarea id="f-notes" data-f="notes" placeholder="Anything about this character: gear goals, who they craft for…">'+esc(c.notes)+'</textarea></label></div>';
   if(cs==="profs")h+=recipesHTML(c);
-  if(cs==="legacy")h+='<div class="block" id="contrib">'+contribHTML(acc,c)+'</div>';
+  if(cs==="legacy"&&!c.noLegacy)h+='<div class="block" id="contrib">'+contribHTML(acc,c)+'</div>';
   if(cs==="info")h+='<div class="block"><div class="confirm">'+(ui.confirmDelete?'<span>Delete '+esc(fullName(c))+'?</span><button class="btn small danger" data-act="delYes">Delete</button><button class="btn small ghost" data-act="delNo">Keep</button>':'<button class="btn small danger" data-act="del">Delete character</button>')+'</div></div>';
   h+='</div></div>'; /* close .cview and the editor panel */
   return '<div class="chars">'+pick+h+'</div>';
@@ -1265,15 +1270,17 @@ function levelCost(a,b){var t=0;for(var l=Math.max(1,a);l<b;l++)t+=0.25+l*0.012;
 function effortLabel(e){return e<=3.5?["Quick","q"]:e<=8?["Moderate","m"]:e<=16?["Big","b"]:["Huge","h"]}
 var EFFORT_TAGS=[["q","Quick",2],["m","Moderate",6],["b","Big",12],["h","Huge",20]];
 /* The person's own rating for a challenge, if they've set one (saved with the plan, so it syncs) */
-function effortOverride(id){var k=(S.account.effort||{})[id];return EFFORT_TAGS.filter(function(t){return t[0]===k})[0]||null}
+function tagOf(k){return EFFORT_TAGS.filter(function(t){return t[0]===k})[0]||null}
+function effortOverride(id,ratingWho){var c=ratingWho&&ratingWho!=="any"?charById(ratingWho):null;return tagOf(c&&c.effort&&c.effort[id])||tagOf((S.account.effort||{})[id])}
 function levelOf(c){return Math.max(c.level||0,1)}
-function advChars(who){return who==="any"?S.chars:S.chars.filter(function(c){return c.id===who})}
+function advChars(who){return S.chars.filter(function(c){return !c.noLegacy&&(who==="any"||c.id===who)})}
 /* best character for something that needs a minimum level: already there beats closest */
 function bestForLevel(list,need){
   var best=null,bc=1e9;list.forEach(function(c){var cost=levelCost(levelOf(c),need);if(cost<bc){bc=cost;best=c}});
   return best?{c:best,cost:bc}:null;
 }
-function advSuggestions(acc,who,cat){
+function advSuggestions(acc,who,cat,ratingWho){
+  if(ratingWho===undefined)ratingWho=who;
   var out=[],chars=advChars(who),normal=chars.filter(function(c){return !c.hc});
   function add(o){o.cat=BY_ID[o.id].cat;o.name=BY_ID[o.id].name;o.status=acc.res[o.id].status;o.credit=acc.res[o.id].credit;out.push(o)}
   ALL.forEach(function(a){
@@ -1330,7 +1337,11 @@ function advSuggestions(acc,who,cat){
     if(b3.cost>0.5)reason+=". "+b3.c.name+" is level "+(b3.c.level||"—");
     add({id:id,c:b3.c,effort:FIXED_EFFORT[id]+b3.cost*0.7,why:reason,act:{t:"tick",cid:b3.c.id}});
   });
-  out.forEach(function(o){o.base=o.effort;var ov=effortOverride(o.id);if(ov){o.custom=ov[0];o.effort=ov[2]+o.base/100}});
+  var rc=ratingWho!=="any"?charById(ratingWho):null;
+  out.forEach(function(o){o.base=o.effort;o.est=effortLabel(o.base)[1];o.acctTag=(S.account.effort||{})[o.id]||"";o.charTag=rc&&rc.effort[o.id]||"";
+    var ov=effortOverride(o.id,ratingWho);if(ov){o.effort=ov[2]+o.base/100}
+    /* in a character view the "default" is the account rating (if any); in the Any view it's the estimate */
+    o.levelDefault=rc?(o.acctTag||o.est):o.est;o.custom=rc?o.charTag:o.acctTag;o.cur=o.custom||o.levelDefault});
   out.sort(function(x,y){return x.effort-y.effort||x.name.localeCompare(y.name)});
   return out;
 }
@@ -1349,29 +1360,31 @@ function applyAdvice(s){
   ui.advMsg=label+".";changed();
 }
 function renderAdvisor(acc){
-  var who=ui.advWho||"any";if(who!=="any"&&!charById(who))who=ui.advWho="any";
+  var who=ui.advWho||"any";if(who!=="any"&&(!charById(who)||charById(who).noLegacy))who=ui.advWho="any";
   var cat=ui.advCat||"all",list=advSuggestions(acc,who,cat);
   var open=list.filter(function(s){return s.status==="none"});
   /* planned ones: judge effort on the character they're planned on */
   var per={};
   var planned=list.filter(function(s){return s.status==="plan"}).map(function(s){
     var c=s.credit;if(!c||who!=="any")return s;
-    if(!per[c.id]){per[c.id]={};advSuggestions(acc,c.id,cat).forEach(function(x){per[c.id][x.id]=x})}
+    if(!per[c.id]){per[c.id]={};advSuggestions(acc,c.id,cat,who).forEach(function(x){per[c.id][x.id]=x})}
     return per[c.id][s.id]||s;
   }).sort(function(x,y){return x.effort-y.effort});
   var next=REWARDS.filter(function(r){return acc.proj<r[0]})[0];
-  var h='<div class="panel advisor"><div class="sechead"><div><h2>Legacy Advisor</h2><p class="note">The quickest ways to earn more Legacy Points, easiest first. Effort is a rough guide based on levels, skill and the kind of content. Change any tag to your own rating and the list re-sorts.</p></div></div>';
+  var h='<div class="panel advisor"><div class="sechead"><div><h2>Legacy Advisor</h2><p class="note">The quickest ways to earn more Legacy Points, easiest first. Effort is a rough guide based on levels, skill and the kind of content. Change any tag to your own rating and the list re-sorts. With a character picked in Who, your change applies to that character only.</p></div></div>';
   h+='<div class="advbar"><label class="field"><span class="label">Who</span><select id="adv-who" data-adv="who"><option value="any">Any character, or a new one</option>'+
-    S.chars.map(function(c){return '<option value="'+c.id+'"'+(c.id===who?' selected':'')+'>'+esc(fullName(c))+' · '+c.cls+'</option>'}).join("")+'</select></label>'+
+    S.chars.filter(function(c){return !c.noLegacy}).map(function(c){return '<option value="'+c.id+'"'+(c.id===who?' selected':'')+'>'+esc(fullName(c))+' · '+c.cls+'</option>'}).join("")+'</select></label>'+
     '<div class="field"><span class="label">What</span><div class="seg big" role="group" aria-label="Kind of Legacy challenge">'+
     ADV_CATS.map(function(k){return '<button data-advcat="'+k[0]+'" aria-pressed="'+(cat===k[0])+'">'+k[1]+'</button>'}).join("")+'</div></div></div>';
   if(ui.advMsg)h+='<p class="note undo">'+esc(ui.advMsg)+'</p>';
   ui.advShown=open.concat(planned);
   function rows(arr,offset,markN){var rank=0;return '<ol class="advlist">'+arr.map(function(s,i){
-    var def=effortLabel(s.base!=null?s.base:s.effort),cur=s.custom||def[1],mark=rank<markN;rank++;
+    var cur=s.cur,defTag=tagOf(s.levelDefault),mark=rank<markN;rank++;
     var whoH=s.c?dot(s.c.cls)+'<span style="color:'+CLASS_COLOR[s.c.cls]+'">'+esc(s.c.name)+'</span>':'<span class="muted">New character</span>';
-    var sel='<select class="effort e-'+cur+(s.custom?' custom':'')+'" data-effort="'+s.id+'" aria-label="How much effort is '+esc(s.name)+' for you?" title="'+(s.custom?'Your rating. Our estimate is '+def[0]:'Our estimate. Change it to your own rating')+'">'+
-      EFFORT_TAGS.map(function(t){return '<option value="'+t[0]+'"'+(t[0]===cur?' selected':'')+'>'+t[1]+(t[0]===def[1]?' (default)':'')+'</option>'}).join("")+'</select>';
+    var forName=who!=="any"&&charById(who)?charById(who).name:"",estName=tagOf(s.est)[1];
+    var tip=s.custom?(forName?'Your rating for '+forName+' only. ':'Your rating for any character. ')+'Our estimate is '+estName+'.':(forName&&s.acctTag?'Your account-wide rating. Change it here to set one just for '+forName+'.':'Our estimate. Change it to your own rating'+(forName?' for '+forName:'')+'.');
+    var sel='<select class="effort e-'+cur+(s.custom?' custom':'')+'" data-effort="'+s.id+'" aria-label="How much effort is '+esc(s.name)+(forName?' for '+esc(forName):'')+'?" title="'+esc(tip)+'">'+
+      EFFORT_TAGS.map(function(t){return '<option value="'+t[0]+'"'+(t[0]===cur?' selected':'')+'>'+t[1]+(t[0]===defTag[0]?' (default)':'')+'</option>'}).join("")+'</select>';
     return '<li class="adv'+(mark?' tonext':'')+'">'+sel+
       '<div class="advmain"><b>'+esc(s.name)+'</b> <span class="muted">· '+esc((CATS.filter(function(k){return k.key===s.cat})[0]||{}).name||"")+'</span>'+
       '<div class="note">'+whoH+' — '+esc(s.why)+'.</div></div>'+
@@ -1731,8 +1744,9 @@ document.addEventListener("keydown",function(e){
   else if(e.key==="ArrowDown"&&i<S.chars.length-1){e.preventDefault();moveChar(g.dataset.drag,i+1,true)}
 });
 function handleField(el,final){
-  if(el.dataset.effort){if(!final)return;S.account.effort=S.account.effort||{};var eid=el.dataset.effort,def=/\(default\)/.test(el.options[el.selectedIndex].text);
-    if(def)delete S.account.effort[eid];else S.account.effort[eid]=el.value;ui.advMsg="";changed();return}
+  if(el.dataset.effort){if(!final)return;var eid=el.dataset.effort,def=/\(default\)/.test(el.options[el.selectedIndex].text);
+    var wc=ui.advWho&&ui.advWho!=="any"?charById(ui.advWho):null,store=wc?(wc.effort=wc.effort||{}):(S.account.effort=S.account.effort||{});
+    if(def)delete store[eid];else store[eid]=el.value;ui.advMsg="";changed();return}
   if(el.dataset.adv){if(el.dataset.adv==="who"){ui.advWho=el.value;ui.advMsg="";render()}return}
   if(el.dataset.gchar){S.sel=el.value;ui.gearMsg="";ui.gearCopyMsg="";ui.shopCopyMsg="";ui.shopUndo=null;ui.gearImportOpen=false;render();return}
   if(el.dataset.glink){var gl=charById(S.sel);if(gl){gl.gear.link=el.value.trim();if(final)changed();else scheduleSave()}return}
@@ -1750,6 +1764,7 @@ function handleField(el,final){
     if(["name","surname","spec1","spec2","notes"].indexOf(f)>=0){c[f]=f==="name"?(el.value.trim()||"Unnamed"):el.value;if(final&&f!=="notes"&&f!=="name"&&f!=="surname"){changed(true);return}changed(true);return}
     if(!final)return; /* numbers commit on change so typing isn't interrupted */
     if(f==="hc"){c.hc=el.checked}
+    else if(f==="noLegacy"){c.noLegacy=el.checked}
     else if(f==="cls"||f==="race"||f==="faction"||SECONDARY.some(function(s){return s[0]===f})){c[f]=el.value}
     else if(f==="level"){c.level=num(el.value,0,60,0);if(c.levelGoal<c.level)c.levelGoal=c.level}
     else if(f==="levelGoal"){c.levelGoal=num(el.value,0,60,0)}
