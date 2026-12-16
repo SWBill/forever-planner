@@ -42,6 +42,8 @@ a{color:var(--accent)}
 header.top{display:flex;flex-wrap:wrap;align-items:end;justify-content:space-between;gap:8px 20px}
 header.top .sub{margin-top:4px;color:var(--muted)}
 .save{font-size:.8rem}
+.savebox{display:inline-flex;align-items:center;gap:10px;flex-wrap:wrap}
+.btn.warnbtn{border-color:var(--gold);color:var(--gold)}
 
 .banner{display:flex;flex-wrap:wrap;gap:10px 16px;align-items:center;justify-content:space-between;
   background:var(--gold-soft);border:1px solid var(--gold);border-radius:10px;padding:10px 14px}
@@ -371,7 +373,7 @@ a.wh:hover{text-decoration:underline}
       <h1 id="acctTitle">Forever Legacy Planner</h1>
       <p class="sub" id="acctSub">Plan your whole WoW Forever account: characters, professions and Legacy Points.</p>
     </div>
-    <span class="save muted" id="saveState">Loading…</span>
+    <span class="savebox"><span class="save muted" id="saveState">Loading…</span><button id="driveBtn" class="btn small" hidden></button></span>
   </header>
 
   <div class="banner" id="exampleBanner" hidden>
@@ -1210,6 +1212,7 @@ function renderData(){
     (a.ruleset==="PvP"?'<p class="note" style="margin-top:10px">On the PvP ruleset an account can only have characters on one faction.</p>':'')+
     '<label class="field" style="margin-top:14px"><span class="label">Account notes</span><textarea id="a-notes" data-a="notes" placeholder="Plans, rules for alts, who drops which gathering skill at 60…">'+esc(a.notes)+'</textarea></label></div>';
   h+='<div class="panel"><div class="sechead"><div><h2>Save, share and start over</h2><p class="note">Your plan saves automatically in this browser. Clearing your browser data, or switching browser or device, starts you on an empty plan, so export a CSV now and then to keep a copy. You can also edit it in Excel or Google Sheets, or move it somewhere else.</p></div></div><div class="data">';
+  h+=driveCardHTML();
   h+='<div class="card"><h3>Export CSV</h3><p class="note">One row per character, plus one account row. Every field and Legacy tick is included, so importing it later restores the full plan.</p><div class="row"><button class="btn primary" data-act="export"'+(S.chars.length||a.name?'':' disabled')+'>Export CSV</button><button class="btn ghost small" data-act="copycsv">Copy as text</button></div>'+(ui.exportMsg?'<p class="note">'+esc(ui.exportMsg)+'</p>':'')+'<textarea id="csvOut" class="field" readonly hidden style="min-height:120px;border:1px solid var(--line);border-radius:8px;background:var(--surface);padding:8px;font-size:.8rem"></textarea></div>';
   h+='<div class="card"><h3>Import CSV</h3><p class="note">Use a file exported from this planner, or your own sheet with the same column names. Importing replaces the current plan.</p>'+
     '<div class="row"><label class="btn" for="csvFile" style="cursor:pointer">Choose file</label><input type="file" id="csvFile" accept=".csv,text/csv,text/plain" hidden><button class="btn ghost small" data-act="paste">'+(ui.pasteOpen?'Hide paste box':'Paste text instead')+'</button></div>'+
@@ -1283,7 +1286,7 @@ function lsGet(){try{var v=localStorage.getItem(LS_KEY);return v?JSON.parse(v):n
 function lsSet(v){try{localStorage.setItem(LS_KEY,JSON.stringify(v));return true}catch(e){return false}}
 function snap(){return JSON.parse(JSON.stringify(S))}
 function scheduleSave(){setSave("Saving…");clearTimeout(saveTimer);saveTimer=setTimeout(doSave,700)}
-function doSave(){saveTimer=null;setSave(lsSet(snap())?"Saved in this browser":"Not saved: this browser is blocking storage. Export a CSV to keep your plan.")}
+function doSave(){saveTimer=null;var ok=lsSet(snap());setSave(ok?"Saved in this browser":"Not saved: this browser is blocking storage. Export a CSV to keep your plan.");driveAfterLocalSave()}
 function changed(keepFocus){render(keepFocus);scheduleSave()}
 /* save straight away if the page is closed or reloaded before the save timer fires */
 window.addEventListener("pagehide",function(){if(saveTimer){clearTimeout(saveTimer);saveTimer=null;doSave()}});
@@ -1291,7 +1294,128 @@ function boot(){
   var local=normState(lsGet());
   S=local||freshState();render();
   setSave(local?"Saved in this browser":"Nothing saved yet");
+  driveLoadLib();driveUI();
 }
+
+/* ================= Google Drive sync =================
+   Signs in with Google in the browser and keeps the plan in one file in the person's own Drive
+   ("Forever Legacy Planner.json"). The planner can only see files it created (drive.file scope).
+   The access token lives in memory only and is never stored. */
+var GOOGLE_CLIENT_ID=""; /* the site's OAuth client ID from Google Cloud Console; empty = sync not set up */
+var DRIVE_SCOPE="https://www.googleapis.com/auth/drive.file",DRIVE_NAME="Forever Legacy Planner.json",DRIVE_META_KEY="forever-legacy-planner-drive";
+var drive={token:null,exp:0,client:null,loading:false,busy:false,msg:"",err:false,conflict:null,pushTimer:null};
+var dmeta={fileId:"",lastSync:"",dirty:false,linked:false};
+try{dmeta=Object.assign(dmeta,JSON.parse(localStorage.getItem(DRIVE_META_KEY)||"{}"))}catch(e){}
+function saveMeta(){try{localStorage.setItem(DRIVE_META_KEY,JSON.stringify(dmeta))}catch(e){}}
+function driveOn(){return !!GOOGLE_CLIENT_ID}
+function haveToken(){return drive.token&&Date.now()<drive.exp-60000}
+function driveLoadLib(){
+  if(!driveOn()||drive.client||drive.loading)return;
+  drive.loading=true;
+  var sc=document.createElement("script");sc.src="https://accounts.google.com/gsi/client";sc.async=true;
+  sc.onload=function(){drive.loading=false;try{
+    drive.client=google.accounts.oauth2.initTokenClient({client_id:GOOGLE_CLIENT_ID,scope:DRIVE_SCOPE,callback:onToken,error_callback:function(err){drive.busy=false;driveSay(err&&err.type==="popup_closed"?"Sign-in was closed before it finished.":"Couldn't open Google sign-in. Allow pop-ups for this site and try again.",true)}})
+  }catch(e){driveSay("Google sign-in couldn't start.",true)}driveUI()};
+  sc.onerror=function(){drive.loading=false;driveSay("Couldn't reach Google. Check your connection and try again.",true)};
+  document.head.appendChild(sc);
+}
+function driveSay(m,err){drive.msg=m;drive.err=!!err;driveUI();if(tab==="data")render()}
+function driveConnect(){
+  if(!drive.client){driveLoadLib();driveSay("Loading Google sign-in… try again in a moment.");return}
+  drive.busy=true;driveUI();
+  drive.client.requestAccessToken(dmeta.linked?{prompt:""}:{});
+}
+function onToken(r){
+  drive.busy=false;
+  if(!r||r.error||!r.access_token){driveSay("Google sign-in didn't complete"+(r&&r.error?" ("+r.error+")":"")+".",true);return}
+  drive.token=r.access_token;drive.exp=Date.now()+(+r.expires_in||3600)*1000;
+  dmeta.linked=true;saveMeta();
+  driveSync(true);
+}
+function api(method,url,body,type){
+  var h={Authorization:"Bearer "+drive.token};if(type)h["Content-Type"]=type;
+  return fetch(url,{method:method,headers:h,body:body}).then(function(res){
+    if(res.status===401){drive.token=null;throw new Error("Your Google sign-in has expired. Sign in again to keep syncing.")}
+    if(!res.ok)return res.text().then(function(t){throw new Error("Google Drive said: "+res.status+" "+(t||"").slice(0,120))});
+    return res.status===204?null:res.json();
+  });
+}
+function fileBody(){return JSON.stringify({app:"forever-legacy-planner",v:1,savedAt:new Date().toISOString(),plan:snap()})}
+function driveFind(){
+  var q=encodeURIComponent("name='"+DRIVE_NAME+"' and trashed=false");
+  return api("GET","https://www.googleapis.com/drive/v3/files?q="+q+"&spaces=drive&orderBy=modifiedTime%20desc&fields=files(id,modifiedTime)").then(function(r){return r&&r.files&&r.files[0]||null});
+}
+function driveMeta(id){return api("GET","https://www.googleapis.com/drive/v3/files/"+id+"?fields=id,modifiedTime,trashed")}
+function driveDownload(id){return api("GET","https://www.googleapis.com/drive/v3/files/"+id+"?alt=media")}
+function driveCreate(){
+  var b="flp"+Math.random().toString(36).slice(2);
+  var body="--"+b+"\r\nContent-Type: application/json; charset=UTF-8\r\n\r\n"+JSON.stringify({name:DRIVE_NAME,mimeType:"application/json"})+"\r\n--"+b+"\r\nContent-Type: application/json\r\n\r\n"+fileBody()+"\r\n--"+b+"--";
+  return api("POST","https://www.googleapis.com/upload/drive/v3/files?uploadType=multipart&fields=id,modifiedTime",body,"multipart/related; boundary="+b);
+}
+function driveUpdate(id){return api("PATCH","https://www.googleapis.com/upload/drive/v3/files/"+id+"?uploadType=media&fields=id,modifiedTime",fileBody(),"application/json")}
+function localIsEmpty(){return !S.chars.length&&!S.account.name||S.example}
+function useRemote(data,mod){
+  var st=normState(data&&data.plan);if(!st)throw new Error("The file in Google Drive isn't a planner file.");
+  S=st;lsSet(snap());dmeta.lastSync=mod;dmeta.dirty=false;saveMeta();drive.conflict=null;
+  render();setSave("Loaded from Google Drive");
+}
+function pushed(r){dmeta.fileId=r.id;dmeta.lastSync=r.modifiedTime;dmeta.dirty=false;saveMeta();driveSay("Synced with Google Drive "+timeAgo(r.modifiedTime)+".");setSave("Saved to Google Drive")}
+/* Pull or push as needed. A change made on another computer is never overwritten without asking. */
+function driveSync(onConnect){
+  if(!haveToken()){driveUI();return Promise.resolve()}
+  if(drive.conflict)return Promise.resolve();
+  drive.busy=true;driveUI();
+  var p=dmeta.fileId?driveMeta(dmeta.fileId).then(function(m){return m&&!m.trashed?m:driveFind()},function(){return driveFind()}):driveFind();
+  return p.then(function(f){
+    if(!f){return driveCreate().then(pushed)}
+    dmeta.fileId=f.id;saveMeta();
+    var remoteChanged=f.modifiedTime!==dmeta.lastSync;
+    if(!remoteChanged){return dmeta.dirty?driveUpdate(f.id).then(pushed):driveSay("Synced with Google Drive "+timeAgo(f.modifiedTime)+".")}
+    return driveDownload(f.id).then(function(data){
+      if(!dmeta.dirty||(onConnect&&localIsEmpty())){useRemote(data,f.modifiedTime);driveSay("Loaded your plan from Google Drive (saved "+timeAgo(f.modifiedTime)+").");return}
+      drive.conflict={data:data,mod:f.modifiedTime};tab="data";render();driveSay("Your plan changed in Google Drive and in this browser. Choose which one to keep.",true);
+    });
+  }).catch(function(e){driveSay(e.message||"Couldn't sync with Google Drive.",true)}).then(function(){drive.busy=false;driveUI()});
+}
+function driveAfterLocalSave(){
+  if(!driveOn()||!dmeta.linked)return;
+  dmeta.dirty=true;saveMeta();
+  if(!haveToken()){driveUI();return}
+  clearTimeout(drive.pushTimer);drive.pushTimer=setTimeout(function(){driveSync(false)},1500);
+}
+function driveDisconnect(){
+  try{if(drive.token&&window.google)google.accounts.oauth2.revoke(drive.token,function(){})}catch(e){}
+  drive.token=null;drive.conflict=null;dmeta={fileId:"",lastSync:"",dirty:false,linked:false};saveMeta();
+  driveSay("Disconnected. Your plan stays in this browser, and the file stays in your Google Drive.");
+}
+function timeAgo(iso){var d=(Date.now()-new Date(iso).getTime())/1000;if(!(d>=0))return "just now";if(d<60)return "just now";if(d<3600)return Math.round(d/60)+" min ago";if(d<86400)return Math.round(d/3600)+" h ago";return new Date(iso).toLocaleDateString()}
+/* Small button by the save status in the header */
+function driveUI(){
+  var b=$("driveBtn");if(!b)return;
+  if(!driveOn()){b.hidden=true;return}
+  b.hidden=false;b.disabled=drive.busy;
+  if(drive.busy){b.textContent="Syncing…";b.dataset.act="";return}
+  if(drive.conflict){b.textContent="Choose a version";b.dataset.act="goData";b.className="btn small warnbtn";return}
+  if(haveToken()){b.textContent=dmeta.dirty?"Sync now":"Google Drive ✓";b.dataset.act="driveSync";b.className="btn small";return}
+  b.textContent=dmeta.linked?"Sign in to sync":"Sync with Google Drive";b.dataset.act="driveConnect";b.className="btn small"+(dmeta.linked?" warnbtn":"");
+}
+function driveCardHTML(){
+  var h='<div class="card"><h3>Google Drive sync</h3>';
+  if(!driveOn())return h+'<p class="note">Not set up on this site yet.</p></div>';
+  h+='<p class="note">Save your plan to your own Google Drive and use it on any computer or browser. The planner can only see the one file it creates there, <b>'+esc(DRIVE_NAME)+'</b>.</p>';
+  if(drive.conflict){
+    h+='<div class="preview"><b>Two different versions.</b> Your plan was changed on another device (saved to Google Drive '+esc(timeAgo(drive.conflict.mod))+') and in this browser since you last synced.'+
+      '<div class="confirm" style="margin-top:10px"><button class="btn small primary" data-act="driveUseRemote">Use the Google Drive version</button><button class="btn small" data-act="driveUseLocal">Keep this browser\'s version</button></div>'+
+      '<p class="note" style="margin-top:6px">The one you don\'t keep is replaced. Export a CSV first if you want a copy of both.</p></div>';
+  }
+  h+='<div class="row">'+(haveToken()?'<button class="btn primary" data-act="driveSync"'+(drive.busy?' disabled':'')+'>Sync now</button><button class="btn ghost small" data-act="driveDisconnect">Disconnect</button>':
+    '<button class="btn primary" data-act="driveConnect"'+(drive.busy?' disabled':'')+'>'+(dmeta.linked?'Sign in to sync':'Sign in with Google')+'</button>'+(dmeta.linked?'<button class="btn ghost small" data-act="driveDisconnect">Disconnect</button>':''))+'</div>';
+  if(drive.msg)h+='<p class="note'+(drive.err?' warn':'')+'">'+esc(drive.msg)+'</p>';
+  else if(dmeta.linked&&!haveToken())h+='<p class="note">'+(dmeta.dirty?'You have changes that aren\'t in Google Drive yet. ':'')+'Google sign-in lasts about an hour, so sign in again to sync.</p>';
+  return h+'</div>';
+}
+/* Pick up changes made on another computer when you come back to this tab */
+document.addEventListener("visibilitychange",function(){if(document.visibilityState==="visible"&&haveToken()&&!drive.busy)driveSync(false)});
 
 /* ================= Events ================= */
 function addChar(){var used={};S.chars.forEach(function(c){used[c.cls]=1});
@@ -1353,6 +1477,12 @@ document.addEventListener("click",function(e){
     var txt=acctV?shoppingText(shoppingList(S.chars),true,"SHOPPING LIST — "+(S.account.name||"whole account")):shoppingText(shoppingList([gc3]),false,"SHOPPING LIST — "+fullName(gc3));
     var showT=function(msg){ui.gearCopyMsg=msg;render();var o=$("gearTextOut");if(o){o.hidden=false;o.value=txt;o.focus();o.select()}};
     try{navigator.clipboard.writeText(txt).then(function(){ui.gearCopyMsg="Copied. Paste it into Discord, a note or wherever you plan.";render()},function(){showT("Couldn't copy automatically. Select the text below and copy it.")})}catch(err){showT("Select the text below and copy it.")}}
+  else if(a==="driveConnect")driveConnect();
+  else if(a==="driveSync")driveSync(false);
+  else if(a==="driveDisconnect")driveDisconnect();
+  else if(a==="goData"){tab="data";render()}
+  else if(a==="driveUseRemote"&&drive.conflict){try{useRemote(drive.conflict.data,drive.conflict.mod);driveSay("Loaded the Google Drive version.")}catch(err){driveSay(err.message,true)}}
+  else if(a==="driveUseLocal"&&drive.conflict){var cm=drive.conflict.mod;drive.conflict=null;dmeta.lastSync=cm;dmeta.dirty=true;saveMeta();driveSync(false)}
   else if(a==="export")exportCSV();
   else if(a==="copycsv"){var csv=toCSV(S).replace(/^﻿/,"");
     var done=function(){ui.exportMsg="CSV copied. Paste it into a text file saved as .csv.";render()};
