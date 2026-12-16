@@ -1335,7 +1335,8 @@ function advSuggestions(acc,who,cat,ratingWho){
     }
     if(a.cat==="pvp"){
       if(!normal.length)return;
-      if(parts[0]==="rank"){var R=+parts[1],b2=normal.slice().sort(function(x,y){return (y.rank||0)-(x.rank||0)||levelOf(y)-levelOf(x)})[0];
+      /* a character's rank goal is as far as they plan to go: ranks above it are ignored for them */
+      if(parts[0]==="rank"){var R=+parts[1],rankers=normal.filter(function(c){return (c.rankGoal||0)>=R});if(!rankers.length)return;var b2=rankers.slice().sort(function(x,y){return (y.rank||0)-(x.rank||0)||levelOf(y)-levelOf(x)})[0];
         var e=Math.max(1,RANK_EFFORT[R]-(RANK_EFFORT[b2.rank]||0)*0.6)+levelCost(levelOf(b2),60)*0.6;
         add({id:id,c:b2,effort:e,why:(b2.rank?b2.name+" is rank "+b2.rank:b2.name+" hasn't ranked yet")+". Honor ranks are earned week by week, best at level 60",act:{t:"rank",cid:b2.id,to:R}});return}
       var bb=bestForLevel(normal,parts[0]==="foh"?20:30);
