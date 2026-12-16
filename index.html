@@ -1366,13 +1366,13 @@ function renderAdvisor(acc){
       '<div class="note">'+whoH+' — '+esc(s.why)+'.</div></div>'+
       (s.status==="plan"?'<span class="pill plan">Planned'+(s.credit?' on '+esc(s.credit.name):'')+'</span>':'<button class="btn small" data-advadd="'+(offset+i)+'">Add to plan</button>')+'</li>'}).join("")+'</ol>'}
   h+='</div>';
+  if(planned.length)h+='<div class="panel"><div class="sechead"><h2>In your plan, quickest to finish</h2><span class="muted num">'+planned.length+' challenge'+(planned.length===1?'':'s')+'</span></div>'+rows(planned,open.length,0)+'</div>';
   /* not in the plan yet */
   var gap=next?Math.max(0,next[0]-acc.proj):0;
   h+='<div class="panel"><div class="sechead"><h2>Not in your plan yet</h2><span class="muted num">'+open.length+' challenge'+(open.length===1?'':'s')+'</span></div>';
   if(next&&open.length)h+='<p class="advnext"><b class="num">'+gap+'</b> more planned point'+(gap===1?'':'s')+' reaches <b>'+esc(next[1])+'</b> at '+next[0]+'. The highlighted '+(Math.min(gap,open.length)===1?'one gets':Math.min(gap,open.length)+' get')+' you '+(open.length<gap?'closer':'there')+'.</p>';
-  h+=open.length?rows(open,0,gap):'<p class="note">'+(list.length?'Everything here is already in your plan. The section below shows which planned ones are quickest to finish.':'Nothing left to earn for this choice. Nice work.')+'</p>';
+  h+=open.length?rows(open,0,gap):'<p class="note">'+(list.length?'Everything here is already in your plan. The section above shows which planned ones are quickest to finish.':'Nothing left to earn for this choice. Nice work.')+'</p>';
   h+='</div>';
-  if(planned.length)h+='<div class="panel"><div class="sechead"><h2>In your plan, quickest to finish</h2><span class="muted num">'+planned.length+' challenge'+(planned.length===1?'':'s')+'</span></div>'+rows(planned,open.length,0)+'</div>';
   return h;
 }
 function renderLegacyTab(acc){
