@@ -286,6 +286,25 @@ footer{font-size:.8rem;color:var(--muted)}
 .tchip b{margin-left:9px;min-width:1.6em;text-align:center;background:var(--bg);border-radius:99px;padding:1px 7px;font-size:.8rem}
 .tchip.zero{opacity:.45}
 .rosterpanel{padding-top:10px}
+/* Legacy Advisor */
+.advbar{display:flex;flex-wrap:wrap;gap:12px 20px;align-items:end;margin-bottom:12px}
+.advbar .field{min-width:0}
+.advbar select{min-width:240px}
+.advbar .seg{flex-wrap:wrap}
+.advnext{background:var(--accent-soft);color:var(--ink);border-radius:10px;padding:8px 12px;margin:4px 0 10px}
+.advlist{list-style:none;margin:0;padding:0;display:flex;flex-direction:column}
+.adv{display:grid;grid-template-columns:6.2rem minmax(0,1fr) auto;gap:6px 14px;align-items:center;padding:10px 8px;border-bottom:1px solid var(--line);border-radius:8px}
+.adv:last-child{border-bottom:0}
+.adv.tonext{box-shadow:inset 3px 0 0 var(--accent);background:color-mix(in srgb,var(--accent) 6%,transparent)}
+.advmain{min-width:0}
+.advmain .note{margin-top:2px;display:flex;flex-wrap:wrap;align-items:center;gap:0 4px}
+.advmain .cicon{width:18px;height:18px;margin-right:2px}
+.effort{justify-self:start;font-size:.75rem;font-weight:700;border-radius:99px;padding:3px 10px;letter-spacing:.02em}
+.e-q{background:var(--ok-soft);color:var(--ok)}
+.e-m{background:var(--accent-soft);color:var(--accent)}
+.e-b{background:var(--gold-soft);color:var(--gold)}
+.e-h{background:var(--warn-soft);color:var(--warn)}
+@media (max-width:640px){.adv{grid-template-columns:minmax(0,1fr) auto}.adv .effort{grid-column:1/-1}.advbar select{min-width:0;width:100%}}
 /* Character sub-tabs */
 .csum{color:var(--muted);font-size:.9rem;margin-top:-10px}
 .editor .subtabs{margin-top:-4px}
@@ -326,6 +345,7 @@ footer{font-size:.8rem;color:var(--muted)}
 .linkbtn{border:0;background:none;padding:0;font:inherit;color:var(--accent);text-decoration:underline;cursor:pointer}
 /* Gear */
 .gbar{display:flex;flex-wrap:wrap;gap:12px 18px;align-items:end;justify-content:space-between}
+.seg.big{font-family:var(--body);font-size:1rem;line-height:1.45;font-weight:400}
 .seg.big button{padding:8px 14px;font-size:.9rem}
 .seg.big button[aria-pressed="true"]{background:var(--ink);color:var(--bg)}
 .gpick{min-width:240px}
@@ -834,7 +854,7 @@ function fromCSV(text){
 if(typeof module!=="undefined"&&typeof document==="undefined"){module.exports={toCSV:toCSV,fromCSV:fromCSV,account:account,exampleState:exampleState,normState:normState};return}
 
 /* ================= Rendering ================= */
-var S=null, tab="roster", ui={confirmDelete:false,importPreview:null,importError:"",confirmFresh:false,pasteOpen:false,exportMsg:"",gearView:"char",gearImportOpen:false,gearMsg:"",gearErr:false,gearCopyMsg:"",shopCopyMsg:"",shopUndo:null,gearSub:"plan",charSub:"info"};
+var S=null, tab="roster", ui={confirmDelete:false,importPreview:null,importError:"",confirmFresh:false,pasteOpen:false,exportMsg:"",gearView:"char",gearImportOpen:false,gearMsg:"",gearErr:false,gearCopyMsg:"",shopCopyMsg:"",shopUndo:null,gearSub:"plan",charSub:"info",legSub:"overview",advWho:"any",advCat:"all",advPlanned:false,advMsg:"",advShown:[]};
 function $(id){return document.getElementById(id)}
 function esc(s){return String(s==null?"":s).replace(/[&<>"']/g,function(ch){return {"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[ch]})}
 function dot(cls){return CLASS_ICON[cls]?'<img class="cicon" src="'+CLASS_ICON[cls]+'" alt="" style="--cc-ring:'+CLASS_COLOR[cls]+'">':'<i class="dot" style="background:'+CLASS_COLOR[cls]+'"></i>'}
@@ -1226,6 +1246,142 @@ function shoppingText(L,acct,title){
   return out.join("\n").trim()+"\n";
 }
 
+/* ---- Legacy Advisor ----
+   Ranks every Legacy challenge the account hasn't earned by rough effort, for any character or one
+   character, optionally narrowed to one category. Effort is an estimate (a points-free score), shown
+   as Quick / Moderate / Big / Huge with the reason, never as hours. */
+var ADV_CATS=[["all","Everything"],["cls","Classes"],["prof","Professions"],["pvp","PvP"],["dng","Dungeons"],["raid","Raids"],["adv","Adventure"]];
+var PROF_LEVEL={150:10,225:20,300:35}; /* character level needed to train each tier */
+var DNG_LEVEL={"dng:1":20,"dng:2":40,"dng:3":56};
+var FIXED_EFFORT={"dng:1":3,"dng:2":6,"dng:3":11,"raid:lair":9,"raid:deeps":12,"raid:wilds":15,"adv:valth":12,"adv:explore":16,
+  "bg:wsg":12,"bg:ab":12,"bg:av":11,"bg:di":12,"foh:4":5,"foh:7":9,"foh:10":13};
+var RANK_EFFORT={3:4,7:10,10:18,13:30,14:40};
+function levelCost(a,b){var t=0;for(var l=Math.max(1,a);l<b;l++)t+=0.25+l*0.012;return t}
+function effortLabel(e){return e<=3.5?["Quick","q"]:e<=8?["Moderate","m"]:e<=16?["Big","b"]:["Huge","h"]}
+function levelOf(c){return Math.max(c.level||0,1)}
+function advChars(who){return who==="any"?S.chars:S.chars.filter(function(c){return c.id===who})}
+/* best character for something that needs a minimum level: already there beats closest */
+function bestForLevel(list,need){
+  var best=null,bc=1e9;list.forEach(function(c){var cost=levelCost(levelOf(c),need);if(cost<bc){bc=cost;best=c}});
+  return best?{c:best,cost:bc}:null;
+}
+function advSuggestions(acc,who,cat){
+  var out=[],chars=advChars(who),normal=chars.filter(function(c){return !c.hc});
+  function add(o){o.cat=BY_ID[o.id].cat;o.name=BY_ID[o.id].name;o.status=acc.res[o.id].status;o.credit=acc.res[o.id].credit;out.push(o)}
+  ALL.forEach(function(a){
+    if(acc.res[a.id].status==="done")return;
+    if(cat!=="all"&&a.cat!==cat)return;
+    var id=a.id,parts=id.split(":");
+    if(a.cat==="cls"){
+      var cls=parts[1],L=+parts[2],mine=chars.filter(function(c){return c.cls===cls});
+      if(mine.length){var b=mine.slice().sort(function(x,y){return levelOf(y)-levelOf(x)})[0];
+        add({id:id,c:b,effort:levelCost(levelOf(b),L),why:b.name+" is level "+(b.level||"—")+(b.level?", "+(L-b.level)+" levels to go":", not started yet"),act:{t:"level",cid:b.id,to:L}})}
+      else if(who==="any"){var races=RACES.filter(function(r){return r[2].indexOf(cls)>=0&&(!S.account.faction||r[1]===S.account.faction||r[1]==="Both")}).map(function(r){return r[0]});
+        add({id:id,c:null,effort:levelCost(1,L)+2,why:"No "+cls+" on your account yet. Make one"+(races.length?" ("+races.join(", ")+")":"")+" and reach level "+L,act:{t:"newchar",cls:cls,to:L}})}
+      return;
+    }
+    if(a.cat==="prof"){
+      var P=parts[1],T=+parts[2],cands=[];
+      chars.forEach(function(c){
+        c.profs.forEach(function(x,i){
+          if(x.p===P)cands.push({c:c,from:x.skill,slot:i,after:false,has:true});
+          else if(x.drop&&x.after&&x.after.p===P)cands.push({c:c,from:x.after.skill,slot:i,after:true,has:true});
+        });
+      });
+      if(!cands.length)chars.forEach(function(c){
+        c.profs.forEach(function(x,i){
+          if(!x.p)cands.push({c:c,from:0,slot:i,after:false,has:false});
+          else if(x.drop&&(!x.after||!x.after.p))cands.push({c:c,from:0,slot:i,after:true,has:false,replaces:x.p});
+        });
+      });
+      cands.forEach(function(k){
+        var need=PROF_LEVEL[T]||1,lvlGap=Math.max(0,need-levelOf(k.c));
+        k.effort=Math.max(0,T-k.from)/25+(k.has?0:1)+(T===300?1.5:0)+(lvlGap?levelCost(levelOf(k.c),need)*0.5:0);
+        k.lvlGap=lvlGap;k.need=need;
+      });
+      cands.sort(function(x,y){return x.effort-y.effort});
+      var k=cands[0];
+      if(k)add({id:id,c:k.c,effort:k.effort,
+        why:(k.has?k.c.name+"'s "+P+" is at "+k.from+", "+(T-k.from)+" points to go":k.c.name+(k.after?" could take "+P+" when "+k.replaces+" is dropped at 60":" has a free profession slot for "+P))+(k.lvlGap?". Needs level "+k.need+" to train this far":""),
+        act:{t:"prof",cid:k.c.id,slot:k.slot,after:k.after,p:P,to:T}});
+      else if(who!=="any"||!chars.length){/* nowhere to put it */}
+      return;
+    }
+    if(a.cat==="pvp"){
+      if(!normal.length)return;
+      if(parts[0]==="rank"){var R=+parts[1],b2=normal.slice().sort(function(x,y){return (y.rank||0)-(x.rank||0)||levelOf(y)-levelOf(x)})[0];
+        var e=Math.max(1,RANK_EFFORT[R]-(RANK_EFFORT[b2.rank]||0)*0.6)+levelCost(levelOf(b2),60)*0.6;
+        add({id:id,c:b2,effort:e,why:(b2.rank?b2.name+" is rank "+b2.rank:b2.name+" hasn't ranked yet")+". Honor ranks are earned week by week, best at level 60",act:{t:"rank",cid:b2.id,to:R}});return}
+      var bb=bestForLevel(normal,parts[0]==="foh"?20:30);
+      add({id:id,c:bb.c,effort:FIXED_EFFORT[id]+bb.cost*0.6,why:(parts[0]==="foh"?"Weekly journey, so it takes at least "+parts[1]+" weeks":"Battleground reputation to Exalted")+(bb.cost>0.5?". "+bb.c.name+" would want to be higher level first":""),act:{t:"tick",cid:bb.c.id}});
+      return;
+    }
+    var need2=a.cat==="dng"?DNG_LEVEL[id]:(id==="adv:explore"?1:60),b3=bestForLevel(chars,need2);
+    if(!b3)return;
+    var reason=a.cat==="dng"?"Best done around level "+need2:a.cat==="raid"?"Level 60 raid, needs a group":id==="adv:valth"?"Level 60 questline in Blackrock Spire":"Visit every zone on one character";
+    if(b3.cost>0.5)reason+=". "+b3.c.name+" is level "+(b3.c.level||"—");
+    add({id:id,c:b3.c,effort:FIXED_EFFORT[id]+b3.cost*0.7,why:reason,act:{t:"tick",cid:b3.c.id}});
+  });
+  out.sort(function(x,y){return x.effort-y.effort||x.name.localeCompare(y.name)});
+  return out;
+}
+function applyAdvice(s){
+  var a=s.act,c=a.cid?charById(a.cid):null,label;
+  if(a.t==="newchar"){c=blankChar({name:"New "+a.cls,cls:a.cls,levelGoal:a.to});S.chars.push(c);label="Added a new "+a.cls+" with a level "+a.to+" goal"}
+  else if(!c)return;
+  else if(a.t==="level"){c.levelGoal=Math.max(c.levelGoal||0,a.to);label=c.name+"'s level goal is now "+c.levelGoal}
+  else if(a.t==="prof"){var x=c.profs[a.slot];
+    if(a.after){x.after=x.after||blankAfter();if(x.after.p!==a.p){x.after={p:a.p,skill:0,goal:a.to}}else x.after.goal=Math.max(x.after.goal,a.to)}
+    else if(x.p!==a.p){x.p=a.p;x.skill=0;x.goal=a.to;x.drop=false;x.after=blankAfter()}
+    else x.goal=Math.max(x.goal,a.to);
+    label=c.name+" now plans "+a.p+" to "+a.to}
+  else if(a.t==="rank"){c.rankGoal=Math.max(c.rankGoal||0,a.to);label=c.name+"'s honor rank goal is now "+c.rankGoal}
+  else if(a.t==="tick"){c.t[s.id]="plan";label=s.name+" added to "+c.name+"'s plan"}
+  ui.advMsg=label+".";changed();
+}
+function renderAdvisor(acc){
+  var who=ui.advWho||"any";if(who!=="any"&&!charById(who))who=ui.advWho="any";
+  var cat=ui.advCat||"all",list=advSuggestions(acc,who,cat);
+  var open=list.filter(function(s){return s.status==="none"});
+  /* planned ones: judge effort on the character they're planned on */
+  var per={};
+  var planned=list.filter(function(s){return s.status==="plan"}).map(function(s){
+    var c=s.credit;if(!c||who!=="any")return s;
+    if(!per[c.id]){per[c.id]={};advSuggestions(acc,c.id,cat).forEach(function(x){per[c.id][x.id]=x})}
+    return per[c.id][s.id]||s;
+  }).sort(function(x,y){return x.effort-y.effort});
+  var next=REWARDS.filter(function(r){return acc.proj<r[0]})[0];
+  var h='<div class="panel advisor"><div class="sechead"><div><h2>Legacy Advisor</h2><p class="note">The quickest ways to earn more Legacy Points, easiest first. Effort is a rough guide based on levels, skill and the kind of content.</p></div></div>';
+  h+='<div class="advbar"><label class="field"><span class="label">Who</span><select id="adv-who" data-adv="who"><option value="any">Any character, or a new one</option>'+
+    S.chars.map(function(c){return '<option value="'+c.id+'"'+(c.id===who?' selected':'')+'>'+esc(fullName(c))+' · '+c.cls+'</option>'}).join("")+'</select></label>'+
+    '<div class="field"><span class="label">What</span><div class="seg big" role="group" aria-label="Kind of Legacy challenge">'+
+    ADV_CATS.map(function(k){return '<button data-advcat="'+k[0]+'" aria-pressed="'+(cat===k[0])+'">'+k[1]+'</button>'}).join("")+'</div></div></div>';
+  if(ui.advMsg)h+='<p class="note undo">'+esc(ui.advMsg)+'</p>';
+  ui.advShown=open.concat(planned);
+  function rows(arr,offset,markN){var rank=0;return '<ol class="advlist">'+arr.map(function(s,i){
+    var el=effortLabel(s.effort),mark=rank<markN;rank++;
+    var whoH=s.c?dot(s.c.cls)+'<span style="color:'+CLASS_COLOR[s.c.cls]+'">'+esc(s.c.name)+'</span>':'<span class="muted">New character</span>';
+    return '<li class="adv'+(mark?' tonext':'')+'"><span class="effort e-'+el[1]+'">'+el[0]+'</span>'+
+      '<div class="advmain"><b>'+esc(s.name)+'</b> <span class="muted">· '+esc((CATS.filter(function(k){return k.key===s.cat})[0]||{}).name||"")+'</span>'+
+      '<div class="note">'+whoH+' — '+esc(s.why)+'.</div></div>'+
+      (s.status==="plan"?'<span class="pill plan">Planned'+(s.credit?' on '+esc(s.credit.name):'')+'</span>':'<button class="btn small" data-advadd="'+(offset+i)+'">Add to plan</button>')+'</li>'}).join("")+'</ol>'}
+  h+='</div>';
+  /* not in the plan yet */
+  var gap=next?Math.max(0,next[0]-acc.proj):0;
+  h+='<div class="panel"><div class="sechead"><h2>Not in your plan yet</h2><span class="muted num">'+open.length+' challenge'+(open.length===1?'':'s')+'</span></div>';
+  if(next&&open.length)h+='<p class="advnext"><b class="num">'+gap+'</b> more planned point'+(gap===1?'':'s')+' reaches <b>'+esc(next[1])+'</b> at '+next[0]+'. The highlighted '+(Math.min(gap,open.length)===1?'one gets':Math.min(gap,open.length)+' get')+' you '+(open.length<gap?'closer':'there')+'.</p>';
+  h+=open.length?rows(open,0,gap):'<p class="note">'+(list.length?'Everything here is already in your plan. The section below shows which planned ones are quickest to finish.':'Nothing left to earn for this choice. Nice work.')+'</p>';
+  h+='</div>';
+  if(planned.length)h+='<div class="panel"><div class="sechead"><h2>In your plan, quickest to finish</h2><span class="muted num">'+planned.length+' challenge'+(planned.length===1?'':'s')+'</span></div>'+rows(planned,open.length,0)+'</div>';
+  return h;
+}
+function renderLegacyTab(acc){
+  var sub=ui.legSub||"overview";
+  return '<div class="stack"><div class="subtabs" role="tablist" aria-label="Legacy views">'+
+    '<button role="tab" data-lsub="overview" aria-selected="'+(sub==="overview")+'">Overview</button>'+
+    '<button role="tab" data-lsub="adv" aria-selected="'+(sub==="adv")+'">Legacy Advisor</button></div>'+
+    (sub==="adv"?renderAdvisor(acc):renderLegacy(acc))+'</div>';
+}
 function renderData(){
   var a=S.account;
   var h='<div class="stack"><div class="panel"><div class="sechead"><h2>Account</h2></div><div class="fields">'+
@@ -1264,7 +1420,7 @@ function render(keepFocus){
     if(tab==="char"){document.querySelectorAll(".rc").forEach(function(b){var c=charById(b.dataset.sel);if(c){var n=b.querySelector(".n");if(n)n.textContent=fullName(c)}})}
     return}
   var v=$("view");
-  v.innerHTML=tab==="roster"?renderRoster(acc):tab==="char"?renderChar(acc):tab==="gear"?renderGear():tab==="profs"?renderProfs():tab==="legacy"?renderLegacy(acc):renderData();
+  v.innerHTML=tab==="roster"?renderRoster(acc):tab==="char"?renderChar(acc):tab==="gear"?renderGear():tab==="profs"?renderProfs():tab==="legacy"?renderLegacyTab(acc):renderData();
   enhanceCollapse(v);
   if(tab==="gear")whRefresh();
 }
@@ -1470,6 +1626,9 @@ document.addEventListener("click",function(e){
   if(t.dataset.tab){tab=t.dataset.tab;render();return}
   if(t.dataset.go){tab=t.dataset.go;render();return}
   if(t.dataset.sel){S.sel=t.dataset.sel;ui.confirmDelete=false;render();return}
+  if(t.dataset.lsub){ui.legSub=t.dataset.lsub;ui.advMsg="";render();return}
+  if(t.dataset.advcat){ui.advCat=t.dataset.advcat;ui.advMsg="";render();return}
+  if(t.dataset.advadd!==undefined){var sg=ui.advShown[+t.dataset.advadd];if(sg)applyAdvice(sg);return}
   if(t.dataset.csub){ui.charSub=t.dataset.csub;ui.confirmDelete=false;render();return}
   if(t.dataset.gsub){ui.gearSub=t.dataset.gsub;ui.gearCopyMsg="";ui.shopCopyMsg="";ui.shopUndo=null;render();return}
   if(t.dataset.gview){ui.gearView=t.dataset.gview;ui.gearCopyMsg="";ui.shopCopyMsg="";ui.shopUndo=null;render();return}
@@ -1561,6 +1720,7 @@ document.addEventListener("keydown",function(e){
   else if(e.key==="ArrowDown"&&i<S.chars.length-1){e.preventDefault();moveChar(g.dataset.drag,i+1,true)}
 });
 function handleField(el,final){
+  if(el.dataset.adv){if(el.dataset.adv==="who"){ui.advWho=el.value;ui.advMsg="";render()}return}
   if(el.dataset.gchar){S.sel=el.value;ui.gearMsg="";ui.gearCopyMsg="";ui.shopCopyMsg="";ui.shopUndo=null;ui.gearImportOpen=false;render();return}
   if(el.dataset.glink){var gl=charById(S.sel);if(gl){gl.gear.link=el.value.trim();if(final)changed();else scheduleSave()}return}
   if(el.id==="g-src")return;
