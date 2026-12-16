@@ -1399,6 +1399,10 @@ function applyAdvice(s){
 }
 function renderAdvisor(acc){
   var who=ui.advWho||"any";if(who!=="any"&&(!charById(who)||charById(who).noLegacy))who=ui.advWho="any";
+  /* only offer categories that have something to show for this Who (planned or not) */
+  var counts={};advSuggestions(acc,who,"all").forEach(function(x){counts[x.cat]=(counts[x.cat]||0)+1});
+  var cats=ADV_CATS.filter(function(k){return k[0]==="all"||counts[k[0]]});
+  if(ui.advCat&&ui.advCat!=="all"&&!counts[ui.advCat])ui.advCat="all";
   var cat=ui.advCat||"all",list=advSuggestions(acc,who,cat);
   var open=list.filter(function(s){return s.status==="none"});
   /* planned ones: judge effort on the character they're planned on */
@@ -1413,7 +1417,7 @@ function renderAdvisor(acc){
   h+='<div class="advbar"><label class="field"><span class="label">Who</span><select id="adv-who" data-adv="who"><option value="any">Any character, or a new one</option>'+
     S.chars.filter(function(c){return !c.noLegacy}).map(function(c){return '<option value="'+c.id+'"'+(c.id===who?' selected':'')+'>'+esc(fullName(c))+' · '+c.cls+'</option>'}).join("")+'</select></label>'+
     '<div class="field"><span class="label">What</span><div class="seg big" role="group" aria-label="Kind of Legacy challenge">'+
-    ADV_CATS.map(function(k){return '<button data-advcat="'+k[0]+'" aria-pressed="'+(cat===k[0])+'">'+k[1]+'</button>'}).join("")+'</div></div></div>';
+    cats.map(function(k){return '<button data-advcat="'+k[0]+'" aria-pressed="'+(cat===k[0])+'">'+k[1]+'</button>'}).join("")+'</div></div></div>';
   /* Tally of the points these filters cover, by effort tag (each challenge is 1 point), planned ones included */
   var all=open.concat(planned),tally={};EFFORT_TAGS.forEach(function(t){tally[t[0]]={n:0,p:0}});
   all.forEach(function(x){var k=tally[x.cur]?x.cur:x.est;tally[k].n++;if(x.status==="plan")tally[k].p++});
