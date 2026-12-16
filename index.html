@@ -1301,7 +1301,7 @@ function boot(){
    Signs in with Google in the browser and keeps the plan in one file in the person's own Drive
    ("Forever Legacy Planner.json"). The planner can only see files it created (drive.file scope).
    The access token lives in memory only and is never stored. */
-var GOOGLE_CLIENT_ID=""; /* the site's OAuth client ID from Google Cloud Console; empty = sync not set up */
+var GOOGLE_CLIENT_ID="1093765402927-09l2j0tva09574ui3328k3ekb3olkm69.apps.googleusercontent.com"; /* the site's OAuth client ID from Google Cloud Console; empty = sync not set up */
 var DRIVE_SCOPE="https://www.googleapis.com/auth/drive.file",DRIVE_NAME="Forever Legacy Planner.json",DRIVE_META_KEY="forever-legacy-planner-drive";
 var drive={token:null,exp:0,client:null,loading:false,busy:false,msg:"",err:false,conflict:null,pushTimer:null};
 var dmeta={fileId:"",lastSync:"",dirty:false,linked:false};
