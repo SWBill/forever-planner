@@ -2,7 +2,7 @@
 
 **Game Plan: Legacy and Alt Planner** is the World of Warcraft: Forever addon that goes with the planner website (`index.html` in this repo). This document is the reference for building it, and for the website changes that keep the two matched.
 
-Status: design 3, 18 December 2026. Nothing is built to this design yet.
+Status: design 3, 18 December 2026. Build step 1 (client check) done.
 
 **History:** a first prototype was built to design 2 under the name Forever Legacy Planner. The design principles then changed: Blizzard UI frames, game data only, and a stricter quality bar. So the addon is being rebuilt from scratch to these rules rather than adapted. The prototype is removed from the repo when the rebuild starts.
 
@@ -262,13 +262,13 @@ The game lets an addon read data at logout or `/reload`, just before saved data 
 | Recipes known | When a profession window opens (the only time the game shows them) |
 | Honour rank | Login, window open, logout |
 | Battleground reputations | Login, window open, logout. Never again once that battleground's challenge is done. |
-| Field of Honor weeks | Login, window open. Each week's quest is never checked again once done, on any character. |
+| Field of Honor | Not read separately: its three Legacy challenges (weeks 4, 7 and 10) are achievements, read with the other challenges. |
 | Bags, equipped gear, gold, currencies | Login, window open, logout |
 | Bank | When the bank opens, and again when it closes |
 | Legacy challenges and points | Login, window open, logout. Plus "achievement earned", which only fires when something is earned. A done challenge is never re-read. |
 | Legacy perks bought | Login, window open, logout |
 | Explore Azeroth | Login, window open. Stops for a character once they have it, and for everyone once the account has the challenge. |
-| Lord Valthalak quest chain | Login, window open. Each quest is never checked again once done, on any character; the whole chain stops once the challenge is done. |
+| Lord Valthalak quest chain | Login, window open, only while the challenge is open: the chain's quests show how far each character has got. Each quest is never checked again once done; none are checked once the challenge is done. |
 
 **While the window is open,** it also listens for the few events that would make what's on screen stale (bag changes, skill-ups, money). These are turned off when the window closes, and a burst of them leads to one refresh.
 
@@ -282,7 +282,7 @@ The game lets an addon read data at logout or `/reload`, just before saved data 
 - **Legacy points** are renown on the Legacy Track (faction 2802), out of `GetMaxAvailableTraitCurrency(4225, false)`. They're shown beside our own count, and flagged if the two differ.
 - **Legacy perks** are a trait config, the same system as class talents. Read only. We never buy or refund perks.
 - **Quests:** `C_QuestLog.IsQuestFlaggedCompleted`.
-- **To confirm on the client:** how Field of Honor progress is exposed.
+- **Field of Honor:** each week is a quest in a chain (weeks 1 to 4 are quests 96912 to 96915; the later IDs are still to be found). The Legacy challenges for weeks 4, 7 and 10 are achievements in the Legacy PvP category (15620), so they're read like every other challenge, and no quests need watching.
 
 ---
 
@@ -352,21 +352,26 @@ Unchanged on the website. The baseline lives inside the plan, so it travels with
 
 ### 8.1 Blizzard frames, website layout
 
-| Part | Blizzard template or system |
-|---|---|
-| Window | `PortraitFrameTemplate` (title bar, close button, portrait showing the scroll icon) |
-| Tabs | `PanelTabButtonTemplate` along the bottom edge, as in Blizzard's own windows |
-| Sub-tabs | Blizzard's top tab style (`PanelTopTabButtonTemplate`, or the nearest available) |
-| Buttons | `UIPanelButtonTemplate` |
-| Check boxes | `UICheckButtonTemplate` |
-| Text boxes | `InputBoxTemplate`; multi-line boxes in a scroll frame for pasting |
-| Dropdowns | `WowStyle1DropdownTemplate` with the Menu system |
-| Sliders | `MinimalSliderWithSteppersTemplate` |
-| Scroll lists | `ScrollBox` with `WowScrollBoxList` and `MinimalScrollBar` (recycles rows) |
-| Panels inside pages | Blizzard's inset frame style (`InsetFrameTemplate`) |
-| Tooltips | `GameTooltip`, with item, spell and achievement links |
+Checked 18 Dec 2026 against Forever addons that run on the 1.60 client. A frame counts as **confirmed** when an addon built only for Forever uses it, and as **likely** when only an addon that supports several game versions uses it, or when Blizzard's own Forever interface depends on the same system. Anything not confirmed is created with a fallback, and gets a check on the first in-game test.
 
-**First build task:** confirm each template exists on the Forever 1.60 client and note any substitutes here.
+| Part | Template or system | Status on Forever | Evidence | Fallback |
+|---|---|---|---|---|
+| Window | `PortraitFrameTemplate` | Confirmed | Alts Forever, DungeonJournal | `ButtonFrameTemplate` (Syndicator, DungeonJournal) |
+| Tabs | `PanelTabButtonTemplate`, along the bottom edge | Confirmed | Altoholic Forever, TSM | none needed |
+| Sub-tabs | `TabSystemTemplate` | Likely | TSM | `PanelTabButtonTemplate` in a top row |
+| Buttons | `UIPanelButtonTemplate` | Confirmed | AltStable, Altoholic Forever and others | none needed |
+| Check boxes | `UICheckButtonTemplate` | Confirmed | AltStable (every module) | none needed |
+| Text boxes | `InputBoxTemplate` | Confirmed | AltStable, Altoholic Forever | none needed |
+| Multi-line paste box | `InputScrollFrameTemplate` | Likely | Bagnon (BagBrother) | a plain edit box in a `ScrollFrame` |
+| Dropdowns | `WowStyle1DropdownTemplate` with the Menu system | Likely | Syndicator, Bagnon; the Menu system itself is confirmed by Alts Forever and Altoholic Forever (`MenuUtil.CreateContextMenu`) | `MenuUtil.CreateContextMenu` from a plain button |
+| Sliders | `MinimalSliderWithSteppersTemplate` | Not found in any addon | none | `OptionsSliderTemplate` (confirmed: AltStable, Altoholic Forever) |
+| Scroll lists | `WowScrollBoxList` with `CreateScrollBoxListLinearView` and `MinimalScrollBar` | Likely | Syndicator (list), DungeonJournal (scroll bar); Blizzard's own settings panel on Forever is built on ScrollBox | none planned; checked first in game |
+| Panels inside pages | `InsetFrameTemplate` | Confirmed | Alts Forever, OneForAll | none needed |
+| Our font objects | `CreateFont` | Confirmed | OneForAll, Skillet | none needed |
+| Options page | `Settings.RegisterCanvasLayoutCategory` | Confirmed | Blackthornes, Alts Forever | none needed |
+| Addon compartment | `AddonCompartmentFrame` / TOC fields | Confirmed | OneForAll, TSM, BagSync | none needed |
+| Memory check | `UpdateAddOnMemoryUsage`, `GetAddOnMemoryUsage` | Confirmed | several | none needed |
+| Tooltips | `GameTooltip` | Confirmed | all | none needed |
 
 **Kept from the website, drawn inside those frames:**
 - the same pages, sections, headings and wording, in the same order;
@@ -512,7 +517,7 @@ When a vendor window opens, the shopping list can sit beside it, filtered to tha
 
 Built in sections, each tested by the owner before the next.
 
-1. **Check the client:** confirm the Blizzard templates (section 8.1) and the Field of Honor API on Forever 1.60; update this document.
+1. **Check the client:** done 18 Dec 2026 (section 8.1 and 6.2). The "likely" templates get checked on the first in-game test.
 2. **Core:** Init, Events, Bus, DB, Slash, Util; the stand-in game and test runner.
 3. **Style and window:** font objects, the window, tabs and sub-tabs, the page lifecycle, the minimap button, Settings (Appearance and Minimap). This proves the look and the font rule early.
 4. **Data:** master data and its build script, State, Characters, Facts.
@@ -538,5 +543,5 @@ Built in sections, each tested by the owner before the next.
 ## 14. Open items
 
 1. **Pre-BiS lists from the owner:** one Wowhead Sources export per class or spec, to seed the location tables (needed for build step 8).
-2. **Client checks:** Blizzard templates and the Field of Honor API on Forever (build step 1).
+2. **First in-game test:** confirm the "likely" templates in section 8.1.
 3. **`/gp`:** check that no common Forever addon uses it before claiming it.
