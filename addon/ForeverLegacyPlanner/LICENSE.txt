@@ -1,9 +1,0 @@
-Forever Legacy Planner (World of Warcraft addon)
-Copyright (c) 2026 SWBill. All Rights Reserved.
-
-You may download, install and use this addon for your own play. You may not copy, modify,
-redistribute, re-upload or sell it, in whole or in part, without written permission.
-
-The fonts in Media/Fonts are not covered by this notice. Cinzel and Source Sans 3 are licensed under
-the SIL Open Font License 1.1; see Media/Fonts/OFL-Cinzel.txt and Media/Fonts/OFL-SourceSans3.txt.
-World of Warcraft is a trademark of Blizzard Entertainment, Inc.
