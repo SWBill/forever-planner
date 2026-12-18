@@ -2,7 +2,7 @@
 
 **Game Plan: Legacy and Alt Planner** is the World of Warcraft: Forever addon that goes with the planner website (`index.html` in this repo). This document is the reference for building it, and for the website changes that keep the two matched.
 
-Status: design 3, 18 December 2026. Build step 1 (client check) done.
+Status: design 3, 18 December 2026. Build steps 1 (client check) and 2 (core) done.
 
 **History:** a first prototype was built to design 2 under the name Forever Legacy Planner. The design principles then changed: Blizzard UI frames, game data only, and a stricter quality bar. So the addon is being rebuilt from scratch to these rules rather than adapted. The prototype is removed from the repo when the rebuild starts.
 
@@ -507,7 +507,7 @@ When a vendor window opens, the shopping list can sit beside it, filtered to tha
 - **Logic parity:** a shared set of test plans (`tests/cases/*.json`) is run through the website's logic (Node) and the addon's Logic files (Lua 5.1). Legacy totals, contributions, Advisor lists and tallies, shopping lists and cost totals must match exactly. Run on every change to either side.
 - **Wowhead reader parity:** the same Sources exports, read on both sides, must give identical pieces.
 - **Codec:** codes made on one side decode on the other, including large plans and names with accents.
-- **Stand-in game:** a fake WoW API (Lua 5.1, rebuilt fresh for this design) loads the addon, opens every page, uses every control, tries every font and the extreme text and window sizes, and reports errors and unknown API calls. It also counts frames and memory before and after each page opens, and fails if a re-layout creates new frames. Run before every commit.
+- **Stand-in game:** `tools/stub/wow.lua` and `tools/stub/run.py`, a fake WoW API under real Lua 5.1. It is strict: an undefined game function, frame method or global is an error, so a misspelt API fails a test. Every test runs in a fresh Lua state and fails if any error reached the error handler or any global beyond those in section 0 was left behind. It loads the addon, opens every page, uses every control, tries every font and the extreme text and window sizes, and reports errors and unknown API calls. It also counts frames and memory before and after each page opens, and fails if a re-layout creates new frames. Run before every commit.
 - **Syntax:** every Lua file compiles cleanly under Lua 5.1.
 - **In game, before each release:** BugSack installed, every tab opened, `/gameplan mem` noted, and a short `/etrace` check that nothing fires constantly. Blizzard's per-addon profiler is used if the Forever client has it.
 
@@ -518,7 +518,7 @@ When a vendor window opens, the shopping list can sit beside it, filtered to tha
 Built in sections, each tested by the owner before the next.
 
 1. **Check the client:** done 18 Dec 2026 (section 8.1 and 6.2). The "likely" templates get checked on the first in-game test.
-2. **Core:** Init, Events, Bus, DB, Slash, Util; the stand-in game and test runner.
+2. **Core:** Init, Events, Bus, DB, Slash, Util; the stand-in game and test runner. Done 18 Dec 2026: 23 tests. `Core/JSON.lua` and `Core/Codec.lua` arrive with sync (step 9).
 3. **Style and window:** font objects, the window, tabs and sub-tabs, the page lifecycle, the minimap button, Settings (Appearance and Minimap). This proves the look and the font rule early.
 4. **Data:** master data and its build script, State, Characters, Facts.
 5. **Scans:** every scan in section 6, with the schedule and the "done is done" rule.
