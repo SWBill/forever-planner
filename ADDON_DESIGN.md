@@ -6,6 +6,37 @@ This document describes the World of Warcraft: Forever addon that goes with the 
 
 ---
 
+## 0. Quality bar
+
+AI-written addons have a bad name for messy, wasteful code. This addon has to stand up to an experienced addon author reading it. Every build step is held to these rules, and a step isn't done until it meets them.
+
+**Resource footprint**
+- No idle work: nothing runs every frame. Timers and `OnUpdate` only run while something is moving (a drag, an animation) and stop straight after. Bursts of events (bags, skills) are batched into one update.
+- Frames are made once and reused. Style changes and resizes re-lay out existing frames instead of building new ones. Long lists recycle a screen's worth of rows.
+- Work is done when it's needed: a page is built the first time it's opened, and data is only recalculated when something it depends on changes.
+- Nothing heavy in combat, and no taint: we never touch Blizzard's protected frames or functions.
+- Memory and CPU are measured each build (the stand-in test reports frames and memory before and after opening every page). The numbers go in the release notes.
+- Saved data stays small: no copies of things the game can tell us, and nothing kept that isn't used.
+- Images are sized to what's drawn.
+
+**Code**
+- Small files with one job each, named after that job. Consistent names: `PascalCase` for functions and tables shared through `ns`, `camelCase` for locals.
+- One way to do each thing: shared widgets and helpers, no copy-paste variants.
+- No dead code, no commented-out code, no debug leftovers.
+- Comments say why, not what. File headers say what the file is for in one or two lines.
+- Only `ForeverLegacyPlannerDB`, the slash command and the addon compartment functions are global.
+
+**Behaviour players notice**
+- Silent on login: no chat messages unless the player asks for something.
+- Every visible extra can be turned off (the minimap button included).
+- Never changes, hides or moves Blizzard's windows.
+- Errors are never swallowed: they go to the game's error handler (`geterrorhandler()`), so BugSack and similar tools catch them.
+
+**Honesty**
+- No "AI Not Used" label. Credit is given plainly; the code quality is the answer to the stigma.
+
+---
+
 ## 1. Goals and ground rules
 
 1. **The addon is the web app, in game.** It has the same tabs, the same wording, the same numbers, the same colours and the same logic. A player who knows one should feel at home in the other. When this document is silent on something, copy what the web app does.
