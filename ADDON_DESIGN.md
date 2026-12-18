@@ -1,51 +1,54 @@
-# Forever Legacy Planner (FLP): in-game addon design
+# Game Plan: in-game addon design
 
-Status: draft 2, 18 December 2026. Build step 1 (foundations) is done; the rest is still to build.
+**Game Plan: Legacy and Alt Planner** is the World of Warcraft: Forever addon that goes with the planner website (`index.html` in this repo). This document is the reference for building it, and for the website changes that keep the two matched.
 
-This document describes the World of Warcraft: Forever addon that goes with the Forever Legacy Planner web app (`index.html` in this repo). It is the reference for building the addon, and for the changes the web app needs so the two stay matched.
+Status: design 3, 18 December 2026. Nothing is built to this design yet.
+
+**History:** a first prototype was built to design 2 under the name Forever Legacy Planner. The design principles then changed: Blizzard UI frames, game data only, and a stricter quality bar. So the addon is being rebuilt from scratch to these rules rather than adapted. The prototype is removed from the repo when the rebuild starts.
 
 ---
 
 ## 0. Quality bar
 
-AI-written addons have a bad name for messy, wasteful code. This addon has to stand up to an experienced addon author reading it. Every build step is held to these rules, and a step isn't done until it meets them.
+AI-written addons have a bad name for messy, wasteful code. This addon has to stand up to an experienced addon author reading it. A build step isn't done until it meets every rule here.
 
 **Resource footprint**
-- No idle work: nothing runs every frame. Timers and `OnUpdate` only run while something is moving (a drag, an animation) and stop straight after. Bursts of events (bags, skills) are batched into one update.
-- Frames are made once and reused. Style changes and resizes re-lay out existing frames instead of building new ones. Long lists recycle a screen's worth of rows.
-- Work is done when it's needed: a page is built the first time it's opened, and data is only recalculated when something it depends on changes.
-- Nothing heavy in combat, and no taint: we never touch Blizzard's protected frames or functions.
-- Memory and CPU are measured each build (the stand-in test reports frames and memory before and after opening every page). The numbers go in the release notes.
-- Saved data stays small: no copies of things the game can tell us, and nothing kept that isn't used.
-- Images are sized to what's drawn.
+- No idle work. With the window closed, the addon only acts at the moments listed in section 6. Nothing runs every frame. `OnUpdate` only runs while something is being dragged, and stops on release.
+- Frames are made once and reused. Changing a setting or resizing the window re-lays out existing frames; it never builds new ones. Long lists show one screen of rows and recycle them.
+- Work happens when it's needed. A page is built the first time it's opened. Results are only recalculated when something they depend on changes.
+- Nothing heavy runs in combat, and nothing taints: we never touch Blizzard's protected frames or functions.
+- Memory and frame counts are measured on every build (section 11), and the figures go in each release's notes.
+- Saved data stays compact: item IDs and counts, not item links or descriptions.
 
 **Code**
-- Small files with one job each, named after that job. Consistent names: `PascalCase` for functions and tables shared through `ns`, `camelCase` for locals.
-- One way to do each thing: shared widgets and helpers, no copy-paste variants.
+- The whole structure is decided before coding starts (section 3). Each chunk of work fills its planned place. If the plan turns out wrong, this document changes first, then the code.
+- Small files with one job each. `PascalCase` for anything shared through `ns`, `camelCase` for locals.
+- One way to do each thing: shared widgets and helpers, never copy-paste variants.
 - No dead code, no commented-out code, no debug leftovers.
-- Comments say why, not what. File headers say what the file is for in one or two lines.
-- Only `ForeverLegacyPlannerDB`, the slash command and the addon compartment functions are global.
+- Comments explain why, not what. Each file starts with one or two lines saying what it's for.
+- Every file starts with `local _, ns = ...`. The only globals are `GamePlanDB`, the slash command, and the addon compartment functions the TOC names.
 
 **Behaviour players notice**
 - Silent on login: no chat messages unless the player asks for something.
-- Every visible extra can be turned off (the minimap button included).
+- Every visible extra can be turned off, the minimap button included.
 - Never changes, hides or moves Blizzard's windows.
-- Errors are never swallowed: they go to the game's error handler (`geterrorhandler()`), so BugSack and similar tools catch them.
+- Errors are never swallowed. They go to the game's error handler (`geterrorhandler()`), so BugSack and similar tools catch them.
 
 **Honesty**
-- No "AI Not Used" label. Credit is given plainly; the code quality is the answer to the stigma.
+- Disclosed plainly: designed and tested by the owner, Lua written with Claude. No "AI Not Used" label.
 
 ---
 
 ## 1. Goals and ground rules
 
-1. **The addon is the web app, in game.** It has the same tabs, the same wording, the same numbers, the same colours and the same logic. A player who knows one should feel at home in the other. When this document is silent on something, copy what the web app does.
-2. **The game is the engine for facts.** Anything the game can confirm overrides anything typed by hand, on both sides. That covers levels, skills, honour rank, reputations, items owned or equipped, recipes known and Legacy challenges completed.
-3. **Plans belong to the player.** Planned challenges, goals, effort tags, notes, gear plans and manual ticks can be changed on either side. Changes go through an Accept/Ignore review list when they arrive from the other side.
-4. **Sync is hidden.** A normal player who downloads the addon never sees anything about the web app. Import and export only appear after a hidden unlock (section 7.1). The web app is never linked or named in the addon.
-5. **Works on its own.** With no other addons installed, FLP reads the game for the logged-in character and remembers each character as you log in on it. Other addons only add data for characters that aren't logged in (section 6).
-6. **Never harms anything.** It only reads other addons' data and never writes to it. It never touches Blizzard's frames, and never buys or refunds Legacy perks.
-7. **Built to be published.** Designed around the owner's use, but tidy enough to go on CurseForge: no errors, a clean first-run experience, and help text.
+1. **The website, in game.** The same pages, sections, wording, order and logic as the website. Anyone who knows one can find everything in the other. When this document says nothing on a point, do what the website does.
+2. **Part of the game.** Blizzard's own frames and fonts, so it feels like a built-in tool, not something bolted on.
+3. **The game is the source of facts.** Anything the game confirms wins over anything typed by hand, on both sides: levels, skills, honour rank, reputations, items owned, recipes known and Legacy challenges done.
+4. **Plans belong to the player.** Goals, planned challenges, effort tags, notes, gear plans and manual ticks can be changed on either side. Changes from the other side go through an Accept/Ignore review list.
+5. **Fully independent.** Character data only ever comes from the game. Nothing is read from other addons.
+6. **Characters exist once they've been logged into.** A character the addon hasn't seen while logged in doesn't exist for it, even if the website knows them (section 4.2).
+7. **Sync with the website is hidden.** A player who downloads the addon never sees anything about the website (section 7.1).
+8. **Built to be published.** The owner comes first, but it should be clean enough for CurseForge.
 
 ---
 
@@ -53,17 +56,19 @@ AI-written addons have a bad name for messy, wasteful code. This addon has to st
 
 | Item | Value |
 |---|---|
-| Name | Forever Legacy Planner |
-| Short name | FLP |
-| Folder | `ForeverLegacyPlanner` |
-| Slash commands | `/flp` (opens the window); `/flp help`; `/flp minimap`; `/flp reset` (resets window position and size) |
+| Name in game | Game Plan |
+| CurseForge title | Game Plan: Legacy and Alt Planner |
+| Short form | GP |
+| Folder | `GamePlan` |
+| Saved data | `GamePlanDB` (account-wide, holds everything) |
+| Slash commands | `/gameplan` (and `/gp` if no common addon claims it). Subcommands: `help`, `minimap`, `reset`, `mem`. Hidden: `link`, `unlink`, `debug`. |
+| Icon | `inv_inscription_scroll_kings`, file ID 979575. Loaded by file ID, with `Interface\Icons\inv_inscription_scroll_kings` as the fallback. Used in the addon list, on the minimap button, in the addon compartment and as the window's portrait. |
 | Interface | `16001` (Forever 1.60.x). Forever-only TOC. |
-| Saved data | `ForeverLegacyPlannerDB` (account-wide, holds everything) |
-| Optional dependencies | Syndicator, DataStore (and its modules), Blackthornes_TS, AltStable, AltStableLegacy, AltStableProfessions, AltStableWarband, BagSync, BagBrother, AltsForever, TradeSkillMaster, ArkInventory, Skillet, LibSharedMedia-3.0 |
-| Bundled libraries | LibDeflate (zlib licence) only. No Ace3; the windows are hand-built, as in Blackthornes and OneForAll. |
-| Bundled fonts | Cinzel and Source Sans 3, the website's own fonts (SIL Open Font License, licence files in `Media/Fonts`). Defaults: Source Sans 3 for body and numbers, Cinzel for headings. |
-| Licence | All Rights Reserved (`addon/ForeverLegacyPlanner/LICENSE.txt`). No GPL code may be copied in; other addons are for learning from only. |
-| Name check | No addon called "Forever Legacy Planner" or "FLP" was found, 18 Dec 2026. "Forever Loot Planner" exists and uses `/flt`. |
+| Optional dependencies | `LibSharedMedia-3.0` only, to list extra fonts if another addon has loaded it. |
+| Bundled libraries | LibDeflate (zlib licence), for sync codes. Nothing else. |
+| Fonts | Blizzard's standard UI fonts by default. Fonts from LibSharedMedia can be picked if present. No fonts bundled. |
+| Licence | All Rights Reserved (`LICENSE.txt` in the addon folder). No GPL code may be copied in; other addons are for learning from only. |
+| Name check | No addon called "Game Plan" was found, 18 Dec 2026. Near neighbours: War Plan and Master Plan (retail mission tables), and Forever's class "Plan" family (MagePlan, WarriorPlan). |
 
 ---
 
@@ -72,56 +77,88 @@ AI-written addons have a bad name for messy, wasteful code. This addon has to st
 ### 3.1 Files
 
 ```
-ForeverLegacyPlanner/
-  ForeverLegacyPlanner.toc
+GamePlan/
+  GamePlan.toc
+  LICENSE.txt
   Libs/LibDeflate/
-  Locale/enUS.lua           every word shown to the player, keyed (section 9.6)
-  Core/Init.lua             namespace, events, slash commands, saved-data upgrade
-  Core/Util.lua             helpers (copy, clamp, time, colour)
-  Core/JSON.lua             small JSON encode/decode (sync payloads)
-  Core/Codec.lua            FLP1 code: JSON -> deflate -> base64url + checksum
-  Data/Master.lua           GENERATED from data/master.json (section 5)
-  Data/Zones.lua            GENERATED: zone list for gear sources
-  Model/State.lua           the plan state, same shape as the web app (section 4)
-  Model/Facts.lua           what the game and providers report (section 4.3)
-  Logic/Legacy.lua          port of the web app's Legacy totals, charStatus, account(), contributions()
-  Logic/Advisor.lua         port of advSuggestions, advPrereqs, effort tags, tallies
-  Logic/Gear.lua            port of parseSources, shoppingList, craftStatus, cost totals
-  Logic/Professions.lua     port of allProfs and profession coverage
-  Providers/Registry.lua    detection, priority, per-character overrides, fallback
-  Providers/Game.lua        live reads for the logged-in character
-  Providers/Syndicator.lua  one file per supported addon (section 6)
-  Providers/...             DataStore, Blackthornes, AltStable, BagSync, BagBrother,
-                            AltsForever, TSM, ArkInventory, Skillet
-  Sync/Export.lua           writes the export string into saved data, builds the code
-  Sync/Import.lua           reads a code, works out changes, builds the review list
-  Sync/Baseline.lua         last-synced snapshot for the three-way compare
-  UI/Theme.lua              colours and sizes, copied from the web app's CSS variables
-  UI/Fonts.lua              font choice and text size (section 8.4)
-  UI/Widgets.lua            buttons, pills, segmented controls, inputs, dropdowns, tables,
-                            cards, collapsible sections, scroll lists
-  UI/Window.lua             main window, tab bar, sub-tabs, lazy page building
-  UI/Minimap.lua            own minimap button and LibDataBroker launcher if present
-  UI/Pages/Roster.lua ... one file per page (section 8.6)
+
+  Locale/enUS.lua          every word shown to the player, keyed (section 9.5)
+
+  Core/Init.lua            namespace, constants, error routing
+  Core/Events.lua          one event frame; register/unregister by owner; routes to handlers
+  Core/Bus.lua             internal messages (STATE_CHANGED, FACTS_CHANGED, STYLE_CHANGED, SYNC_CHANGED)
+  Core/DB.lua              saved data: defaults, upgrade steps, accessors
+  Core/Slash.lua           slash commands
+  Core/Util.lua            small shared helpers (copy, clamp, time, colour)
+  Core/JSON.lua            JSON encode/decode for sync payloads
+  Core/Codec.lua           GP1 codes: JSON -> deflate -> base64url + checksum
+
+  Data/Master.lua          GENERATED from data/master.json (section 5.1)
+  Data/Locations.lua       GENERATED: shipped location table (section 5.2)
+  Data/ItemSources.lua     GENERATED: shipped item -> source table (section 5.2)
+
+  Model/State.lua          the plan, same shape as the website (section 4.1); normalising
+  Model/Facts.lua          snapshots per character (section 4.3)
+  Model/Characters.lua     which characters exist, matching, the "logged in once" rule
+  Model/Locations.lua      shipped + player-added locations, lookups, share codes
+
+  Scan/Character.lua       level, class, race, faction, professions, honour, reputations
+  Scan/Items.lua           bags, equipped, bank, gold, currencies
+  Scan/Recipes.lua         recipes known, read from an open profession window
+  Scan/Legacy.lua          Legacy challenges, points, perks, Explorer, quest chains
+  Scan/Schedule.lua        when each scan runs (section 6); the "done is done" rule
+
+  Logic/Legacy.lua         port of the website's Legacy totals, charStatus, account, contributions
+  Logic/Advisor.lua        port of advSuggestions, advPrereqs, effort tags, tallies
+  Logic/Professions.lua    port of allProfs and profession coverage
+  Logic/Gear.lua           port of the shopping list, craft status and cost totals
+  Logic/WowheadImport.lua  port of the website's Wowhead Sources reader
+
+  Sync/Export.lua          export string into saved data at logout; GP1 code on request
+  Sync/Import.lua          read a GP1 code, work out changes
+  Sync/Review.lua          three-way compare and the review list (section 7.6)
+
+  UI/Style.lua             fonts and text size: our own font objects (section 8.3)
+  UI/Colors.lua            class colours and the few website colours used inside pages
+  UI/Widgets.lua           thin wrappers over Blizzard templates, plus pills, bars, tables
+  UI/Layout.lua            measuring and placing: columns, rows, wrapping, re-layout
+  UI/Pool.lua              frame pools for rows and repeated widgets
+  UI/Window.lua            the main window, tabs, sub-tabs, page lifecycle
+  UI/Minimap.lua           own minimap button, addon compartment, LibDataBroker launcher
+  UI/Pages/Roster.lua      one file per page, mirroring the website (section 8.5)
+  UI/Pages/Character.lua
+  UI/Pages/Gear.lua
+  UI/Pages/GearImport.lua
+  UI/Pages/Professions.lua
+  UI/Pages/Legacy.lua
+  UI/Pages/Account.lua
+  UI/Pages/Sync.lua        hidden until unlocked
   UI/Pages/Settings.lua
-  UI/Pages/Sync.lua         hidden until unlocked
 ```
 
-### 3.2 Layers
+### 3.2 How the parts talk
 
-- **Logic is separate from the UI.** Logic files take state and facts in and return plain tables. They never touch frames. This lets us test them outside the game against the web app (section 11).
-- **Ported, not reinvented.** Each Logic file is a line-for-line port of the matching web app function, with the same names in camelCase (e.g. `advSuggestions`). A comment above each function names its JavaScript original. When the web app's logic changes, the matching Lua changes in the same commit.
-- **One namespace.** Everything hangs off the addon's private table `ns`. Only `ForeverLegacyPlannerDB` and the slash commands are global.
-- **Events:** `ADDON_LOADED` loads the saved data. `PLAYER_LOGIN` reads the logged-in character's facts. Bag, bank, skill, level, honour, reputation and achievement events refresh facts, at most once per second. The window redraws only the visible page.
-- **Combat:** the window can be open in combat, but editing is paused and a note says so. Nothing heavy runs in combat; facts refresh after combat ends.
+- **Layers:** Scan → Facts, and UI → State. Logic reads State and Facts and returns plain tables. Pages read Logic results and draw them.
+- **Lower layers never call upper ones.** Scan never touches UI; Logic never touches frames.
+- **Changes are announced on the bus.** Scan writes Facts and fires `FACTS_CHANGED`. Editors write State and fire `STATE_CHANGED`. Pages that are visible listen and refresh; hidden pages are marked stale and refresh when next shown.
+- **Logic is ported, not reinvented.** Each Logic function is a port of the matching website function, under the same name, with a comment naming its JavaScript original. When the website's logic changes, the matching Lua changes in the same commit, and the parity tests (section 11) prove they agree.
+- **Events are owned.** Each module registers its events through `Core/Events.lua` under its own name and can drop all of them in one call. This is how the window's listeners go on when it opens and off when it closes (section 6).
+
+### 3.3 Page lifecycle
+
+1. A page registers itself: key, label, sub-tabs, `Build(frame)`, `Layout(width)`, `Refresh()`.
+2. **Build** runs once, the first time the page is opened. It creates the page's frames (from pools where repeated).
+3. **Layout** places them for a given width and text size. It runs after Build, after a resize, and after a style change. It moves and resizes existing frames and never creates new ones.
+4. **Refresh** fills in data. It runs when the page is shown, and on bus messages while it's visible.
+5. If Build errors, the page shows a short note, the error goes to the error handler, and Build is tried again next time.
 
 ---
 
 ## 4. Data model
 
-### 4.1 Same state shape as the web app
+### 4.1 Plan state, same shape as the website
 
-The addon keeps exactly the web app's state object. The keys are identical, so the two can be swapped and compared field for field:
+The addon keeps exactly the website's state object, with identical keys, so the two can be compared field by field:
 
 ```
 state = { v = 2, account = Account, chars = { Char, ... }, sel = charId }
@@ -131,8 +168,8 @@ Account = { name, faction, ruleset, notes,
 
 Char = { id, name, surname, cls, race, spec1, spec2, hc, faction,
          level, levelGoal,
-         profs = { Prof, Prof },          -- Prof = { p, skill, goal, drop, after = { p, skill, goal } }
-         firstAid, fishing, cooking,      -- "", "Levelling", "Max"
+         profs = { Prof, Prof },        -- Prof = { p, skill, goal, drop, after = { p, skill, goal } }
+         firstAid, fishing, cooking,    -- "", "Levelling", "Max"
          rank, rankGoal,
          t = { [challengeId] = "plan" | "done" | "ignore" },
          notes,
@@ -141,232 +178,206 @@ Char = { id, name, surname, cls, race, spec1, spec2, hc, faction,
          effort = { [challengeId] = "q" | "m" | "b" | "h" },
          noLegacy }
 
-Piece = { k = "g" | "e", slot, idType = "item" | "spell", id,
-          src = { t = type, ... }, have }
+Piece = { k = "g" | "e", slot, idType = "item" | "spell", id, src = { t = type, ... }, have }
 ```
 
-Addon-only fields go under a separate `flp` key on each object, e.g. `char.flp = { guid, realm, lastSeen }`. The web app keeps and returns this key without using it, so nothing is lost in a round trip.
+Addon-only fields go under a `gp` key on each object (e.g. `char.gp = { guid, lastSeen, bank = true }`). The website keeps that key and hands it back untouched.
 
-### 4.2 Characters
+### 4.2 Which characters exist
 
-- **Matched by name** (single realm, single account, as agreed). When a logged-in character's name matches a planned character, the addon stores its GUID in `char.flp.guid`, and from then on matches by GUID, so a later rename doesn't break the link.
-- **Planned characters that don't exist in game yet** stay as they are, marked "Not created yet" in the roster.
-- **Characters the game knows but the plan doesn't** appear in an "Add to plan?" list on the Roster page, with their class, race, level and professions filled in from facts.
+- **A character exists once it has been logged into with the addon installed.** At that point it gets a facts snapshot and appears in the roster.
+- **Matched by name** (one realm, one account). On first login the GUID is stored in `char.gp.guid`, and matching uses the GUID from then on.
+- **Characters only on the website:** their plans are kept in saved data and handed back to the website unchanged at every sync, so nothing is lost. They aren't shown in game until they're logged into.
+- **A logged-in character with no plan** is added to the plan automatically, filled in from facts.
+- **Deleting a character from the plan** deletes its snapshot too.
 
-### 4.3 Facts layer
-
-Facts are kept apart from the plan:
+### 4.3 Facts: one snapshot per character
 
 ```
 facts[guid] = {
-  name, cls, race, faction, level,
+  name, cls, race, faction, level, seen = time,
   skills  = { [profession] = { skill, max } },
-  rank,                                -- highest honour rank reached
-  reps    = { [factionId] = standing },
-  items   = { [itemId] = { bags, bank, equipped, mail } },
-  recipes = { [itemId] = true },       -- crafted item IDs this character can make
-  perks   = { [perkId] = ranks },      -- Legacy perks spent (read-only)
-  seen    = { [field] = { at = time, by = "Game" | providerName } },
+  rank,                                  -- highest honour rank reached
+  reps    = { [factionId] = standing },  -- only reps still needed for an open challenge
+  items   = { [itemId] = { bags = n, bank = n, equipped = n } },   -- everything, IDs and counts only
+  bankSeen = time,                       -- when the bank was last read
+  gold, currencies = { [currencyId] = n },
+  recipes = { [profession] = { seen = time, [itemOrSpellId] = true } },   -- everything known
+  perks   = { [perkId] = ranks },        -- Legacy perks bought (read only)
+  explore = done | { parts... },         -- Explore Azeroth progress
 }
-legacy = { [challengeId] = true }      -- account-wide; read from the game (section 6.2)
+legacy = { [challengeId] = true, points = n, max = n }   -- account-wide
+quests = { [questId] = true }                             -- finished quests we track; never re-checked
 ```
 
-**How facts feed the plan:**
+**How facts override the plan:**
 
 | Fact | Plan field it overrides |
 |---|---|
-| level | `char.level` (only ever raised; never lowered) |
-| skills | `char.profs[i].skill` for a matching profession, and `firstAid`/`fishing`/`cooking` set to "Max" at 300 |
+| level | `char.level` (raised only, never lowered) |
+| skills | the matching `char.profs[i].skill`; `firstAid`/`fishing`/`cooking` become "Max" at 300 |
 | rank | `char.rank` |
-| legacy challenge done | `char.t[id] = "done"` for whichever character the plan credits (section 6.2) |
-| BG reputations at Exalted | the matching `bg:*` challenge, which then also shows as done |
-| items | gear `piece.have = true` when owned anywhere on that character, equipped or not |
+| Legacy challenge done | `char.t[id] = "done"` on the credited character (section 6.2) |
+| items | a gear piece's `have`, when that item is anywhere on that character |
 | recipes | `char.recipes[itemId] = true` |
 
-Each overridden value shows a small "game" marker with a tooltip giving the source and age, e.g. "Level 42 · DataStore · 3 days ago". The same marker appears on the web app after an import.
-
-Plain plan fields with no game equivalent (goals, notes, specs, effort tags, gear plans) are never touched by facts.
+A value that comes from the game shows a small game marker, with a tooltip giving its age (e.g. "Level 42 · seen 3 days ago"), and can't be edited while the fact stands. The same marker appears on the website after an import.
 
 ---
 
-## 5. Shared master data
+## 5. Shipped data
 
-The challenge list, class and race tables, profession lists, rank names, rewards, zone list, gear slots, gear categories and default effort tags have to be identical in both apps.
+### 5.1 Master data
 
-- **One master file:** `data/master.json`, holding the exact tables the web app has now: `CLASSES`, `SPECS`, `RACES`, `CRAFT`, `GATHER`, `SECONDARY`, `LV`, `SK`, `RANKS`, `TOGGLES`, `REWARDS`, `SPEND_CAP`, `TOTAL`, `ZONES`, `SKILLS`, `GEAR_SLOTS`, `GEAR_CATS`, `EFFORT_TAGS` and the default effort scores.
-- **One build script:** `tools/build-data.js` writes the master data into a marked block in `index.html` and into `Data/Master.lua`. Both are generated, so neither is edited by hand.
-- **One version number:** `DATA_VERSION` (an integer, bumped on any change) goes into both, and into every sync payload. A sync from a different version is refused, with a message saying which side to update.
-- **Game IDs:** each challenge gets an `achievementId` once we read them from the game (section 6.2), stored in the master file, so challenge completion maps to the web app's IDs.
+The challenge list, classes, races, professions, rank names, rewards, zones, gear slots, gear categories and default effort tags must be identical on both sides.
+
+- **One master file,** `data/master.json`, holding the website's current tables: `CLASSES`, `SPECS`, `RACES`, `CRAFT`, `GATHER`, `SECONDARY`, `LV`, `SK`, `RANKS`, `TOGGLES`, `REWARDS`, `SPEND_CAP`, `TOTAL`, `ZONES`, `SKILLS`, `GEAR_SLOTS`, `GEAR_CATS`, `EFFORT_TAGS`, plus each challenge's achievement ID once read from the game.
+- **One script,** `tools/build-data.js`, writes the master data into a marked block in `index.html` and into `Data/Master.lua`. Neither copy is edited by hand.
+- **One version number,** `DATA_VERSION`, in both copies and in every sync payload. A sync between different versions is refused, with a message saying which side to update.
+
+### 5.2 Locations and item sources
+
+For entering gear sources by hand, and for tidying imported ones.
+
+- **The shipped location table:** dungeons and raids with their bosses, zones, reputation factions with standings, vendors with their currencies, and quests. Each entry has a stable ID, a type, a display name and a parent where it has one (boss → dungeon).
+- **The shipped item source table:** item ID → location ID and source type, for the items in the seed lists.
+- **Seeded from the owner's pre-BiS lists:** one Wowhead Sources export per class or spec. `tools/build-locations.js` reads them with the same reader the website uses and writes `Data/Locations.lua` and `Data/ItemSources.lua`. These are game facts compiled from the owner's own lists, so there are no licence issues.
+- **Player-added locations:** any location met in a Wowhead import, or typed in by hand, that the shipped table doesn't have is added to the player's own list (`GamePlanDB.locations`) and offered in dropdowns from then on.
+- **Sharing:** Settings has "Share my added locations", which shows a copyable code (`GPL1:` prefix) of the player's added locations. Players post it where the CurseForge page asks. At each update, codes are checked by hand and merged into the shipped table.
+- **Matching:** imported sources are matched to existing locations by type and name, ignoring case and punctuation, so the same boss or vendor always appears under one name.
 
 ---
 
-## 6. Data providers
+## 6. Reading the game
 
-### 6.1 Provider contract
+### 6.1 When things are read
 
-Each supported addon has one file that registers a provider:
+The game lets an addon read data at logout or `/reload`, just before saved data is written. So anything readable at any time is read at **login**, at **window open** and at **logout**. This keeps the export file current without listening for changes.
 
-```
-Provider = {
-  key, name,                       -- "syndicator", "Syndicator"
-  Detect()     -> true/false       -- is the addon loaded and its data readable
-  Version()    -> string
-  Characters() -> { guid or name, ... }
-  Get(kind, charKey) -> value, seenAt   -- nil when it has nothing
-}
-kind = "level" | "skills" | "recipes" | "items" | "equipped" | "reps" | "rank" | "gold" | "currencies"
-```
-
-- **Reads only.** Every call is wrapped in `pcall`. If a provider errors or returns data in a shape we don't recognise, it is marked "Not readable" for the session and the next provider in line is used. It is not called again until `/reload`.
-- **Shape check:** each provider has a small test that checks the data looks right before it's trusted (e.g. Syndicator's `SYNDICATOR_DATA.Characters` is a table of tables with `bags`).
-- **Every provider starts as "beta"** in Settings, because they're built from each addon's code without real saved data. The label comes off a provider once someone confirms it with real data.
-
-### 6.2 What the game itself gives (from AltStableLegacy and Blackthornes TS)
-
-- **Legacy challenges are achievements.** An achievement is a Legacy challenge when `C_Traits.GetTraitCurrencyForAchievement(4225, id) > 0`. There are 65 of them, readable from login. Completion and criteria are **one state for the whole Battle.net account**, the same on every character, and the game doesn't say which character earned them.
-  - So `legacy[challengeId]` is an account-wide fact. When the game says done but no character in the plan has it marked done, it is credited automatically, with no prompt: first the character who has it planned, then the highest-level character who qualifies, then the first character in the roster. Which character gets it doesn't matter to the player; this only keeps the per-character view tidy.
-  - A tradeskill challenge's criterion holds the account's best skill in that craft.
-  - Explorer is the one per-character exception.
-- **Legacy points** come from renown on the Legacy Track (faction 2802), out of `GetMaxAvailableTraitCurrency(4225, false)`. This gives a confirmed account total to check our own count against.
-- **Legacy perks** are a trait config, the same system class talents use. FLP only reads which perks each character has bought. It never spends or refunds them.
-- **Logged-in character:** level, class, race, professions and skills, honour rank, reputations, bags, equipped items, and bank (only while it's open). Recipes known are read while the profession window is open. Quest completion (e.g. Valthalak) comes from `C_QuestLog.IsQuestFlaggedCompleted`.
-
-### 6.3 Supported addons and default order
-
-The first provider in each list that is installed and has data for that character wins. For the logged-in character, **Game always comes first**.
-
-| Data | Default order |
+| Data | When it's read |
 |---|---|
-| Level, class, race | Game → DataStore → AltStable → Syndicator → BagSync → Alts Forever |
-| Profession skills | Game → Blackthornes → DataStore → AltStable → BagSync → TSM → Skillet → Alts Forever |
-| Recipes known | Game → Blackthornes → AltStable Professions → DataStore → TSM → Skillet → BagSync |
-| Bags, bank, equipped | Game → Syndicator → DataStore → AltStable Warband → BagSync → Bagnon/BagBrother → ArkInventory → TSM → Alts Forever |
-| Reputations | Game → DataStore → AltStable |
-| Honour rank | Game → DataStore |
-| Gold and currencies | Game → Syndicator → DataStore → BagSync |
-| Legacy challenges | Game only (account-wide) |
+| Name, class, race, faction | Once per session |
+| Level | Login, window open, logout. Also a level-up listener (it fires 59 times in a character's life), which turns itself off at max level or for characters marked as bank characters. |
+| Profession skills (main and secondary) | Login, window open, logout, and when a profession window closes |
+| Recipes known | When a profession window opens (the only time the game shows them) |
+| Honour rank | Login, window open, logout |
+| Battleground reputations | Login, window open, logout. Never again once that battleground's challenge is done. |
+| Field of Honor weeks | Login, window open. Each week's quest is never checked again once done, on any character. |
+| Bags, equipped gear, gold, currencies | Login, window open, logout |
+| Bank | When the bank opens, and again when it closes |
+| Legacy challenges and points | Login, window open, logout. Plus "achievement earned", which only fires when something is earned. A done challenge is never re-read. |
+| Legacy perks bought | Login, window open, logout |
+| Explore Azeroth | Login, window open. Stops for a character once they have it, and for everyone once the account has the challenge. |
+| Lord Valthalak quest chain | Login, window open. Each quest is never checked again once done, on any character; the whole chain stops once the challenge is done. |
 
-Saved-data names (from each addon's TOC, for writing the providers):
+**While the window is open,** it also listens for the few events that would make what's on screen stale (bag changes, skill-ups, money). These are turned off when the window closes, and a burst of them leads to one refresh.
 
-| Addon | Saved data |
-|---|---|
-| Syndicator | `SYNDICATOR_DATA`, `SYNDICATOR_SUMMARIES` |
-| DataStore | `DataStore_Characters_Info`, `DataStore_Containers_*`, `DataStore_Crafts_*`, `DataStore_Inventory_*`, `DataStore_Reputations_*`, `DataStore_Quests_*`, `DataStore_Currencies_*` |
-| Blackthornes TS | `BlackthornesTSDB` (public API in `Logic/PublicAPI.lua`, preferred over raw data) |
-| AltStable | `AltStableDB`, `AltStableProfessionsDB`, `AltStableWarbandDB`, `AltStableLegacyDB` |
-| BagSync | `BagSyncDB` |
-| Bagnon | `BrotherBags` (BagBrother) |
-| Alts Forever | `AltsForeverDB` |
-| TSM | `TradeSkillMasterDB` (TSM addon API where it covers the data) |
-| ArkInventory | `ARKINVDB` |
-| Skillet | `SkilletDB` |
+**With the window closed, the addon only acts at:** login, logout, level-up, the bank, profession windows and "achievement earned".
 
-**Build waves:**
-1. Game, Syndicator, DataStore, Blackthornes, AltStable.
-2. BagSync, BagBrother, Alts Forever.
-3. TSM, ArkInventory, Skillet.
+### 6.2 What the game gives
 
-### 6.4 Data sources settings
-
-A **Data sources** page in Settings, with:
-
-- **Detected addons:** each supported addon shown as found, not installed or not readable, with its version, how many characters it has data for, and "beta" if untested.
-- **Order per data type:** "Auto" uses the table above. The player can drag the list to reorder it, or untick an addon to leave it out for that data type.
-- **Per-character overrides:** e.g. "Udder · Bags: Game only". If the chosen source has nothing for that character, it falls back down the list, and the status line shows that it did.
-- **Freshness:** each character's data shows when it was last seen and by which source.
-
-Saved under `db.providers = { order = { [kind] = { key, ... } }, off = { [kind] = { [key] = true } }, perChar = { [charKey] = { [kind] = key } } }`.
+- **Legacy challenges are achievements.** An achievement is a Legacy challenge when `C_Traits.GetTraitCurrencyForAchievement(4225, id) > 0`. There are 65, readable from login. Completion is **one state for the whole Battle.net account**, and the game doesn't say which character earned it. Learned from AltStableLegacy's notes on the 1.60.1 client.
+  - **Credit:** when the game says a challenge is done and no character has it marked done, it's credited automatically: first the character who has it planned, then the highest-level character who qualifies, then the first character in the roster.
+  - A tradeskill challenge's criteria hold the account's best skill in that craft. Explorer is per character.
+- **Legacy points** are renown on the Legacy Track (faction 2802), out of `GetMaxAvailableTraitCurrency(4225, false)`. They're shown beside our own count, and flagged if the two differ.
+- **Legacy perks** are a trait config, the same system as class talents. Read only. We never buy or refund perks.
+- **Quests:** `C_QuestLog.IsQuestFlaggedCompleted`.
+- **To confirm on the client:** how Field of Honor progress is exposed.
 
 ---
 
-## 7. Sync with the web app
+## 7. Sync with the website
 
-### 7.1 Keeping it hidden
+### 7.1 Kept hidden
 
-- **In the addon:** `/flp link` unlocks sync for this WoW account. It isn't listed in `/flp help` or anywhere else in the UI. Once unlocked, a **Sync** tab appears at the end of the tab bar, and the Settings page gains a Sync section. `/flp unlink` hides it all again.
-- **On the web app:** the import-from-game controls only show once sync has been used before, or after the hidden switch (`?link` added to the address once, which is then remembered). Anyone else using the site sees nothing new.
+- **In game:** `/gameplan link` unlocks sync for this WoW account. It isn't in `/gameplan help` or anywhere in the interface. Once unlocked, a Sync tab and a Sync section in Settings appear. `/gameplan unlink` hides them again.
+- **On the website:** the import and export controls only appear once sync has been used, or after a hidden switch (`?link` added to the address once, then remembered).
 
-### 7.2 Game → web: the saved data file (main route)
+### 7.2 Game → website: the saved data file
 
-1. On logout or `/reload` (the only times the game writes saved data), the addon writes `ForeverLegacyPlannerDB.export` as one JSON **string**. The website then only has to find and unescape one string, not read a whole Lua table.
-2. On the web app, **Import from game** asks for `WTF\Account\<account>\SavedVariables\ForeverLegacyPlanner.lua`.
-3. In Chrome and Edge, the site keeps the file handle, so later imports are one click plus the browser's "Allow" prompt. Firefox asks you to pick the file each time.
-4. There's no size limit, so full bags, banks and recipes come through.
+1. At logout or `/reload`, the addon writes `GamePlanDB.export` as one JSON string, so the website only needs to find one string, not read a whole Lua table.
+2. The website's **Import from game** asks for `WTF\Account\<account>\SavedVariables\GamePlan.lua`.
+3. In Chrome and Edge the website remembers the file, so later imports are one click plus the browser's permission prompt. Firefox asks for the file each time.
+4. **Backup:** the Sync tab can show the same export as a code to copy.
 
-**Backup route:** the Sync tab can show the same export as an `FLP1:` code to copy.
+### 7.3 Website → game: a pasted code
 
-### 7.3 Web → game: a pasted code
-
-- An addon can't read files, so this is copy and paste. **Export to game** on the web app makes an `FLP1:` code; you paste it into the Sync tab and press **Review**.
-- This direction only carries plans: the full plan state, minus anything rebuilt from facts. It stays small.
+Addons can't read files, so this is copy and paste. **Export to game** on the website makes a `GP1:` code. It's pasted into the Sync tab, followed by **Review**. It only carries plans, so it stays small.
 
 ### 7.4 Code format
 
 ```
-FLP1:<dataVersion>:<base64url of raw-deflate(JSON payload)>:<crc32 hex>
+GP1:<dataVersion>:<base64url of raw-deflate(JSON payload)>:<crc32 hex>
 ```
 
-- Web side: built-in `CompressionStream("deflate-raw")` / `DecompressionStream`.
-- Game side: LibDeflate `CompressDeflate` / `DecompressDeflate` with our own base64url.
-- A bad checksum or the wrong data version is refused with a clear message, and nothing is changed.
+- Website side: the browser's built-in `CompressionStream("deflate-raw")`.
+- Game side: LibDeflate, with our own base64url.
+- A bad checksum or a different data version is refused with a clear message, and nothing changes.
 
 ### 7.5 Payload
 
 ```
-{ "app": "flp", "fmt": 1, "dataVersion": N,
-  "from": "game" | "web", "at": unixTime,
+{ "app": "gameplan", "fmt": 1, "dataVersion": N, "from": "game" | "web", "at": unixTime,
   "syncId": "s-<random>", "basedOn": "<syncId of the last sync this side accepted>",
-  "state": { ...plan state, section 4.1... },
-  "facts": { ...section 4.3, game → web only... },
-  "legacy": { ...account-wide challenge completion, game → web only... } }
+  "state":  { ...plan state, section 4.1... },
+  "facts":  { ...section 4.3, game -> website only... },
+  "legacy": { ...account-wide challenges, game -> website only... } }
 ```
 
 ### 7.6 Three-way compare and the review list
 
-Both sides keep the **baseline**, a copy of the state as it was at the last accepted sync, under its `syncId`. When a payload arrives, each field is compared three ways: the baseline, this side now, and the incoming copy.
+Each side keeps the **baseline**: a copy of the state at the last accepted sync, with its `syncId`. When a payload arrives, every field is compared across the baseline, this side now, and the incoming copy.
 
 | Case | Result |
 |---|---|
-| Fact from the game | Applied automatically. It appears in the list as "Updated from game" so you see what changed, but there's nothing to accept. |
-| Only the other side changed it | Listed as a change you can **Accept** or **Ignore**. |
+| Fact from the game | Applied automatically. Listed as "Updated from game", with nothing to accept. |
+| Only the other side changed it | Listed with **Accept** and **Ignore**. |
 | Only this side changed it | Kept. Not listed. |
-| Both changed it, to different values | Listed as a conflict showing both values. You pick one. |
-| Character added or removed on the other side | Listed, Accept or Ignore. A removal always needs confirming. |
+| Both changed it differently | Listed as a conflict showing both values. You pick one. |
+| Character added or removed on the other side | Listed. A removal always needs confirming. |
 
-- **Grouped by character,** in the same order as the roster. **Accept all** and **Ignore all** at the top of each group and of the whole list.
-- **An ignored change stays ignored** until either side changes that field again.
-- The **same review screen exists on both sides** with the same wording.
-- After review, this side's accepted state becomes the new baseline with the incoming `syncId`.
-- If `basedOn` doesn't match any baseline this side knows (e.g. a sync was skipped), every difference is shown as a change to review, and nothing is applied silently except game facts.
+- The list is grouped by character in roster order, with **Accept all** and **Ignore all** per group and for the whole list.
+- An ignored change stays ignored until either side changes that field again.
+- Both sides have the same review screen with the same wording.
+- After review, this side's state becomes the new baseline, under the incoming `syncId`.
+- If `basedOn` matches no known baseline, every difference is listed for review, and nothing but game facts is applied automatically.
 
 ### 7.7 Google Drive
 
-Unchanged on the web side. Drive keeps browsers in step with each other, and the sync baseline is stored in the plan, so it travels with Drive too.
+Unchanged on the website. The baseline lives inside the plan, so it travels with Drive sync.
 
 ---
 
 ## 8. User interface
 
-### 8.1 Look
+### 8.1 Blizzard frames, website layout
 
-- **Same palette as the web app.** `UI/Theme.lua` holds the web app's CSS variables as RGB values under the same names (`--bg`, `--surface`, `--line`, `--text`, `--muted`, `--accent` and so on), so a colour change is made in both places to the same name.
-- **Class colour mode:** when a character is selected, headings and highlights take that class's colour, as on the website.
-- **Built from flat textures** with one-pixel borders and no Blizzard backdrops, so we control the whole look.
-- **Icons:** the game's own class and race icons and item icons. The website's embedded icons aren't needed in game.
-- **Tooltips:** hovering an item, spell, NPC or zone shows the game's own tooltip, in place of the Wowhead tooltips on the website.
+| Part | Blizzard template or system |
+|---|---|
+| Window | `PortraitFrameTemplate` (title bar, close button, portrait showing the scroll icon) |
+| Tabs | `PanelTabButtonTemplate` along the bottom edge, as in Blizzard's own windows |
+| Sub-tabs | Blizzard's top tab style (`PanelTopTabButtonTemplate`, or the nearest available) |
+| Buttons | `UIPanelButtonTemplate` |
+| Check boxes | `UICheckButtonTemplate` |
+| Text boxes | `InputBoxTemplate`; multi-line boxes in a scroll frame for pasting |
+| Dropdowns | `WowStyle1DropdownTemplate` with the Menu system |
+| Sliders | `MinimalSliderWithSteppersTemplate` |
+| Scroll lists | `ScrollBox` with `WowScrollBoxList` and `MinimalScrollBar` (recycles rows) |
+| Panels inside pages | Blizzard's inset frame style (`InsetFrameTemplate`) |
+| Tooltips | `GameTooltip`, with item, spell and achievement links |
 
-### 8.2 Main window
+**First build task:** confirm each template exists on the Forever 1.60 client and note any substitutes here.
 
-- **Movable** and kept on screen. **Escape closes it.** Position is saved.
-- **Resizable** from the bottom-right corner, between a minimum and maximum size. Each page reflows to the width, like the website's responsive layout.
-- **Window scale** (50–150%) sets the size of the frames only (section 8.4).
-- **Lazy pages:** a page is built the first time it's opened. If it errors, it's hidden, an error note is shown in its place, and it's rebuilt on the next visit, so the rest of the window keeps working.
-- **Header:** the title, the sync status (only when unlocked), the selected-character pill and an Add character button, all in the same places as the website.
-- **Banner:** the website's banner, faded behind the header as on the website. It's a placeholder: one file, `Media/Banner.tga`, so a custom banner can replace it later on both sides. A new image needs a full game restart, not just `/reload`.
+**Kept from the website, drawn inside those frames:**
+- the same pages, sections, headings and wording, in the same order;
+- class colours on character names;
+- status pills (Plan, Done, Ignore, Covered, Nobody and so on) in the website's colours;
+- the Legacy progress track with reward marks;
+- the summary bars and counts.
 
-### 8.3 Navigation (mirrors the website)
+The website's dark panels, rounded boxes and banner are not reproduced.
 
-A rounded tab bar along the top, with the same tabs in the same order:
+### 8.2 Navigation, same as the website
 
 | Tab | Sub-tabs |
 |---|---|
@@ -376,141 +387,156 @@ A rounded tab bar along the top, with the same tabs in the same order:
 | Professions | none |
 | Legacy Points | Overview · Legacy Advisor |
 | Account & data | none |
-| Sync | none; only shown when unlocked |
-| Settings | the gear icon at the right of the header, as in OneForAll |
+| Sync | none (only when unlocked) |
 
-The last tab and sub-tab are remembered.
+Settings opens from a button in the title bar, and from right-clicking the minimap button. The last tab and sub-tab are remembered.
 
-### 8.4 Fonts and text size (core rule)
+### 8.3 Fonts and text size
 
-- **Text size is independent of window scale.** The window scale applies to frames. Text is drawn at the chosen size whatever the window scale, by dividing the chosen size by the window's effective scale when setting fonts.
-- **Nothing has a fixed pixel height.** Every row, button, input and header gets its height from the current line height (`L`, the font size times 1.45), plus padding in multiples of `L`. Column widths come from the widest content, measured, with a minimum. So larger text in a smaller window grows rows and wraps or scrolls rather than overflowing.
-- **Fonts:**
-  - Always available: the website's own Cinzel and Source Sans 3 (bundled), and the game's Friz Quadrata, Arial Narrow, Skurri and Morpheus.
-  - If LibSharedMedia-3.0 has been loaded by another addon, every font it knows is listed too.
-  - There are three separate choices: body text, headings and numbers. Defaults match the website: Source Sans 3, Cinzel and Source Sans 3.
-- **Text size:** small, normal, large, extra large, or a slider from 10 to 20.
-- **Any change applies straight away,** with no `/reload`.
+- **Our own font objects.** `UI/Style.lua` creates one font object per role (body, small, note, label, heading, large heading, number) with `CreateFont`, based on Blizzard's standard fonts. Every font string in the addon uses one of them. Changing a font or the text size updates the font objects, so all text updates at once, then a re-layout pass runs. Nothing is rebuilt.
+- **Text size is independent of window size.** The window's scale applies to frames. Font objects are sized as the chosen size divided by the window's scale, so text appears at the chosen size whatever the window size.
+- **Nothing that holds text has a fixed height.** Rows, buttons, inputs and headings take their height from the font object's line height, plus padding. Column widths come from measured content. Bigger text in a smaller window grows rows and wraps instead of overflowing.
+- **Choices:**
+  - Font for body text, headings and numbers. Default: Blizzard's standard fonts. Extra fonts are listed if LibSharedMedia is loaded.
+  - Text size: Small, Normal, Large and Extra large, plus a slider.
+  - Window size: a percentage slider.
 
-### 8.5 Minimap button
+### 8.4 Minimap button
 
-- **Own button,** with no LibDBIcon. It sits on the minimap's edge, can be dragged around the ring, saves its angle, and works on square minimaps.
-- **Minimap-button collectors:** if another addon re-parents the button, FLP stops positioning it.
-- **Clicks:** left-click opens or closes the window; right-click opens Settings.
-- **Tooltip:** Legacy points (account total and next reward), and today's top Advisor pick.
-- **LibDataBroker launcher:** registered only if another addon has already loaded LibDataBroker, for info-bar addons.
-- The button can be turned off, and also appears in the game's addon compartment.
+- Our own button, with no LibDBIcon. It sits on the minimap's edge, drags around it, remembers its angle, and works on square minimaps.
+- If a minimap-button collector takes the button, we stop positioning it.
+- Left-click opens or closes the window. Right-click opens Settings.
+- The tooltip shows the account's Legacy points, the next reward, and the Advisor's top pick.
+- Also in the game's addon compartment.
+- A LibDataBroker launcher is registered only if another addon has already loaded LibDataBroker.
+- The button can be turned off.
 
-### 8.6 Pages
+### 8.5 Pages
 
-Each page mirrors the website section by section, with the same headings, notes and button names. Every heading that folds on the website folds here too, and the folded state is saved.
+Each page mirrors the website section by section. Sections that fold on the website fold here, and stay folded.
 
-- **Roster**
-  - The character table, with drag-to-reorder by the grip and keyboard up/down.
-  - The class/race icon cell and the two summary bubbles (Races, Classes).
-  - "Not created yet" markers, and the "Add to plan?" list (section 4.2).
-- **Character** (with the summary line, badges and the Ignore for Legacy Points tick):
-  - **Details:** name, surname, class, race, specs, hardcore, faction, level and level goal, notes.
-  - **Professions:** the two slots, Drop at max and its replacement, the secondary professions, Recipes wanted.
+- **Roster:** the character table (with drag to reorder), class and race icons, and the race and class summary.
+- **Character**, with the summary line, badges and the Ignore for Legacy Points tick:
+  - **Details:** name, surname, class, race, specs, hardcore, faction, level and goal, notes.
+  - **Professions:** the two slots, drop at max and the replacement profession, secondary professions, recipes wanted.
   - **Legacy:** the challenge list with —/Plan/Done/Ignore, rank and rank goal, and "Legacy Points this character adds".
-  - Game-confirmed values show the game marker and can't be edited while the fact stands.
-- **Gear**
-  - **Gear planner:** separate Gear and Enchants panels, and "Import the gear list" (the same Wowhead Sources parser, ported). In-game editing (section 8.7) is added here.
-  - **Shopping list:** category cards, item names, ✓ ticks with Undo, the cost bar and vendor totals, and the account-wide view.
+  - Game-confirmed values show the game marker and are locked.
+- **Gear:**
+  - **Gear planner:** Gear and Enchants panels, Import (section 8.6), and adding or editing pieces by hand (section 8.7).
+  - **Shopping list:** cards per category, item names, ticks with Undo, the cost total and vendor totals, and an account-wide view.
   - "Have" is ticked automatically from bags, bank and equipped items.
 - **Professions:** profession coverage, the same table as the website.
-- **Legacy Points**
-  - **Overview:** account totals, rewards progress, and the breakdown by category, split by Horde and Alliance as on the website. The game-confirmed total from renown is shown beside our count, and flagged if they differ.
-  - **Legacy Advisor:** Who, category filters (empty ones hidden), effort tags with editing at account and per-character level, prerequisites lifting the tag, the tally by tag, and planned above unplanned.
-- **Account & data:** account name, faction, ruleset, notes. Start fresh, with a confirm. CSV and Drive stay website-only (section 8.8).
-- **Sync** (hidden): status, last sync, Paste code / Review, Show export code, and the review list (section 7.6).
-- **Settings**
-  - Sections: General, Appearance (fonts, text size, window scale, class colour on or off), Data sources (section 6.4), Minimap, and Sync (hidden).
-  - Each option has a short grey line under it saying what it does.
+- **Legacy Points:**
+  - **Overview:** account totals, rewards progress, and the Horde and Alliance breakdown. The game's own points total is shown beside ours.
+  - **Legacy Advisor:** Who, category filters (empty ones hidden), effort tags editable for the account and per character, prerequisites raising a tag, the tally by tag, and planned above unplanned.
+- **Account & data:** account name, faction, ruleset, notes, and Start fresh (with confirmation).
+- **Sync** (hidden): status, last sync, paste code and Review, show export code, the review list.
+- **Settings:**
+  - Sections: General, Appearance (fonts, text size, window size, class colour), Minimap, Locations (share code), Sync (hidden).
+  - Each option has a short grey line under it.
   - Destructive buttons need a second click within 4 seconds.
 
-### 8.7 Gear editing in game
+### 8.6 Importing a Wowhead list
 
-- **Add a piece:**
-  - Choose the item by shift-clicking an item link into the box, typing an item ID, or dropping an item from your bags.
-  - Choose the slot, which is guessed from the item and can be changed.
-  - For an enchant, choose the spell instead.
-- **Source:**
-  - Type: Dungeon drop, Raid drop, World drop, Quest, Vendor, Crafted, Reputation, PvP or Other.
-  - Location: a dropdown of the names already used plus the zone list, with "New location…" at the end.
-  - Optional details: boss/NPC, cost (amount and currency), faction and standing.
-- **Edit and remove,** as on the website.
-- **The website needs the same manual editing** (section 10), so gear edits can go both ways.
+The game can't open web pages, so this is copy and paste.
+
+1. **Import** on the Gear planner opens a window with a large text box, Import and Cancel buttons, and short numbered steps:
+   1. Open Wowhead's WoW Forever Gear Planner.
+   2. Build or open the set.
+   3. Open the Sources panel and copy its export.
+   4. Paste it here.
+
+   The steps sit beside a copyable box holding `https://www.wowhead.com/forever/gear-planner`.
+2. **Reading it:** the same reader as the website (`Logic/WowheadImport.lua`), so both read it identically.
+3. **Sources** are matched to existing locations (section 5.2). New ones are added to the player's list.
+4. **Errors:** a plain message, such as "This doesn't look like Wowhead's Sources export", or a list of lines that couldn't be read. Everything else still imports.
+
+**Possible later addition:** Wowhead's Forever planner links are scrambled today. If Wowhead moves Forever to the readable link format its Classic planner uses, pasting a link could be added. It would bring items only, with sources filled from the location tables.
+
+### 8.7 Adding gear by hand
+
+1. **Item:** shift-click an item link into the box, type an item ID, or drop an item from the bags. For an enchant, pick the spell instead.
+2. **Slot:** guessed from the item, and changeable.
+3. **Source:** filled in automatically if the item is in the shipped item source table. Otherwise choose:
+   - **type:** Dungeon drop, Raid drop, World drop, Quest, Vendor, Crafted, Reputation, PvP, Other;
+   - **location:** from the location table, narrowed by type (e.g. dungeon, then boss), with "New location…" at the end;
+   - **optional details:** cost (amount and currency), faction and standing.
+4. Pieces can be edited and removed, as on the website.
 
 ### 8.8 Website-only features
 
-- Google Drive sync.
-- CSV export and import.
-- Wowhead links.
-
-The game equivalents are the Sync tab, and game tooltips in place of Wowhead links.
+Google Drive sync, CSV export and import, and Wowhead links. In game, the Sync tab and game tooltips take their place.
 
 ### 8.9 Docking (later)
 
-When a vendor window opens, the shopping list can sit beside it, filtered to items that vendor sells. Optional, off by default.
+When a vendor window opens, the shopping list can sit beside it, filtered to that vendor's items. Optional and off by default.
 
 ---
 
 ## 9. Behaviour details
 
-1. **Saved data upgrades:** `db.version` is checked on load, and upgrade steps run in order, like the website's `normState`.
-2. **The plan stays valid:** the same `normChar` / `normState` rules as the website, ported, so bad data from either side is cleaned up the same way.
-3. **Performance:** facts are refreshed at most once a second, the window redraws only the visible page, and long lists are recycled scroll lists.
-4. **Item names:** item info loads asynchronously, so rows show "Loading…" and fill in when the item arrives.
-5. **Errors:** none are shown to the player. A debug mode (`/flp debug`, also hidden) logs to chat.
-6. **Language:** English only for now. Every string goes through `L["key"]` from `Locale/enUS.lua`, so translations can be added as new files later. The website's wording is copied exactly.
+1. **Saved data upgrades:** `GamePlanDB.version` is checked at load, and upgrade steps run in order.
+2. **The plan stays valid:** the website's `normChar` and `normState` rules are ported, so bad data from either side is cleaned the same way.
+3. **Item info loads in the background.** Rows show "Loading…" until the game has the item, then fill in.
+4. **Combat:** the window can be open in combat, but editing pauses with a note, and scans wait until combat ends.
+5. **Language:** English only for now. Every string goes through `L.KEY` from `Locale/enUS.lua`, using the website's wording, so translations can be added as new files later.
+6. **Memory command:** `/gameplan mem` prints the addon's memory use, for the pre-release check.
 
 ---
 
-## 10. Changes the web app needs
+## 10. Website changes
 
-1. **Master data block** generated from `data/master.json`, plus `DATA_VERSION`.
-2. **The `flp` key** on characters and the account, kept but unused.
-3. **Facts storage** and the game marker with its source-and-age tooltip.
-4. **Hidden sync controls:**
-   - Import from game, with a file picker that remembers the file in Chrome and Edge.
-   - Export to game, producing the `FLP1:` code.
-   - The review list (section 7.6) and the stored baseline.
-5. **Manual gear editing:** add, edit or remove a piece, with the same source types and location dropdown as in game.
-6. **Locking game-confirmed fields,** with the marker and an explanation.
-7. **Challenge to achievement ID mapping** in the master data.
-8. **The game-confirmed Legacy total** shown beside our count after an import.
+1. Rename to **Game Plan** (title, header, footer). The GitHub address stays the same.
+2. Generate the master data block from `data/master.json`, with `DATA_VERSION`.
+3. Keep the `gp` key on characters and the account, unused.
+4. Facts storage, the game marker with its age, and locking game-confirmed fields.
+5. Hidden sync controls: Import from game (remembering the file in Chrome and Edge), Export to game (`GP1:` code), the review list and the baseline.
+6. Manual gear editing with the same source types and location table as the addon. The website also loads the shipped location table and player-shared additions.
+7. The challenge → achievement ID mapping in the master data.
+8. The game's own Legacy points total shown beside ours after an import.
 
 ---
 
 ## 11. Testing
 
-- **Logic parity:** a shared set of test plans (`tests/cases/*.json`) is run through the web app's logic (Node) and the addon's Logic files (plain Lua 5.1). The outputs (Legacy totals, contributions, Advisor lists and tallies, shopping lists, cost totals) must match exactly. Run on every change to either side.
-- **Codec:** codes made in JS decode in Lua and the other way round, including large plans and odd characters in names.
-- **Providers:** tested against real saved-data files from the owner's account once available, plus a sample file per addon in `tests/providers/`.
-- **Stand-in game:** `tools/wowstub/run.py` loads the addon in a fake WoW API (Lua 5.1 through lupa), opens every page, clicks every control, tries every font and the extreme text and window sizes, and reports any error or unknown API method. It then renders screenshots with the real images and fonts (`tools/wowstub/render.py`), so layouts are checked before the owner tests in game. Run before every commit.
-- **Media:** `tools/make-media.py` rebuilds every image in `Media/` from `tools/banner-source.webp` and drawing code.
-- **In game:** the owner tests each build; a short checklist goes with each one.
+- **Logic parity:** a shared set of test plans (`tests/cases/*.json`) is run through the website's logic (Node) and the addon's Logic files (Lua 5.1). Legacy totals, contributions, Advisor lists and tallies, shopping lists and cost totals must match exactly. Run on every change to either side.
+- **Wowhead reader parity:** the same Sources exports, read on both sides, must give identical pieces.
+- **Codec:** codes made on one side decode on the other, including large plans and names with accents.
+- **Stand-in game:** a fake WoW API (Lua 5.1, rebuilt fresh for this design) loads the addon, opens every page, uses every control, tries every font and the extreme text and window sizes, and reports errors and unknown API calls. It also counts frames and memory before and after each page opens, and fails if a re-layout creates new frames. Run before every commit.
+- **Syntax:** every Lua file compiles cleanly under Lua 5.1.
+- **In game, before each release:** BugSack installed, every tab opened, `/gameplan mem` noted, and a short `/etrace` check that nothing fires constantly. Blizzard's per-addon profiler is used if the Forever client has it.
 
 ---
 
 ## 12. Build order
 
-1. **Foundations:** TOC, saved data, Theme, Fonts, Widgets, the Window with empty tabs, the minimap button and Settings (Appearance). This proves the look and the font/scale rule early.
-2. **Model and logic:** master data and build script, State, the Legacy and Professions logic, parity tests.
-3. **Read-only pages:** Roster, Character, Professions, Legacy Overview, all filled from a plan pasted via the (hidden) Sync tab.
-4. **Game facts:** the Game provider, Legacy achievements, and the game marker.
-5. **Sync:** export file, codes, baseline, review list, and the website changes (section 10.1–4).
-6. **Editing:** every editor on every page, so the game has full parity.
-7. **Gear:** planner, shopping list, Sources import, in-game gear editing, and the website's manual gear editing.
-8. **Advisor:** full Legacy Advisor.
-9. **Providers:** waves 1, 2 and 3, and the Data sources page.
-10. **Polish for publishing:** first-run help, `/flp help`, CurseForge page, docking (optional).
+Built in sections, each tested by the owner before the next.
+
+1. **Check the client:** confirm the Blizzard templates (section 8.1) and the Field of Honor API on Forever 1.60; update this document.
+2. **Core:** Init, Events, Bus, DB, Slash, Util; the stand-in game and test runner.
+3. **Style and window:** font objects, the window, tabs and sub-tabs, the page lifecycle, the minimap button, Settings (Appearance and Minimap). This proves the look and the font rule early.
+4. **Data:** master data and its build script, State, Characters, Facts.
+5. **Scans:** every scan in section 6, with the schedule and the "done is done" rule.
+6. **Logic:** Legacy, Professions, Advisor and Gear ports, with parity tests.
+7. **Pages:** Roster, Character, Professions, Legacy Overview and Advisor, Account.
+8. **Gear:** the planner, shopping list, Wowhead import, manual entry, location tables (seeded from the pre-BiS lists) and the share code.
+9. **Sync:** export, codes, baseline, review list, and the website changes in section 10.
+10. **Polish:** first-run help, `/gameplan help`, the in-game check list, a closed test with a few players, then the public beta.
 
 ---
 
-## 13. Open questions
+## 13. Releases
 
-1. **Real saved data:** the owner's SavedVariables files from the WoW PC, for testing providers (needed from build step 9).
+- **Developed privately in sections;** the first public release is the full feature set, marked beta.
+- **A closed test first,** with a few guildmates or friends, to catch what one tester can't.
+- **The CurseForge page and patch notes are written by the owner.** Claude provides a plain list of facts for each release (what's new, what's fixed, known issues, client version tested) and proofreads.
+- **The CurseForge page** asks players to share their added locations (section 5.2).
+- **Disclosure,** where asked: "Designed and tested by me; Lua written with Claude."
 
-Settled: challenge credit is automatic (section 6.2); the website banner is used as a placeholder (section 8.2); licence is All Rights Reserved; every provider starts as beta (section 6.1).
+---
+
+## 14. Open items
+
+1. **Pre-BiS lists from the owner:** one Wowhead Sources export per class or spec, to seed the location tables (needed for build step 8).
+2. **Client checks:** Blizzard templates and the Field of Honor API on Forever (build step 1).
+3. **`/gp`:** check that no common Forever addon uses it before claiming it.
