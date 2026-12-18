@@ -1,6 +1,6 @@
 # Forever Legacy Planner (FLP): in-game addon design
 
-Status: draft 1, 18 December 2026. Nothing here is built yet.
+Status: draft 2, 18 December 2026. Build step 1 (foundations) is done; the rest is still to build.
 
 This document describes the World of Warcraft: Forever addon that goes with the Forever Legacy Planner web app (`index.html` in this repo). It is the reference for building the addon, and for the changes the web app needs so the two stay matched.
 
@@ -30,7 +30,8 @@ This document describes the World of Warcraft: Forever addon that goes with the 
 | Saved data | `ForeverLegacyPlannerDB` (account-wide, holds everything) |
 | Optional dependencies | Syndicator, DataStore (and its modules), Blackthornes_TS, AltStable, AltStableLegacy, AltStableProfessions, AltStableWarband, BagSync, BagBrother, AltsForever, TradeSkillMaster, ArkInventory, Skillet, LibSharedMedia-3.0 |
 | Bundled libraries | LibDeflate (zlib licence) only. No Ace3; the windows are hand-built, as in Blackthornes and OneForAll. |
-| Licence | **Open question**: GPL-3.0 (lets us reuse OneForAll code) or All Rights Reserved. |
+| Bundled fonts | Cinzel and Source Sans 3, the website's own fonts (SIL Open Font License, licence files in `Media/Fonts`). Defaults: Source Sans 3 for body and numbers, Cinzel for headings. |
+| Licence | All Rights Reserved (`addon/ForeverLegacyPlanner/LICENSE.txt`). No GPL code may be copied in; other addons are for learning from only. |
 | Name check | No addon called "Forever Legacy Planner" or "FLP" was found, 18 Dec 2026. "Forever Loot Planner" exists and uses `/flt`. |
 
 ---
@@ -187,7 +188,7 @@ kind = "level" | "skills" | "recipes" | "items" | "equipped" | "reps" | "rank" |
 
 - **Reads only.** Every call is wrapped in `pcall`. If a provider errors or returns data in a shape we don't recognise, it is marked "Not readable" for the session and the next provider in line is used. It is not called again until `/reload`.
 - **Shape check:** each provider has a small test that checks the data looks right before it's trusted (e.g. Syndicator's `SYNDICATOR_DATA.Characters` is a table of tables with `bags`).
-- **Untested providers** are marked "beta" in Settings until someone confirms them with real saved data.
+- **Every provider starts as "beta"** in Settings, because they're built from each addon's code without real saved data. The label comes off a provider once someone confirms it with real data.
 
 ### 6.2 What the game itself gives (from AltStableLegacy and Blackthornes TS)
 
@@ -354,9 +355,9 @@ The last tab and sub-tab are remembered.
 - **Text size is independent of window scale.** The window scale applies to frames. Text is drawn at the chosen size whatever the window scale, by dividing the chosen size by the window's effective scale when setting fonts.
 - **Nothing has a fixed pixel height.** Every row, button, input and header gets its height from the current line height (`L`, the font size times 1.45), plus padding in multiples of `L`. Column widths come from the widest content, measured, with a minimum. So larger text in a smaller window grows rows and wraps or scrolls rather than overflowing.
 - **Fonts:**
-  - The game's fonts are always available: Friz Quadrata, Arial Narrow, Skurri and Morpheus.
+  - Always available: the website's own Cinzel and Source Sans 3 (bundled), and the game's Friz Quadrata, Arial Narrow, Skurri and Morpheus.
   - If LibSharedMedia-3.0 has been loaded by another addon, every font it knows is listed too.
-  - There are three separate choices: body text, headings (default Morpheus, the closest to the website's Cinzel), and numbers.
+  - There are three separate choices: body text, headings and numbers. Defaults match the website: Source Sans 3, Cinzel and Source Sans 3.
 - **Text size:** small, normal, large, extra large, or a slider from 10 to 20.
 - **Any change applies straight away,** with no `/reload`.
 
@@ -456,7 +457,8 @@ When a vendor window opens, the shopping list can sit beside it, filtered to ite
 - **Logic parity:** a shared set of test plans (`tests/cases/*.json`) is run through the web app's logic (Node) and the addon's Logic files (plain Lua 5.1). The outputs (Legacy totals, contributions, Advisor lists and tallies, shopping lists, cost totals) must match exactly. Run on every change to either side.
 - **Codec:** codes made in JS decode in Lua and the other way round, including large plans and odd characters in names.
 - **Providers:** tested against real saved-data files from the owner's account once available, plus a sample file per addon in `tests/providers/`.
-- **Syntax:** every Lua file is checked with `luac -p` before each commit.
+- **Stand-in game:** `tools/wowstub/run.py` loads the addon in a fake WoW API (Lua 5.1 through lupa), opens every page, clicks every control, tries every font and the extreme text and window sizes, and reports any error or unknown API method. It then renders screenshots with the real images and fonts (`tools/wowstub/render.py`), so layouts are checked before the owner tests in game. Run before every commit.
+- **Media:** `tools/make-media.py` rebuilds every image in `Media/` from `tools/banner-source.webp` and drawing code.
 - **In game:** the owner tests each build; a short checklist goes with each one.
 
 ---
@@ -478,7 +480,6 @@ When a vendor window opens, the shopping list can sit beside it, filtered to ite
 
 ## 13. Open questions
 
-1. **Licence:** GPL-3.0 or All Rights Reserved?
-2. **Real saved data:** the owner's SavedVariables files from the WoW PC, for testing providers (needed from build step 9).
+1. **Real saved data:** the owner's SavedVariables files from the WoW PC, for testing providers (needed from build step 9).
 
-Settled: challenge credit is automatic (section 6.2); the website banner is used as a placeholder (section 8.2).
+Settled: challenge credit is automatic (section 6.2); the website banner is used as a placeholder (section 8.2); licence is All Rights Reserved; every provider starts as beta (section 6.1).
