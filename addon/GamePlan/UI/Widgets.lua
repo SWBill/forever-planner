@@ -1,0 +1,224 @@
+-- Game Plan -- UI/Widgets.lua
+-- Thin wrappers over Blizzard's own templates, so every page builds controls the same way.
+-- Each wrapper creates its frames once; Fit functions resize them to the current text size.
+
+local _, ns = ...
+local Style = ns.Style
+
+local W = {}
+ns.Widgets = W
+
+-- Text --------------------------------------------------------------------------------------------
+
+function W.Text(parent, role)
+    local text = parent:CreateFontString(nil, "OVERLAY")
+    text:SetFontObject(Style.Font(role or "body"))
+    text:SetJustifyH("LEFT")
+    return text
+end
+
+-- Gives a text a width and returns the height it needs once wrapped to it.
+function W.Wrap(text, width)
+    text:SetWidth(width)
+    text:SetWordWrap(true)
+    return math.ceil(text:GetStringHeight())
+end
+
+-- Buttons -----------------------------------------------------------------------------------------
+
+local function UseFonts(button, role)
+    local font = Style.Font(role)
+    button:SetNormalFontObject(font)
+    button:SetHighlightFontObject(font)
+    button:SetDisabledFontObject(Style.Font("note"))
+end
+
+function W.Button(parent, label, onClick)
+    local button = CreateFrame("Button", nil, parent, "UIPanelButtonTemplate")
+    UseFonts(button, "button")
+    button:SetText(label)
+    button:SetScript("OnClick", onClick)
+    return button
+end
+
+-- Sizes a button to its text: the text's width plus padding, and one line plus padding high.
+function W.FitButton(button, minWidth)
+    local width = math.ceil(button:GetFontString():GetStringWidth()) + 24
+    button:SetSize(math.max(width, minWidth or 0), Style.Line("button") + 8)
+end
+
+-- A button that needs a second click within a few seconds, for anything that can't be undone.
+local CONFIRM_SECONDS = 4
+function W.ConfirmButton(parent, label, confirmLabel, onConfirm)
+    local armedAt
+    local button
+    button = W.Button(parent, label, function()
+        local now = GetTime()
+        if armedAt and now - armedAt <= CONFIRM_SECONDS then
+            armedAt = nil
+            button:SetText(label)
+            onConfirm()
+            return
+        end
+        armedAt = now
+        button:SetText(confirmLabel)
+        C_Timer.After(CONFIRM_SECONDS, function()
+            if armedAt == now then armedAt = nil; button:SetText(label) end
+        end)
+    end)
+    return button
+end
+
+-- A small square button showing a game texture, such as the settings gear in the title bar.
+function W.IconButton(parent, texture, tooltip, onClick)
+    local button = CreateFrame("Button", nil, parent)
+    button:SetNormalTexture(texture)
+    button:SetHighlightTexture(texture, "ADD")
+    button:SetScript("OnClick", onClick)
+    button:SetScript("OnEnter", function(self)
+        GameTooltip:SetOwner(self, "ANCHOR_TOP")
+        GameTooltip:SetText(tooltip)
+        GameTooltip:Show()
+    end)
+    button:SetScript("OnLeave", GameTooltip_Hide)
+    return button
+end
+
+-- Check boxes -------------------------------------------------------------------------------------
+
+function W.Check(parent, label, onChange)
+    local check = CreateFrame("CheckButton", nil, parent, "UICheckButtonTemplate")
+    check.Text:SetFontObject(Style.Font("body"))
+    check.Text:SetText(label)
+    check:SetScript("OnClick", function(self) onChange(self:GetChecked()) end)
+    return check
+end
+
+function W.FitCheck(check)
+    local size = Style.Line("body") + 4
+    check:SetSize(size, size)
+end
+
+-- Dropdowns: a button showing the current choice, opening Blizzard's menu ----------------------------
+
+-- choices() returns { { value = , text = }, ... }; get() returns the current value; set(value).
+function W.Dropdown(parent, choices, get, set)
+    local button
+    local function Label()
+        for _, choice in ipairs(choices()) do
+            if choice.value == get() then return choice.text end
+        end
+        return tostring(get())      -- a saved choice that's no longer offered still shows its name
+    end
+    button = W.Button(parent, "", function(self)
+        MenuUtil.CreateContextMenu(self, function(_, root)
+            local list = choices()
+            if root.SetScrollMode and #list > 20 then root:SetScrollMode(400) end
+            for _, choice in ipairs(list) do
+                root:CreateRadio(choice.text,
+                    function(value) return value == get() end,
+                    function(value) set(value); button:SetText(Label()) end,
+                    choice.value)
+            end
+        end)
+    end)
+    function button:Update() self:SetText(Label()) end
+    button:Update()
+    return button
+end
+
+-- Sliders -----------------------------------------------------------------------------------------
+
+-- The value is applied when the slider is let go, so a change that re-lays out the window
+-- doesn't happen on every step of a drag. The label shows the value as it moves.
+function W.Slider(parent, min, max, step, format, get, set)
+    local slider = CreateFrame("Slider", nil, parent, "OptionsSliderTemplate")
+    slider:SetMinMaxValues(min, max)
+    slider:SetValueStep(step)
+    slider:SetObeyStepOnDrag(true)
+    for _, key in ipairs({ "Low", "High", "Text" }) do slider[key]:SetFontObject(Style.Font("small")) end
+    slider.Low:SetText(format:format(min))
+    slider.High:SetText(format:format(max))
+    slider:SetScript("OnValueChanged", function(self, value)
+        self.Text:SetText(format:format(value))
+    end)
+    slider:SetScript("OnMouseUp", function(self)
+        local value = self:GetValue()
+        if value ~= get() then set(value) end
+    end)
+    function slider:Update() self:SetValue(get()); self.Text:SetText(format:format(get())) end
+    slider:Update()
+    return slider
+end
+
+function W.FitSlider(slider, width)
+    slider:SetSize(width, 16)
+end
+
+-- Tabs --------------------------------------------------------------------------------------------
+
+-- Blizzard's bottom tab. If the template is missing, the same tab is drawn from the game's
+-- own tab artwork, as Altoholic Forever does.
+local function TabFromArt(parent)
+    local tab = CreateFrame("Button", nil, parent)
+    for _, part in ipairs({ { "Left", "uiframe-tab-left", "TOPLEFT", -3 }, { "Right", "uiframe-tab-right", "TOPRIGHT", 7 } }) do
+        local texture = tab:CreateTexture(nil, "BACKGROUND")
+        texture:SetAtlas(part[2], true)
+        texture:SetPoint(part[3], part[4], 0)
+        tab[part[1]] = texture
+    end
+    local middle = tab:CreateTexture(nil, "BACKGROUND")
+    middle:SetAtlas("_uiframe-tab-center", true)
+    middle:SetPoint("TOPLEFT", tab.Left, "TOPRIGHT")
+    middle:SetPoint("TOPRIGHT", tab.Right, "TOPLEFT")
+    tab:SetFontString(tab:CreateFontString(nil, "OVERLAY"))
+    tab.Text = tab:GetFontString()
+    tab.Text:SetPoint("CENTER", 0, 2)
+    tab:SetHeight(32)
+    tab.fromArt = true
+    return tab
+end
+
+function W.Tab(parent, label, onClick)
+    local ok, tab = pcall(CreateFrame, "Button", nil, parent, "PanelTabButtonTemplate")
+    if not ok then tab = TabFromArt(parent) end
+    tab:SetNormalFontObject(Style.Font("tab"))
+    tab:SetHighlightFontObject(Style.Font("tab"))
+    tab:SetDisabledFontObject(Style.Font("body"))
+    tab:SetText(label)
+    tab:SetScript("OnClick", onClick)
+    return tab
+end
+
+function W.SelectTab(tab, selected)
+    if tab.fromArt then
+        if selected then tab:Disable() else tab:Enable() end
+    elseif selected then
+        PanelTemplates_SelectTab(tab)
+    else
+        PanelTemplates_DeselectTab(tab)
+    end
+end
+
+function W.FitTab(tab)
+    local width = math.ceil(tab:GetFontString():GetStringWidth()) + 32
+    tab:SetWidth(math.max(width, 70))
+end
+
+-- Sub-tabs: a row of standard buttons, the current one held lit.
+function W.SelectSubTab(button, selected)
+    if selected then button:LockHighlight() else button:UnlockHighlight() end
+end
+
+-- Sections ----------------------------------------------------------------------------------------
+
+-- A heading with a faint line under it, as in Blizzard's own option pages.
+function W.Section(parent, title)
+    local section = {
+        heading = W.Text(parent, "heading"),
+        rule = parent:CreateTexture(nil, "ARTWORK"),
+    }
+    section.heading:SetText(title)
+    section.rule:SetColorTexture(1, 1, 1, .12)
+    return section
+end

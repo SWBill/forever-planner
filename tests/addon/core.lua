@@ -61,13 +61,17 @@ function T.stops_listening_for_addon_loaded(ns)
     eq(STUB.Listening("ADDON_LOADED"), false, "still listening to ADDON_LOADED")
 end
 
-function T.one_event_frame_only(ns)
+function T.one_frame_listens_to_events(ns)
     STUB.Login("GamePlan")
-    local ours = 0
-    for _, frame in ipairs(STUB.frames) do
-        if frame.name ~= "UIParent" then ours = ours + 1 end
+    ns.Events.On("a", "BAG_UPDATE", function() end)
+    ns.Events.On("b", "PLAYER_MONEY", function() end)
+    local listeners = {}
+    for _, frames in pairs(STUB.events) do
+        for frame in pairs(frames) do listeners[frame] = true end
     end
-    eq(ours, 1, "frames created by the core")
+    local count = 0
+    for _ in pairs(listeners) do count = count + 1 end
+    eq(count, 1, "frames registered for events")
 end
 
 -- Events ------------------------------------------------------------------------------------------
@@ -179,10 +183,8 @@ function T.help_lists_only_public_commands(ns)
     eq(printedContains("debug"), false, "debug listed")
 end
 
-function T.bare_command_uses_default_or_help(ns)
+function T.bare_command_runs_the_default(ns)
     STUB.Login("GamePlan")
-    STUB.Slash("")
-    eq(printedContains("Game Plan commands:"), true, "help shown with no default")
     local opened = false
     ns.Slash.SetDefault(function() opened = true end)
     STUB.Slash("")

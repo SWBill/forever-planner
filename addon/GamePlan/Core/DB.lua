@@ -6,9 +6,20 @@ local addonName, ns = ...
 
 local DB_VERSION = 1
 
+ns.DEFAULT_MINIMAP_ANGLE = 225
+
 local DEFAULTS = {
     debug = false,
     sync = { unlocked = false },
+    ui = {
+        scale = 100,                -- window size, percent; frames only (UI/Style.lua)
+        text = 100,                 -- text size, percent; independent of the window size
+        fonts = { body = false, heading = false, number = false },   -- false: the game's font
+        tab = "roster",
+        sub = {},                   -- tab key -> last sub-tab
+        -- width, height and pos are only saved once the player moves or resizes the window
+    },
+    minimap = { hide = false, angle = ns.DEFAULT_MINIMAP_ANGLE },
 }
 
 -- UPGRADES[n] turns version n-1 data into version n. None yet: version 1 is the first.

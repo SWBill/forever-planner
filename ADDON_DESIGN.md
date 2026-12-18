@@ -2,7 +2,7 @@
 
 **Game Plan: Legacy and Alt Planner** is the World of Warcraft: Forever addon that goes with the planner website (`index.html` in this repo). This document is the reference for building it, and for the website changes that keep the two matched.
 
-Status: design 3, 18 December 2026. Build steps 1 (client check) and 2 (core) done.
+Status: design 3, 18 December 2026. Build steps 1 to 3 done (client check, core, style and window).
 
 **History:** a first prototype was built to design 2 under the name Forever Legacy Planner. The design principles then changed: Blizzard UI frames, game data only, and a stricter quality bar. So the addon is being rebuilt from scratch to these rules rather than adapted. The prototype is removed from the repo when the rebuild starts.
 
@@ -26,7 +26,7 @@ AI-written addons have a bad name for messy, wasteful code. This addon has to st
 - One way to do each thing: shared widgets and helpers, never copy-paste variants.
 - No dead code, no commented-out code, no debug leftovers.
 - Comments explain why, not what. Each file starts with one or two lines saying what it's for.
-- Every file starts with `local _, ns = ...`. The only globals are `GamePlanDB`, the slash command, and the addon compartment functions the TOC names.
+- Every file starts with `local _, ns = ...`. The only globals are `GamePlanDB`, the slash command (`SLASH_GAMEPLAN1`), the addon compartment functions the TOC names, and three kinds of name the game itself needs: the window `GamePlanFrame` (so Escape closes it), the minimap button `GamePlanMinimapButton` (so button collectors can find it) and our font objects `GamePlanFont_<role>`. The test runner fails on any other global.
 
 **Behaviour players notice**
 - Silent on login: no chat messages unless the player asks for something.
@@ -119,10 +119,10 @@ GamePlan/
   Sync/Review.lua          three-way compare and the review list (section 7.6)
 
   UI/Style.lua             fonts and text size: our own font objects (section 8.3)
-  UI/Colors.lua            class colours and the few website colours used inside pages
+  UI/Colors.lua            class colours and the few website colours used inside pages (added with the first page that uses them)
   UI/Widgets.lua           thin wrappers over Blizzard templates, plus pills, bars, tables
   UI/Layout.lua            measuring and placing: columns, rows, wrapping, re-layout
-  UI/Pool.lua              frame pools for rows and repeated widgets
+  UI/Pool.lua              frame pools for rows and repeated widgets (added with the first list)
   UI/Window.lua            the main window, tabs, sub-tabs, page lifecycle
   UI/Minimap.lua           own minimap button, addon compartment, LibDataBroker launcher
   UI/Pages/Roster.lua      one file per page, mirroring the website (section 8.5)
@@ -357,14 +357,14 @@ Checked 18 Dec 2026 against Forever addons that run on the 1.60 client. A frame 
 | Part | Template or system | Status on Forever | Evidence | Fallback |
 |---|---|---|---|---|
 | Window | `PortraitFrameTemplate` | Confirmed | Alts Forever, DungeonJournal | `ButtonFrameTemplate` (Syndicator, DungeonJournal) |
-| Tabs | `PanelTabButtonTemplate`, along the bottom edge | Confirmed | Altoholic Forever, TSM | none needed |
-| Sub-tabs | `TabSystemTemplate` | Likely | TSM | `PanelTabButtonTemplate` in a top row |
+| Tabs | `PanelTabButtonTemplate`, along the bottom edge, with `PanelTemplates_SelectTab`/`DeselectTab` | Likely | TSM (merchant tab); the select functions are confirmed by OneForAll | the same tab drawn from Blizzard's `uiframe-tab` art, as Altoholic Forever does |
+| Sub-tabs | A row of `UIPanelButtonTemplate` buttons, the current one held lit (`LockHighlight`) | Confirmed | AltStable, Alts Forever and others | none needed. (`TabSystemTemplate` was dropped: TSM only uses it on retail.) |
 | Buttons | `UIPanelButtonTemplate` | Confirmed | AltStable, Altoholic Forever and others | none needed |
 | Check boxes | `UICheckButtonTemplate` | Confirmed | AltStable (every module) | none needed |
 | Text boxes | `InputBoxTemplate` | Confirmed | AltStable, Altoholic Forever | none needed |
 | Multi-line paste box | `InputScrollFrameTemplate` | Likely | Bagnon (BagBrother) | a plain edit box in a `ScrollFrame` |
-| Dropdowns | `WowStyle1DropdownTemplate` with the Menu system | Likely | Syndicator, Bagnon; the Menu system itself is confirmed by Alts Forever and Altoholic Forever (`MenuUtil.CreateContextMenu`) | `MenuUtil.CreateContextMenu` from a plain button |
-| Sliders | `MinimalSliderWithSteppersTemplate` | Not found in any addon | none | `OptionsSliderTemplate` (confirmed: AltStable, Altoholic Forever) |
+| Dropdowns | A `UIPanelButtonTemplate` button showing the current choice, opening `MenuUtil.CreateContextMenu` with radio entries | Confirmed | Alts Forever, Altoholic Forever | none needed. (`WowStyle1DropdownTemplate` was dropped: only multi-version addons use it.) |
+| Sliders | `OptionsSliderTemplate` | Confirmed | AltStable, Altoholic Forever | none needed. (`MinimalSliderWithSteppersTemplate` was dropped: no Forever addon uses it.) |
 | Scroll lists | `WowScrollBoxList` with `CreateScrollBoxListLinearView` and `MinimalScrollBar` | Likely | Syndicator (list), DungeonJournal (scroll bar); Blizzard's own settings panel on Forever is built on ScrollBox | none planned; checked first in game |
 | Panels inside pages | `InsetFrameTemplate` | Confirmed | Alts Forever, OneForAll | none needed |
 | Our font objects | `CreateFont` | Confirmed | OneForAll, Skillet | none needed |
@@ -400,6 +400,7 @@ Settings opens from a button in the title bar, and from right-clicking the minim
 
 - **Our own font objects.** `UI/Style.lua` creates one font object per role (body, small, note, label, heading, large heading, number) with `CreateFont`, based on Blizzard's standard fonts. Every font string in the addon uses one of them. Changing a font or the text size updates the font objects, so all text updates at once, then a re-layout pass runs. Nothing is rebuilt.
 - **Text size is independent of window size.** The window's scale applies to frames. Font objects are sized as the chosen size divided by the window's scale, so text appears at the chosen size whatever the window size.
+- **Two exceptions, both window chrome:** the bottom tabs keep Blizzard's fixed-height tab art, so their text is capped at a size that always fits; and the title bar keeps Blizzard's own title font.
 - **Nothing that holds text has a fixed height.** Rows, buttons, inputs and headings take their height from the font object's line height, plus padding. Column widths come from measured content. Bigger text in a smaller window grows rows and wraps instead of overflowing.
 - **Choices:**
   - Font for body text, headings and numbers. Default: Blizzard's standard fonts. Extra fonts are listed if LibSharedMedia is loaded.
@@ -519,7 +520,7 @@ Built in sections, each tested by the owner before the next.
 
 1. **Check the client:** done 18 Dec 2026 (section 8.1 and 6.2). The "likely" templates get checked on the first in-game test.
 2. **Core:** Init, Events, Bus, DB, Slash, Util; the stand-in game and test runner. Done 18 Dec 2026: 23 tests. `Core/JSON.lua` and `Core/Codec.lua` arrive with sync (step 9).
-3. **Style and window:** font objects, the window, tabs and sub-tabs, the page lifecycle, the minimap button, Settings (Appearance and Minimap). This proves the look and the font rule early.
+3. **Style and window:** font objects, the window, tabs and sub-tabs, the page lifecycle, the minimap button, Settings (Appearance and Minimap). This proves the look and the font rule early. Done 18 Dec 2026: 58 tests in all, including one that fails if restyling or resizing creates any new frame. The other tabs show placeholder pages until built (`UI/Pages/Placeholders.lua`, deleted line by line as real pages arrive). The Settings class colour option waits for the character pages.
 4. **Data:** master data and its build script, State, Characters, Facts.
 5. **Scans:** every scan in section 6, with the schedule and the "done is done" rule.
 6. **Logic:** Legacy, Professions, Advisor and Gear ports, with parity tests.

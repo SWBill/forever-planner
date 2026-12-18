@@ -1,45 +1,254 @@
 -- A stand-in for the parts of the WoW API that Game Plan uses, for testing outside the game.
--- Strict on purpose: calling a frame method or reading a global that isn't defined here is an
--- error, so a misspelt API name fails a test instead of passing silently. Each API added here
--- should be one a Forever addon is known to use (ADDON_DESIGN.md 8.1).
+-- Strict on purpose: calling a method or reading a global that isn't defined here is an error,
+-- so a misspelt API name fails a test instead of passing silently. Each API added here should be
+-- one a Forever addon is known to use (ADDON_DESIGN.md 8.1). Text is measured roughly (half the
+-- font size per character), which is enough to check that sizes follow the text.
 
-STUB = { printed = {}, errors = {}, frames = {}, timers = {}, events = {}, memoryKB = 120 }
+STUB = { printed = {}, errors = {}, frames = {}, timers = {}, events = {}, memoryKB = 120,
+    created = 0, menus = {}, cursor = { 0, 0 } }
 
--- Frames ---------------------------------------------------------------------------------------
-local Frame = {}
-Frame.__index = function(_, key)
-    local method = rawget(Frame, key)
-    -- Methods start with a capital letter (as in the game); other keys are the stub's own fields.
-    if method == nil and type(key) == "string" and key:match("^%u") then
-        error("stub: frame method not defined: " .. key, 2)
+-- Objects: every frame, texture, font string and font object --------------------------------------
+local function strictIndex(class)
+    return function(_, key)
+        local method = class[key]
+        -- Methods start with a capital letter, as in the game; other keys are the stub's own fields.
+        if method == nil and type(key) == "string" and key:match("^%u") then
+            error("stub: method not defined: " .. key, 2)
+        end
+        return method
     end
-    return method
 end
 
+local function class(parent)
+    local c = setmetatable({}, parent and { __index = parent } or nil)
+    c.__meta = { __index = strictIndex(c) }
+    return c
+end
+
+local function new(c, fields)
+    STUB.created = STUB.created + 1
+    return setmetatable(fields, c.__meta)
+end
+
+-- Font objects ------------------------------------------------------------------------------------
+local Font = class()
+function Font:SetFont(path, size, flags)
+    if type(size) ~= "number" or size <= 0 or size > 200 then error("stub: bad font size " .. tostring(size), 2) end
+    self.path, self.size, self.flags = path, size, flags
+end
+function Font:GetFont() return self.path, self.size, self.flags end
+function Font:CopyFontObject(other) self.path, self.size, self.flags = other.path, other.size, other.flags end
+
+function CreateFont(name)
+    local font = new(Font, { path = "Fonts\\FRIZQT__.TTF", size = 12, flags = "" })
+    _G[name] = font
+    return font
+end
+local function blizzardFont(name, size) local f = CreateFont(name); f.size = size end
+blizzardFont("GameFontHighlight", 12)
+blizzardFont("GameFontHighlightSmall", 10)
+blizzardFont("GameFontDisable", 12)
+blizzardFont("GameFontNormalSmall", 10)
+blizzardFont("GameFontNormal", 12)
+blizzardFont("GameFontNormalLarge", 16)
+
+-- Regions -----------------------------------------------------------------------------------------
+local Region = class()
+function Region:SetSize(w, h) self.w, self.h = w, h end
+function Region:SetWidth(w) self.w = w end
+function Region:SetHeight(h) self.h = h end
+function Region:GetWidth() return self.w or 0 end
+function Region:GetHeight() return self.h or 0 end
+function Region:SetPoint(...) self.points[#self.points + 1] = { ... } end
+function Region:ClearAllPoints() self.points = {} end
+function Region:GetPoint(i)
+    local p = self.points[i or 1]
+    if not p then return nil end
+    return p[1], UIParent, type(p[3]) == "string" and p[3] or p[1], 10, 20
+end
+function Region:SetAllPoints() self.points = { { "ALL" } } end
+function Region:Show()
+    local was = self.shown
+    self.shown = true
+    if not was and self.scripts and self.scripts.OnShow then self.scripts.OnShow(self) end
+end
+function Region:Hide()
+    local was = self.shown
+    self.shown = false
+    if was and self.scripts and self.scripts.OnHide then self.scripts.OnHide(self) end
+end
+function Region:IsShown() return self.shown end
+function Region:SetShown(on) if on then self:Show() else self:Hide() end end
+function Region:IsVisible()
+    local o = self
+    while o do if not o.shown then return false end o = o.parent end
+    return true
+end
+function Region:GetParent() return self.parent end
+function Region:SetParent(parent) self.parent = parent end
+
+local Texture = class(Region)
+function Texture:SetTexture(t) self.texture = t end
+function Texture:SetAtlas(a) self.atlas = a end
+function Texture:SetColorTexture(r, g, b, a) self.color = { r, g, b, a } end
+
+local FontString = class(Region)
+function FontString:SetFontObject(font) self.font = font end
+function FontString:GetFontObject() return self.font end
+local function needFont(self) if not self.font then error("stub: font string has no font", 3) end end
+function FontString:SetText(text) needFont(self); self.text = text end
+function FontString:GetText() return self.text end
+function FontString:SetJustifyH() end
+function FontString:SetWordWrap(on) self.wrap = on end
+function FontString:GetStringWidth()
+    needFont(self)
+    return #tostring(self.text or "") * self.font.size * .5
+end
+function FontString:GetStringHeight()
+    needFont(self)
+    local lines = 1
+    if self.wrap and self.w and self.w > 0 then lines = math.max(1, math.ceil(self:GetStringWidth() / self.w)) end
+    return lines * self.font.size * 1.2
+end
+
+-- Frames ------------------------------------------------------------------------------------------
+local Frame = class(Region)
+function Frame:CreateTexture() return new(Texture, { parent = self, points = {}, shown = true }) end
+function Frame:CreateFontString(_, _, template)
+    local fs = new(FontString, { parent = self, points = {}, shown = true })
+    if template then fs.font = _G[template] end
+    return fs
+end
+function Frame:SetScript(name, fn) self.scripts[name] = fn end
+function Frame:GetScript(name) return self.scripts[name] end
 function Frame:RegisterEvent(event)
-    self.registered[event] = true
     STUB.events[event] = STUB.events[event] or {}
     STUB.events[event][self] = true
 end
-function Frame:UnregisterEvent(event)
-    self.registered[event] = nil
-    if STUB.events[event] then STUB.events[event][self] = nil end
+function Frame:UnregisterEvent(event) if STUB.events[event] then STUB.events[event][self] = nil end end
+function Frame:SetScale(s) self.scale = s end
+function Frame:GetScale() return self.scale end
+function Frame:GetEffectiveScale()
+    local s, o = 1, self
+    while o do s = s * (o.scale or 1); o = o.parent end
+    return s
 end
-function Frame:IsEventRegistered(event) return self.registered[event] == true end
-function Frame:SetScript(name, fn) self.scripts[name] = fn end
-function Frame:GetScript(name) return self.scripts[name] end
+function Frame:GetCenter() return 500, 400 end
+function Frame:SetFrameStrata() end
+function Frame:SetFrameLevel(l) self.level = l end
+function Frame:GetFrameLevel() return self.level or 1 end
+function Frame:SetToplevel() end
+function Frame:SetClampedToScreen() end
+function Frame:EnableMouse() end
+function Frame:SetMovable() end
+function Frame:SetResizable() end
+function Frame:SetResizeBounds(a, b, c, d) self.bounds = { a, b, c, d } end
+function Frame:RegisterForDrag() end
+function Frame:StartMoving() end
+function Frame:StartSizing() end
+function Frame:StopMovingOrSizing() end
+function Frame:SetSize(w, h)
+    local changed = w ~= self.w or h ~= self.h
+    self.w, self.h = w, h
+    if changed and self.scripts.OnSizeChanged then self.scripts.OnSizeChanged(self, w, h) end
+end
+-- scroll frames
+function Frame:SetScrollChild(c) self.scrollChild = c end
+function Frame:SetVerticalScroll(y) self.vscroll = y end
+function Frame:GetVerticalScroll() return self.vscroll or 0 end
+-- portrait frames
+function Frame:SetPortraitToAsset(id) self.portraitAsset = id end
+function Frame:SetTitle(text) self.TitleContainer.TitleText:SetText(text) end
+
+local Button = class(Frame)
+function Button:SetText(text)
+    if not self.fontString then self.fontString = self:CreateFontString() end
+    if not self.fontString.font then self.fontString.font = self.normalFont or GameFontNormal end
+    self.fontString:SetText(text)
+end
+function Button:GetText() return self.fontString and self.fontString.text end
+function Button:GetFontString() return self.fontString end
+function Button:SetFontString(fs) self.fontString = fs end
+function Button:SetNormalFontObject(font)
+    self.normalFont = font
+    if self.fontString then self.fontString.font = font end
+end
+function Button:SetHighlightFontObject() end
+function Button:SetDisabledFontObject() end
+function Button:SetNormalTexture(t) self.normalTexture = t end
+function Button:SetHighlightTexture(t) self.highlightTexture = t end
+function Button:SetPushedTexture(t) self.pushedTexture = t end
+function Button:Enable() self.enabled = true end
+function Button:Disable() self.enabled = false end
+function Button:IsEnabled() return self.enabled end
+function Button:LockHighlight() self.lit = true end
+function Button:UnlockHighlight() self.lit = false end
+function Button:RegisterForClicks() end
+function Button:SetChecked(on) self.checked = on and true or false end
+function Button:GetChecked() return self.checked end
+
+local Slider = class(Frame)
+function Slider:SetMinMaxValues(a, b) self.min, self.max = a, b end
+function Slider:SetValueStep(s) self.step = s end
+function Slider:SetObeyStepOnDrag() end
+function Slider:SetValue(v)
+    self.value = v
+    if self.scripts.OnValueChanged then self.scripts.OnValueChanged(self, v) end
+end
+function Slider:GetValue() return self.value end
+
+local KINDS = { Frame = Frame, Button = Button, CheckButton = Button, Slider = Slider, ScrollFrame = Frame }
+
+-- What each Blizzard template adds, as far as Game Plan uses it.
+local TEMPLATES = {
+    PortraitFrameTemplate = function(f)
+        f.CloseButton = CreateFrame("Button", nil, f)
+        f.PortraitContainer = { portrait = f:CreateTexture() }
+        f.TitleContainer = { TitleText = f:CreateFontString(nil, nil, "GameFontNormal") }
+    end,
+    InsetFrameTemplate = function() end,
+    UIPanelScrollFrameTemplate = function(f) f.ScrollBar = CreateFrame("Slider", nil, f) end,
+    UIPanelButtonTemplate = function(f) f.fontString = f:CreateFontString(nil, nil, "GameFontNormal") end,
+    UICheckButtonTemplate = function(f) f.Text = f:CreateFontString(nil, nil, "GameFontNormal") end,
+    OptionsSliderTemplate = function(f)
+        for _, key in ipairs({ "Low", "High", "Text" }) do f[key] = f:CreateFontString(nil, nil, "GameFontHighlightSmall") end
+    end,
+    PanelTabButtonTemplate = function(f)
+        f.fontString = f:CreateFontString(nil, nil, "GameFontNormalSmall")
+        f.Text = f.fontString
+        f.Left, f.Right = f:CreateTexture(), f:CreateTexture()
+    end,
+}
 
 function CreateFrame(kind, name, parent, template)
-    local frame = setmetatable({ kind = kind, name = name, parent = parent, template = template,
-        registered = {}, scripts = {} }, Frame)
+    local c = KINDS[kind]
+    if not c then error("stub: frame kind not defined: " .. tostring(kind), 2) end
+    if template and not TEMPLATES[template] then error("stub: template not defined: " .. template, 2) end
+    local frame = new(c, { kind = kind, name = name, parent = parent, template = template,
+        scripts = {}, points = {}, shown = true, enabled = true })
     STUB.frames[#STUB.frames + 1] = frame
+    if template then TEMPLATES[template](frame) end
     if name then _G[name] = frame end
     return frame
 end
 
 -- Globals the addon reads -------------------------------------------------------------------------
 UIParent = CreateFrame("Frame", "UIParent")
+UIParent.w, UIParent.h = 1920, 1080
+Minimap = CreateFrame("Frame", "Minimap", UIParent)
+Minimap.w, Minimap.h = 140, 140
+SettingsPanel = CreateFrame("Frame", "SettingsPanel", UIParent)
+GameTooltip = CreateFrame("Frame", "GameTooltip", UIParent)
+GameTooltip.lines = {}
+function GameTooltip:SetOwner(owner) self.owner = owner; self.lines = {} end
+function GameTooltip:SetText(text) self.lines = { text } end
+function GameTooltip:AddLine(text) self.lines[#self.lines + 1] = text end
+function GameTooltip_Hide() GameTooltip:Hide() end
+UISpecialFrames = {}
 SlashCmdList = {}
+
+local baseCreated = STUB.created      -- the game's own objects above don't count as ours
+local baseFrames = #STUB.frames
 
 C_AddOns = {
     GetAddOnMetadata = function(addon, field)
@@ -48,8 +257,36 @@ C_AddOns = {
 }
 function UpdateAddOnMemoryUsage() end
 function GetAddOnMemoryUsage() return STUB.memoryKB end
+function GetTime() return STUB.time or 1000 end
+function GetCursorPosition() return STUB.cursor[1], STUB.cursor[2] end
+function GetMinimapShape() return STUB.minimapShape or "ROUND" end
+function HideUIPanel(f) f:Hide() end
 
 C_Timer = { After = function(seconds, fn) STUB.timers[#STUB.timers + 1] = fn end }
+
+function PanelTemplates_SelectTab(tab) tab.selected = true end
+function PanelTemplates_DeselectTab(tab) tab.selected = false end
+
+-- Records each menu opened, so tests can pick from it.
+MenuUtil = {
+    CreateContextMenu = function(owner, generator)
+        local root = { items = {} }
+        function root:SetScrollMode(height) self.scroll = height end
+        function root:CreateRadio(text, isSelected, setSelected, data)
+            self.items[#self.items + 1] = { text = text, isSelected = isSelected, pick = setSelected, data = data }
+        end
+        generator(owner, root)
+        STUB.menus[#STUB.menus + 1] = root
+    end,
+}
+
+Settings = {
+    RegisterCanvasLayoutCategory = function(panel, name)
+        STUB.optionsPanel = panel
+        return { name = name }
+    end,
+    RegisterAddOnCategory = function(category) STUB.optionsCategory = category end,
+}
 
 function geterrorhandler()
     return function(err) STUB.errors[#STUB.errors + 1] = tostring(err) end
@@ -83,21 +320,40 @@ function STUB.RunTimers()
     for _, fn in ipairs(due) do fn() end
 end
 
--- The game's start-up order: saved data, then login.
 function STUB.Login(addonName)
     STUB.Fire("ADDON_LOADED", addonName)
     STUB.Fire("PLAYER_LOGIN")
 end
 
-function STUB.Slash(text)
-    SlashCmdList.GAMEPLAN(text)
+function STUB.Slash(text) SlashCmdList.GAMEPLAN(text) end
+
+function STUB.Listening(event) return next(STUB.events[event] or {}) ~= nil end
+
+function STUB.Click(button, mouseButton)
+    if button.kind == "CheckButton" then button.checked = not button.checked end
+    button.scripts.OnClick(button, mouseButton or "LeftButton")
 end
 
-function STUB.Listening(event)
-    return next(STUB.events[event] or {}) ~= nil
+-- Frames, textures, font strings and font objects the addon has made, not the game's own.
+function STUB.Count() return STUB.created - baseCreated end
+function STUB.FrameCount() return #STUB.frames - baseFrames end
+
+-- Every shown, clickable frame under `root`, in creation order.
+function STUB.Clickables(root)
+    local out = {}
+    for i = baseFrames + 1, #STUB.frames do
+        local f = STUB.frames[i]
+        if f.scripts.OnClick and f:IsVisible() then
+            local o = f
+            while o and o ~= root do o = o.parent end
+            if o == root then out[#out + 1] = f end
+        end
+    end
+    return out
 end
 
--- Reading an undefined global is an error from here on, except the saved data before it's loaded.
+-- Reading an undefined global is an error from here on, except the saved data before it's loaded
+-- and the optional library lookup (done with rawget, so it never reaches here).
 STUB.MAY_BE_NIL = { GamePlanDB = true }
 setmetatable(_G, { __index = function(_, key)
     if STUB.MAY_BE_NIL[key] then return nil end

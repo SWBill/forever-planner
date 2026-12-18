@@ -11,7 +11,12 @@ from lupa import lua51
 ROOT = os.path.normpath(os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", ".."))
 ADDON_DIR = os.path.join(ROOT, "addon", "GamePlan")
 STUB = open(os.path.join(ROOT, "tools", "stub", "wow.lua"), encoding="utf-8").read()
-ALLOWED_GLOBALS = {"GamePlanDB", "SLASH_GAMEPLAN1"}
+import re
+# ADDON_DESIGN.md section 0: saved data, the slash command, the TOC's compartment functions, and
+# the names the game needs: the window (for Escape), the minimap button and our font objects.
+ALLOWED_GLOBALS = {"GamePlanDB", "SLASH_GAMEPLAN1", "GamePlanFrame", "GamePlanMinimapButton",
+    "GamePlan_OnAddonCompartmentClick", "GamePlan_OnAddonCompartmentEnter", "GamePlan_OnAddonCompartmentLeave"}
+ALLOWED_PATTERN = re.compile(r"^GamePlanFont_[a-z]+$")
 
 def toc_files():
     lines = open(os.path.join(ADDON_DIR, "GamePlan.toc"), encoding="utf-8").read().splitlines()
@@ -33,7 +38,7 @@ def fresh():
 
 def leaked(lua, before):
     after = set(lua.eval("(function() local t = {} for k in pairs(_G) do t[#t+1] = k end return t end)()").values())
-    return sorted(k for k in after - before - ALLOWED_GLOBALS if k != "TEST_NS")
+    return sorted(k for k in after - before - ALLOWED_GLOBALS if k != "TEST_NS" and not ALLOWED_PATTERN.match(k))
 
 def main():
     failures, count = [], 0

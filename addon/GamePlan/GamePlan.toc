@@ -6,6 +6,10 @@
 ## X-License: All Rights Reserved
 ## IconTexture: Interface\Icons\inv_inscription_scroll_kings
 ## SavedVariables: GamePlanDB
+## OptionalDeps: LibSharedMedia-3.0
+## AddonCompartmentFunc: GamePlan_OnAddonCompartmentClick
+## AddonCompartmentFuncOnEnter: GamePlan_OnAddonCompartmentEnter
+## AddonCompartmentFuncOnLeave: GamePlan_OnAddonCompartmentLeave
 
 Locale\enUS.lua
 Core\Init.lua
@@ -14,3 +18,10 @@ Core\Events.lua
 Core\Bus.lua
 Core\DB.lua
 Core\Slash.lua
+UI\Style.lua
+UI\Widgets.lua
+UI\Layout.lua
+UI\Window.lua
+UI\Minimap.lua
+UI\Pages\Placeholders.lua
+UI\Pages\Settings.lua
