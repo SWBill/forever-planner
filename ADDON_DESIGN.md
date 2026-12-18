@@ -192,7 +192,7 @@ kind = "level" | "skills" | "recipes" | "items" | "equipped" | "reps" | "rank" |
 ### 6.2 What the game itself gives (from AltStableLegacy and Blackthornes TS)
 
 - **Legacy challenges are achievements.** An achievement is a Legacy challenge when `C_Traits.GetTraitCurrencyForAchievement(4225, id) > 0`. There are 65 of them, readable from login. Completion and criteria are **one state for the whole Battle.net account**, the same on every character, and the game doesn't say which character earned them.
-  - So `legacy[challengeId]` is an account-wide fact. When the game says done but no character in the plan has it marked done, the addon asks which character to credit; the default is the planned one, otherwise the highest level eligible one. The answer is remembered.
+  - So `legacy[challengeId]` is an account-wide fact. When the game says done but no character in the plan has it marked done, it is credited automatically, with no prompt: first the character who has it planned, then the highest-level character who qualifies, then the first character in the roster. Which character gets it doesn't matter to the player; this only keeps the per-character view tidy.
   - A tradeskill challenge's criterion holds the account's best skill in that craft.
   - Explorer is the one per-character exception.
 - **Legacy points** come from renown on the Legacy Track (faction 2802), out of `GetMaxAvailableTraitCurrency(4225, false)`. This gives a confirmed account total to check our own count against.
@@ -329,7 +329,8 @@ Unchanged on the web side. Drive keeps browsers in step with each other, and the
 - **Resizable** from the bottom-right corner, between a minimum and maximum size. Each page reflows to the width, like the website's responsive layout.
 - **Window scale** (50–150%) sets the size of the frames only (section 8.4).
 - **Lazy pages:** a page is built the first time it's opened. If it errors, it's hidden, an error note is shown in its place, and it's rebuilt on the next visit, so the rest of the window keeps working.
-- **Header:** the title, the sync status (only when unlocked), the selected-character pill and an Add character button, all in the same places as the website. A small banner is optional.
+- **Header:** the title, the sync status (only when unlocked), the selected-character pill and an Add character button, all in the same places as the website.
+- **Banner:** the website's banner, faded behind the header as on the website. It's a placeholder: one file, `Media/Banner.tga`, so a custom banner can replace it later on both sides. A new image needs a full game restart, not just `/reload`.
 
 ### 8.3 Navigation (mirrors the website)
 
@@ -478,6 +479,6 @@ When a vendor window opens, the shopping list can sit beside it, filtered to ite
 ## 13. Open questions
 
 1. **Licence:** GPL-3.0 or All Rights Reserved?
-2. **Challenge credit:** when the game says a challenge is done and no character has it planned, is the "ask which character" prompt right, or should it just credit the highest level eligible character?
-3. **Banner:** use the website's banner in the window header, or keep the header plain?
-4. **Real saved data:** the owner's SavedVariables files from the WoW PC, for testing providers.
+2. **Real saved data:** the owner's SavedVariables files from the WoW PC, for testing providers (needed from build step 9).
+
+Settled: challenge credit is automatic (section 6.2); the website banner is used as a placeholder (section 8.2).
