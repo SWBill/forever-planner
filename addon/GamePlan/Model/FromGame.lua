@@ -1,0 +1,130 @@
+-- Game Plan -- Model/FromGame.lua
+-- What the game confirms overrides the plan (ADDON_DESIGN.md 4.3). Each function takes facts a
+-- scan has read and updates the plan to match, returning true if anything changed. Only facts the
+-- game is sure of are written; plans, goals and notes are never touched.
+
+local _, ns = ...
+local Master, Legacy, Characters = ns.Master, ns.Legacy, ns.Characters
+
+local FromGame = {}
+ns.FromGame = FromGame
+
+local PRIMARY, SECONDARY_KEY = {}, {}
+for _, craft in ipairs(Master.CRAFT) do PRIMARY[craft[1]] = true end
+for _, gather in ipairs(Master.GATHER) do PRIMARY[gather] = true end
+for _, secondary in ipairs(Master.SECONDARY) do SECONDARY_KEY[secondary[2]] = secondary[1] end
+local MAX_SKILL = 300
+
+local function Set(target, key, value)
+    if target[key] == value then return false end
+    target[key] = value
+    return true
+end
+
+-- skills = { [profession name] = skill } for every profession the character has.
+-- A profession already in a slot (or as a slot's replacement) gets its skill; a new one takes an
+-- empty slot, or a slot holding a profession the character no longer has.
+function FromGame.Skills(char, skills)
+    local changed, held, fresh = false, {}, {}
+    for name, skill in pairs(skills) do
+        if PRIMARY[name] then
+            held[name] = true
+            fresh[#fresh + 1] = name
+        elseif SECONDARY_KEY[name] then
+            changed = Set(char, SECONDARY_KEY[name], skill >= MAX_SKILL and "Max" or "Levelling") or changed
+        end
+    end
+    table.sort(fresh)
+    local used, unplaced = {}, {}
+    for _, name in ipairs(fresh) do
+        local placed = false
+        for i, prof in ipairs(char.profs) do
+            if prof.p == name then
+                changed = Set(prof, "skill", skills[name]) or changed
+                used[i], placed = true, true
+                break
+            elseif prof.drop and prof.after.p == name then
+                changed = Set(prof.after, "skill", skills[name]) or changed
+                used[i], placed = true, true
+                break
+            end
+        end
+        if not placed then unplaced[#unplaced + 1] = name end
+    end
+    for _, name in ipairs(unplaced) do
+        for i, prof in ipairs(char.profs) do
+            if not used[i] and (prof.p == "" or not held[prof.p]) then
+                prof.p, prof.skill = name, skills[name]
+                used[i], changed = true, true
+                break
+            end
+        end
+    end
+    return changed
+end
+
+-- known = { [recipe ID] = true } for one profession, read from its window. The website keys a
+-- character's recipes by the same ID, as a string.
+function FromGame.Recipes(char, known)
+    local changed = false
+    for id in pairs(known) do
+        changed = Set(char.recipes, tostring(id), true) or changed
+    end
+    return changed
+end
+
+-- items = { [item ID] = counts } for everything the character carries, banks or wears. A gear
+-- piece the character has anywhere is ticked; a tick the player made by hand is never removed.
+function FromGame.Items(char, items)
+    local changed = false
+    for _, piece in ipairs(char.gear.pieces) do
+        if piece.k == "g" and piece.idType == "item" and items[piece.id] and not piece.have then
+            piece.have, changed = true, true
+        end
+    end
+    return changed
+end
+
+-- Who a challenge can be credited to: not a character left out of Legacy, and only one who
+-- could have earned it (that class, that craft, not hardcore for PvP).
+local function Eligible(char, challenge)
+    if char.noLegacy then return false end
+    if challenge.cat == "pvp" then return not char.hc end
+    if challenge.cat == "cls" then return challenge.id:match("^cls:(%a+):") == char.cls end
+    if challenge.cat == "prof" then
+        local craft = challenge.id:match("^prof:(%a+):")
+        for _, prof in ipairs(Legacy.AllProfs(char)) do
+            if prof.p == craft then return true end
+        end
+        return false
+    end
+    return true
+end
+
+-- done = { [challenge ID] = true }: the account's completed challenges, from the game. A done
+-- challenge the plan doesn't already count is ticked on one character: the one who has it
+-- planned, else the highest-level character who could have earned it, else the first in the
+-- roster who could (ADDON_DESIGN.md 6.2).
+function FromGame.Legacy(state, done)
+    local account = Legacy.Account(state.chars)
+    local existing = Characters.Existing()
+    local changed = false
+    for _, challenge in ipairs(Master.ALL) do
+        local id = challenge.id
+        local result = account.res[id]
+        if done[id] and result.status ~= "done" then
+            local credit = result.status == "plan" and result.credit
+            if credit and not (Characters.Exists(credit) and Eligible(credit, challenge)) then credit = nil end
+            if not credit then
+                for _, char in ipairs(existing) do
+                    if Eligible(char, challenge) and (not credit or char.level > credit.level) then credit = char end
+                end
+            end
+            if credit then
+                credit.t[id] = "done"
+                changed = true
+            end
+        end
+    end
+    return changed
+end

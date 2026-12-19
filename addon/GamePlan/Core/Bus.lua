@@ -10,6 +10,8 @@ ns.MSG = {
     FACTS_CHANGED = "FACTS_CHANGED",    -- a scan stored new facts
     STYLE_CHANGED = "STYLE_CHANGED",    -- fonts, text size or window size changed
     SYNC_CHANGED = "SYNC_CHANGED",      -- sync was unlocked or hidden
+    WINDOW_SHOWN = "WINDOW_SHOWN",      -- the main window opened (scans refresh what it shows)
+    WINDOW_HIDDEN = "WINDOW_HIDDEN",    -- the main window closed
 }
 
 local registry = ns.Util.NewRegistry()

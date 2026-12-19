@@ -76,3 +76,5 @@ L.OPEN_SETTINGS = "Open Game Plan settings"
 -- Minimap tooltip
 L.MINIMAP_LEFT = "Left-click: open or close"
 L.MINIMAP_RIGHT = "Right-click: settings"
+
+L.LEGACY_FOUND = "Legacy challenges found in the game: %d, matched to the planner's: %d. Unmatched:"

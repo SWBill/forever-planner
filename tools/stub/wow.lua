@@ -305,6 +305,101 @@ print = function(...)
     STUB.printed[#STUB.printed + 1] = table.concat(parts, " ")
 end
 
+-- The game world a test sets up --------------------------------------------------------------------
+-- STUB.game holds what the game would report about the logged-in character and the account.
+STUB.game = {
+    player = { guid = "Player-1-0001", name = "Soul", class = "WARLOCK", race = "Troll", raceToken = "Troll",
+        faction = "Horde", level = 60 },
+    professions = {},           -- list: { name, skill, line } (gaps allowed: false)
+    bags = {},                  -- bag index -> { { id, count }, ... } (false for an empty slot)
+    equipped = {},              -- inventory slot -> item ID
+    achievements = {},          -- category -> { id, ... }
+    achievementInfo = {},       -- id -> { name, desc, completed, points }
+    renown = 0, maxPoints = 65, build = "70959",
+    combat = false,
+    trade = nil,                -- { profession, recipes = { [id] = learned }, linked, guild, npc }
+}
+
+function strupper(s) return s:upper() end
+Enum = { BagIndex = { Backpack = 0, Bag_1 = 1, Bag_2 = 2, Bag_3 = 3, Bag_4 = 4, ReagentBag = 5,
+    CharacterBankTab_1 = 6, CharacterBankTab_2 = 7, CharacterBankTab_3 = 8, CharacterBankTab_4 = 9,
+    CharacterBankTab_5 = 10, CharacterBankTab_6 = 11 } }
+INVSLOT_FIRST_EQUIPPED, INVSLOT_LAST_EQUIPPED = 1, 19
+
+local function player() return STUB.game.player end
+function UnitGUID(unit) return unit == "player" and player().guid or nil end
+function UnitName(unit) return unit == "player" and player().name or nil end
+function UnitLevel(unit) return unit == "player" and player().level or 0 end
+function UnitClass(unit) local p = player(); return p.class:sub(1, 1) .. p.class:sub(2):lower(), p.class end
+function UnitRace(unit) local p = player(); return p.race, p.raceToken end
+function UnitFactionGroup(unit) return player().faction end
+function InCombatLockdown() return STUB.game.combat end
+function GetBuildInfo() return "1.60.1", STUB.game.build, "Dec 1 2026", 16001 end
+
+function GetProfessions()
+    local list = STUB.game.professions
+    local out = {}
+    for i = 1, 6 do out[i] = list[i] and i or nil end
+    return out[1], out[2], out[3], out[4], out[5], out[6]
+end
+function GetProfessionInfo(index)
+    local p = STUB.game.professions[index]
+    return p.name, 0, p.skill, 300, 0, 0, p.line
+end
+
+C_Container = {
+    GetContainerNumSlots = function(bag) local b = STUB.game.bags[bag]; return b and #b or 0 end,
+    GetContainerItemInfo = function(bag, slot)
+        local item = STUB.game.bags[bag] and STUB.game.bags[bag][slot]
+        if not item then return nil end
+        return { itemID = item[1], stackCount = item[2] }
+    end,
+}
+function GetInventoryItemID(unit, slot) return STUB.game.equipped[slot] end
+
+local function trade() return STUB.game.trade or {} end
+C_TradeSkillUI = {
+    IsTradeSkillLinked = function() return trade().linked == true end,
+    IsTradeSkillGuild = function() return trade().guild == true end,
+    IsNPCCrafting = function() return trade().npc == true end,
+    GetBaseProfessionInfo = function() return STUB.game.trade and { professionName = trade().profession } or nil end,
+    GetAllRecipeIDs = function()
+        local ids = {}
+        for id in pairs(trade().recipes or {}) do ids[#ids + 1] = id end
+        table.sort(ids)
+        return ids
+    end,
+    GetRecipeInfo = function(id)
+        local learned = (trade().recipes or {})[id]
+        if learned == nil then return nil end
+        return { recipeID = id, learned = learned }
+    end,
+}
+
+function GetCategoryList()
+    local cats = {}
+    for cat in pairs(STUB.game.achievements) do cats[#cats + 1] = cat end
+    table.sort(cats)
+    return cats
+end
+function GetCategoryNumAchievements(cat) return #(STUB.game.achievements[cat] or {}) end
+-- GetAchievementInfo(category, index) or GetAchievementInfo(id)
+function GetAchievementInfo(a, b)
+    local id = b and STUB.game.achievements[a][b] or a
+    local info = STUB.game.achievementInfo[id]
+    if not info then return nil end
+    STUB.achievementReads = (STUB.achievementReads or 0) + 1
+    return id, info.name, 10, info.completed or false, 1, 1, 26, info.desc
+end
+C_Traits = {
+    GetTraitCurrencyForAchievement = function(currency, id)
+        local info = STUB.game.achievementInfo[id]
+        return currency == 4225 and info and info.points or 0
+    end,
+    GetMaxAvailableTraitCurrency = function() return STUB.game.maxPoints end,
+}
+C_MajorFactions = { GetCurrentRenownLevel = function(faction) return faction == 2802 and STUB.game.renown or 0 end }
+
 -- Driving the stand-in from tests --------------------------------------------------------------
 function STUB.Fire(event, ...)
     local listeners = {}

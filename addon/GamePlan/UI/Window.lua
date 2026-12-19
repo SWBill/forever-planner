@@ -206,6 +206,8 @@ local function Create()
     frame:SetScript("OnDragStart", frame.StartMoving)
     frame:SetScript("OnDragStop", function(self) self:StopMovingOrSizing(); SavePosition() end)
     frame:SetScript("OnSizeChanged", LayoutSoon)
+    frame:SetScript("OnShow", function() ns.Bus.Fire(ns.MSG.WINDOW_SHOWN) end)
+    frame:SetScript("OnHide", function() ns.Bus.Fire(ns.MSG.WINDOW_HIDDEN) end)
     table.insert(UISpecialFrames, "GamePlanFrame")     -- Escape closes it
 
     local settings = W.IconButton(frame, "Interface\\Buttons\\UI-OptionsButton", L.SETTINGS,
@@ -238,6 +240,7 @@ local function Create()
 
     CreateTabButtons()
     Place()
+    frame:Hide()     -- new frames start shown; hidden here so opening it counts as showing it
 end
 
 -- Opening and closing ----------------------------------------------------------------------------------

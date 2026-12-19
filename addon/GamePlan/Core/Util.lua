@@ -100,3 +100,25 @@ function Util.NewRegistry(onFirst, onLast)
 
     return registry
 end
+
+-- A value from the game, or nil if the game is hiding it. Newer clients can return "secret"
+-- values (mostly in combat) that can't be stored or compared; an unknown keeps the last good one.
+function Util.Plain(value)
+    local isSecret = rawget(_G, "issecretvalue")
+    if isSecret and isSecret(value) then return nil end
+    return value
+end
+
+-- Wraps fn so that however many times it's asked for within `seconds`, it runs once, at the end.
+-- For bursts of events (a stack of bag updates, a profession list filling in).
+function Util.Coalesce(seconds, fn)
+    local pending = false
+    return function()
+        if pending then return end
+        pending = true
+        C_Timer.After(seconds, function()
+            pending = false
+            fn()
+        end)
+    end
+end

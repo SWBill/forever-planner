@@ -6,10 +6,19 @@ import json, os, subprocess
 
 ROOT = os.path.normpath(os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", ".."))
 
+def same(value): return value
+
+def account_summary(result):
+    """account() returns whole characters as credit; compare by their IDs instead."""
+    res = {k: [v["status"], (v.get("credit") or {}).get("id")] for k, v in result["res"].items()}
+    return {"res": res, "earned": result["earned"], "proj": result["proj"]}
+
 SUITES = [
-    # website function, its helpers, addon function, inputs
+    # website function, its helpers, addon function, inputs, how to compare the result
     ("normState", "num,blankAfter,blankProf,blankGear,normGear,blankChar,blankAccount,normChar",
-     "NS.State.Normalize", "tests/cases/state/normState.json"),
+     "NS.State.Normalize", "tests/cases/state/normState.json", same),
+    ("charStatus", "allProfs", "NS.Legacy.CharStatus", "tests/cases/legacy/charStatus.json", same),
+    ("account", "allProfs,charStatus", "NS.Legacy.Account", "tests/cases/legacy/account.json", account_summary),
 ]
 
 def website(function, helpers, inputs_path):
@@ -52,14 +61,15 @@ def canonical(value):
 
 def run(fresh):
     failures, count = [], 0
-    for function, helpers, port, inputs_path in SUITES:
+    for function, helpers, port, inputs_path, project in SUITES:
         inputs = json.load(open(os.path.join(ROOT, inputs_path), encoding="utf-8"))
         expected = website(function, helpers, inputs_path)
         for i, (case, want) in enumerate(zip(inputs, expected)):
             count += 1
             lua, _ = fresh()
             lua.execute("local n = 0; NS = rawget(_G, 'TEST_NS'); NS.State.NewId = function() n = n + 1; return 'c' .. n end")
-            got = from_lua(lua.eval(port)(to_lua(lua, case)))
+            got = project(from_lua(lua.eval(port)(to_lua(lua, case))))
+            want = project(want)
             label = "parity %s case %d" % (function, i + 1)
             if canonical(got) != canonical(want):
                 failures.append(label)

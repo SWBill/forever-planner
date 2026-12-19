@@ -36,28 +36,32 @@ local function UnlinkedByName(name)
     end
 end
 
--- Called at login with what the game says about the logged-in character:
+-- Called with what the game says about the logged-in character:
 -- info = { guid, name, cls, race, faction, level }, with class and race as the website names them.
--- Links or adds the plan character, and lets the game's facts override the plan (4.3).
+-- Links or adds the plan character, and lets the game's facts override the plan (4.3). Returns
+-- the character, and whether the plan changed (the caller announces it).
 function Characters.Arrive(info)
     local state = State.Get()
     local char = ByGuid(info.guid) or UnlinkedByName(info.name)
+    local changed = false
     if not char then
         char = State.NormChar({ name = info.name })
         state.chars[#state.chars + 1] = char
         state.sel = state.sel or char.id
+        changed = true
     end
     char.gp = char.gp or {}
-    char.gp.guid = info.guid
     char.gp.lastSeen = time()
-    char.name, char.cls, char.race, char.faction = info.name, info.cls, info.race, info.faction
-    if info.level > char.level then char.level = info.level end      -- raised only, never lowered
+    for _, field in ipairs({ "name", "cls", "race", "faction" }) do
+        if char[field] ~= info[field] then char[field], changed = info[field], true end
+    end
+    if char.gp.guid ~= info.guid then char.gp.guid, changed = info.guid, true end
+    if info.level > char.level then char.level, changed = info.level, true end   -- raised only
 
     for _, field in ipairs({ "name", "cls", "race", "faction", "level" }) do
         Facts.Set(info.guid, field, info[field])
     end
-    State.Changed("characters")
-    return char
+    return char, changed
 end
 
 -- Removes a character from the plan, and its snapshot with it.

@@ -9,7 +9,8 @@ local function eq(actual, expected, what)
 end
 local function yes(value, what) if not value then error(what, 2) end end
 
-local function login() STUB.Login("GamePlan") end
+-- Loads saved data without logging in, so no character is read from the stand-in game.
+local function login() STUB.Fire("ADDON_LOADED", "GamePlan") end
 
 local SOUL = { guid = "Player-1-0001", name = "Soul", cls = "Warlock", race = "Troll", faction = "Horde", level = 60 }
 
@@ -59,15 +60,15 @@ end
 
 function T.first_login_adds_and_links(ns)
     login()
-    local changed = 0
-    ns.Bus.On("test", ns.MSG.STATE_CHANGED, function() changed = changed + 1 end)
-    local char = ns.Characters.Arrive(SOUL)
+    local char, changed = ns.Characters.Arrive(SOUL)
     eq(#ns.State.Get().chars, 1, "characters")
     eq(char.gp.guid, SOUL.guid, "linked")
     eq(char.cls, "Warlock", "class")
     eq(char.level, 60, "level")
     eq(ns.State.Get().sel, char.id, "selected")
-    eq(changed, 1, "STATE_CHANGED")
+    eq(changed, true, "reported as a change")
+    local _, again = ns.Characters.Arrive(SOUL)
+    eq(again, false, "no change the second time")
     eq(ns.Facts.Peek(SOUL.guid).level, 60, "level fact")
     eq(ns.Facts.Peek(SOUL.guid).seen.level, 1766000000, "level seen time")
 end

@@ -21,6 +21,9 @@ local DEFAULTS = {
     },
     minimap = { hide = false, angle = ns.DEFAULT_MINIMAP_ANGLE },
     facts = {},                     -- character GUID -> snapshot (Model/Facts.lua)
+    -- the account's Legacy challenges (Scan/Legacy.lua): achievement ID -> our challenge ID (or
+    -- false if unmatched), the game build they were found in, completed challenges, points
+    legacy = { ids = {}, unmatched = {}, done = {} },
     -- state, the plan, is set up by Model/State.lua once the saved data is loaded
 }
 

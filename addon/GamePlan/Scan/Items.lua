@@ -1,0 +1,74 @@
+-- Game Plan -- Scan/Items.lua
+-- What the logged-in character carries, wears and banks, as item ID -> counts. Reads only.
+-- The bank can only be read while it's open, so bags and bank are read separately and each
+-- read keeps the other's counts.
+
+local _, ns = ...
+local Plain = ns.Util.Plain
+
+ns.Scan = ns.Scan or {}
+local ItemsScan = {}
+ns.Scan.Items = ItemsScan
+
+-- Containers this client has; Forever's bank is character bank tabs.
+local BAGS, BANK = {}, {}
+for _, name in ipairs({ "Backpack", "Bag_1", "Bag_2", "Bag_3", "Bag_4", "ReagentBag", "Keyring" }) do
+    if Enum.BagIndex[name] then BAGS[#BAGS + 1] = Enum.BagIndex[name] end
+end
+for i = 1, 9 do
+    local tab = Enum.BagIndex["CharacterBankTab_" .. i]
+    if tab then BANK[#BANK + 1] = tab end
+end
+
+-- Counts of each item in some containers: { [item ID] = count }, or nil if any slot couldn't be
+-- read (a secret value), so a partial read never replaces a good one.
+local function ReadContainers(containers, counts)
+    for _, bag in ipairs(containers) do
+        for slot = 1, C_Container.GetContainerNumSlots(bag) or 0 do
+            local info = C_Container.GetContainerItemInfo(bag, slot)
+            if info then
+                local id, count = Plain(info.itemID), Plain(info.stackCount)
+                if not (id and count) then return nil end
+                counts[id] = (counts[id] or 0) + count
+            end
+        end
+    end
+    return counts
+end
+
+-- Replaces one kind of count (bags, bank or equipped) in `items` with `counts`.
+local function Store(items, place, counts)
+    for id, entry in pairs(items) do
+        entry[place] = nil
+        if next(entry) == nil then items[id] = nil end
+    end
+    for id, count in pairs(counts) do
+        local entry = items[id]
+        if not entry then entry = {}; items[id] = entry end
+        entry[place] = count
+    end
+end
+
+-- Reads the bags and equipped gear into `items`, leaving its bank counts as they were. Returns
+-- false if the game hid something, leaving `items` untouched.
+function ItemsScan.Carried(items)
+    local bags = ReadContainers(BAGS, {})
+    if not bags then return false end
+    local equipped = {}
+    for slot = INVSLOT_FIRST_EQUIPPED, INVSLOT_LAST_EQUIPPED do
+        local id = GetInventoryItemID("player", slot)
+        if id ~= nil and not Plain(id) then return false end
+        if id then equipped[id] = (equipped[id] or 0) + 1 end
+    end
+    Store(items, "bags", bags)
+    Store(items, "equipped", equipped)
+    return true
+end
+
+-- Reads the bank into `items`, leaving its bag and equipped counts as they were.
+function ItemsScan.Bank(items)
+    local bank = ReadContainers(BANK, {})
+    if not bank then return false end
+    Store(items, "bank", bank)
+    return true
+end

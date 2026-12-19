@@ -1,0 +1,330 @@
+[
+ {
+  "id": "a",
+  "name": "Soul",
+  "surname": "",
+  "cls": "Warlock",
+  "race": "",
+  "spec1": "",
+  "spec2": "",
+  "hc": false,
+  "faction": "",
+  "level": 60,
+  "levelGoal": 60,
+  "profs": [
+   {
+    "p": "Tailoring",
+    "skill": 300,
+    "goal": 300,
+    "drop": false,
+    "after": {
+     "p": "",
+     "skill": 0,
+     "goal": 300
+    }
+   },
+   {
+    "p": "Enchanting",
+    "skill": 280,
+    "goal": 300,
+    "drop": false,
+    "after": {
+     "p": "",
+     "skill": 0,
+     "goal": 300
+    }
+   }
+  ],
+  "firstAid": "",
+  "fishing": "",
+  "cooking": "",
+  "rank": 4,
+  "rankGoal": 7,
+  "t": {
+   "dng:1": "done",
+   "dng:2": "done",
+   "dng:3": "plan",
+   "raid:lair": "ignore",
+   "bg:av": "plan"
+  },
+  "notes": "",
+  "gear": {
+   "link": "",
+   "src": "",
+   "pieces": []
+  },
+  "recipes": {},
+  "effort": {},
+  "noLegacy": false
+ },
+ {
+  "id": "b",
+  "name": "Marbled",
+  "surname": "",
+  "cls": "Druid",
+  "race": "",
+  "spec1": "",
+  "spec2": "",
+  "hc": false,
+  "faction": "",
+  "level": 42,
+  "levelGoal": 60,
+  "profs": [
+   {
+    "p": "Skinning",
+    "skill": 210,
+    "goal": 300,
+    "drop": false,
+    "after": {
+     "p": "",
+     "skill": 0,
+     "goal": 300
+    }
+   },
+   {
+    "p": "Mining",
+    "skill": 200,
+    "goal": 300,
+    "drop": true,
+    "after": {
+     "p": "Blacksmithing",
+     "skill": 0,
+     "goal": 225
+    }
+   }
+  ],
+  "firstAid": "",
+  "fishing": "",
+  "cooking": "",
+  "rank": 0,
+  "rankGoal": 0,
+  "t": {},
+  "notes": "",
+  "gear": {
+   "link": "",
+   "src": "",
+   "pieces": []
+  },
+  "recipes": {},
+  "effort": {},
+  "noLegacy": false
+ },
+ {
+  "id": "c",
+  "name": "Quivered",
+  "surname": "",
+  "cls": "Hunter",
+  "race": "",
+  "spec1": "",
+  "spec2": "",
+  "hc": true,
+  "faction": "",
+  "level": 27,
+  "levelGoal": 45,
+  "profs": [
+   {
+    "p": "Leatherworking",
+    "skill": 130,
+    "goal": 300,
+    "drop": false,
+    "after": {
+     "p": "",
+     "skill": 0,
+     "goal": 300
+    }
+   },
+   {
+    "p": "Alchemy",
+    "skill": 60,
+    "goal": 150,
+    "drop": false,
+    "after": {
+     "p": "",
+     "skill": 0,
+     "goal": 300
+    }
+   }
+  ],
+  "firstAid": "",
+  "fishing": "",
+  "cooking": "",
+  "rank": 10,
+  "rankGoal": 14,
+  "t": {
+   "bg:ab": "done",
+   "foh:4": "plan",
+   "adv:explore": "done"
+  },
+  "notes": "",
+  "gear": {
+   "link": "",
+   "src": "",
+   "pieces": []
+  },
+  "recipes": {},
+  "effort": {},
+  "noLegacy": false
+ },
+ {
+  "id": "d",
+  "name": "Hovis",
+  "surname": "",
+  "cls": "Mage",
+  "race": "",
+  "spec1": "",
+  "spec2": "",
+  "hc": false,
+  "faction": "",
+  "level": 15,
+  "levelGoal": 25,
+  "profs": [
+   {
+    "p": "Tailoring",
+    "skill": 40,
+    "goal": 225,
+    "drop": false,
+    "after": {
+     "p": "",
+     "skill": 0,
+     "goal": 300
+    }
+   },
+   {
+    "p": "",
+    "skill": 0,
+    "goal": 300,
+    "drop": false,
+    "after": {
+     "p": "",
+     "skill": 0,
+     "goal": 300
+    }
+   }
+  ],
+  "firstAid": "",
+  "fishing": "",
+  "cooking": "",
+  "rank": 0,
+  "rankGoal": 0,
+  "t": {
+   "cls:Mage:60": "done",
+   "nonsense": "done",
+   "dng:1": "plan"
+  },
+  "notes": "",
+  "gear": {
+   "link": "",
+   "src": "",
+   "pieces": []
+  },
+  "recipes": {},
+  "effort": {},
+  "noLegacy": false
+ },
+ {
+  "id": "e",
+  "name": "Udder",
+  "surname": "",
+  "cls": "Warrior",
+  "race": "",
+  "spec1": "",
+  "spec2": "",
+  "hc": false,
+  "faction": "",
+  "level": 8,
+  "levelGoal": 20,
+  "profs": [
+   {
+    "p": "Blacksmithing",
+    "skill": 10,
+    "goal": 300,
+    "drop": false,
+    "after": {
+     "p": "",
+     "skill": 0,
+     "goal": 300
+    }
+   },
+   {
+    "p": "Engineering",
+    "skill": 0,
+    "goal": 0,
+    "drop": false,
+    "after": {
+     "p": "",
+     "skill": 0,
+     "goal": 300
+    }
+   }
+  ],
+  "firstAid": "",
+  "fishing": "",
+  "cooking": "",
+  "rank": 0,
+  "rankGoal": 0,
+  "t": {
+   "raid:wilds": "done"
+  },
+  "notes": "",
+  "gear": {
+   "link": "",
+   "src": "",
+   "pieces": []
+  },
+  "recipes": {},
+  "effort": {},
+  "noLegacy": true
+ },
+ {
+  "id": "f",
+  "name": "Zero",
+  "surname": "",
+  "cls": "Paladin",
+  "race": "",
+  "spec1": "",
+  "spec2": "",
+  "hc": false,
+  "faction": "",
+  "level": 0,
+  "levelGoal": 0,
+  "profs": [
+   {
+    "p": "",
+    "skill": 0,
+    "goal": 300,
+    "drop": false,
+    "after": {
+     "p": "",
+     "skill": 0,
+     "goal": 300
+    }
+   },
+   {
+    "p": "",
+    "skill": 0,
+    "goal": 300,
+    "drop": false,
+    "after": {
+     "p": "",
+     "skill": 0,
+     "goal": 300
+    }
+   }
+  ],
+  "firstAid": "",
+  "fishing": "",
+  "cooking": "",
+  "rank": 0,
+  "rankGoal": 0,
+  "t": {},
+  "notes": "",
+  "gear": {
+   "link": "",
+   "src": "",
+   "pieces": []
+  },
+  "recipes": {},
+  "effort": {},
+  "noLegacy": false
+ }
+]
