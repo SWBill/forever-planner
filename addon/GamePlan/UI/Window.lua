@@ -30,9 +30,14 @@ function Window.AddTab(spec)
     tabsByKey[spec.key] = spec
 end
 
--- page = { Build(frame), Layout(frame, width) -> height, Refresh(frame) }
+-- page = { Build(frame), Refresh(frame), Layout(frame, width) -> height }. Refresh puts the
+-- current data in (it may take more frames from a pool); Layout then places everything.
 function Window.AddPage(id, page)
     pages[id] = page
+end
+
+function Window.HasPage(id)
+    return pages[id] ~= nil
 end
 
 local function PageId(tab, sub)
@@ -150,10 +155,31 @@ local function ShowPage(keepScroll)
         end
     end
     page.frame:Show()
-    if page.stale ~= false or page.width ~= PageWidth() then LayoutPage(page) end
     if page.Refresh then Try(page.Refresh, page.frame) end
+    LayoutPage(page)
     if not keepScroll then scroll:SetVerticalScroll(0) end
 end
+
+local function VisiblePage()
+    if not (frame and frame:IsShown() and current.tab) then return nil end
+    local page = pages[PageId(current.tab, current.sub)]
+    return page and page.frame and page or nil
+end
+
+-- The plan or the game's facts changed: the visible page shows it, once per frame.
+local refreshPending = false
+local function RefreshSoon()
+    if refreshPending or not VisiblePage() then return end
+    refreshPending = true
+    C_Timer.After(0, function()
+        refreshPending = false
+        local page = VisiblePage()
+        if not page then return end
+        if page.Refresh then Try(page.Refresh, page.frame) end
+        LayoutPage(page)
+    end)
+end
+
 
 -- Re-lays out the visible page after a resize, once per frame however many size events arrive.
 local function LayoutSoon()
@@ -167,6 +193,11 @@ local function LayoutSoon()
             if page and page.frame then LayoutPage(page) end
         end
     end)
+end
+
+-- For a page whose content changed height without a data change (a notes box growing).
+function Window.Relayout()
+    if VisiblePage() then LayoutSoon() end
 end
 
 -- Creating the window ------------------------------------------------------------------------------
@@ -299,6 +330,9 @@ ns.Bus.On("Window", ns.MSG.SYNC_CHANGED, function()
     if not (frame and frame:IsShown()) then return end
     if TabShown(current.tab) or current.tab.hidden then LayoutChrome() else Window.Open(tabs[1].key) end
 end)
+
+ns.Bus.On("Window", ns.MSG.STATE_CHANGED, RefreshSoon)
+ns.Bus.On("Window", ns.MSG.FACTS_CHANGED, RefreshSoon)
 
 ns.Bus.On("Window", ns.MSG.READY, function()
     ns.Slash.SetDefault(Window.Toggle)

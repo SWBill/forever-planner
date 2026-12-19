@@ -2,7 +2,7 @@
 
 **Game Plan: Legacy and Alt Planner** is the World of Warcraft: Forever addon that goes with the planner website (`index.html` in this repo). This document is the reference for building it, and for the website changes that keep the two matched.
 
-Status: design 3, 19 December 2026. Build steps 1 to 6 done (client check, core, style and window, data, scans, logic).
+Status: design 3, 19 December 2026. Build steps 1 to 7 done (client check, core, style and window, data, scans, logic, pages).
 
 **History:** a first prototype was built to design 2 under the name Forever Legacy Planner. The design principles then changed: Blizzard UI frames, game data only, and a stricter quality bar. So the addon is being rebuilt from scratch to these rules rather than adapted. The prototype is removed from the repo when the rebuild starts.
 
@@ -146,10 +146,10 @@ GamePlan/
 
 ### 3.3 Page lifecycle
 
-1. A page registers itself: key, label, sub-tabs, `Build(frame)`, `Layout(width)`, `Refresh()`.
-2. **Build** runs once, the first time the page is opened. It creates the page's frames (from pools where repeated).
-3. **Layout** places them for a given width and text size. It runs after Build, after a resize, and after a style change. It moves and resizes existing frames and never creates new ones.
-4. **Refresh** fills in data. It runs when the page is shown, and on bus messages while it's visible.
+1. The tabs are listed in one place (`UI/Pages/Tabs.lua`); each page file adds its page: `Build(frame)`, `Refresh(frame)`, `Layout(frame, width)`.
+2. **Build** runs once, the first time the page is opened. It creates the page's fixed frames, and pools for repeated ones.
+3. **Refresh** puts the current data in. It runs when the page is shown, and on the next frame after any plan or game-fact change while it's visible. It may take more frames from a pool when there's more data; showing the same data again creates nothing.
+4. **Layout** then places everything for the width and text size. It also runs after a resize or a style change, and when a page asks (a notes box growing). It moves and resizes existing frames and never creates new ones.
 5. If Build errors, the page shows a short note, the error goes to the error handler, and Build is tried again next time.
 
 ---
@@ -546,7 +546,13 @@ Built in sections, each tested by the owner before the next.
    - `Legacy.Contributions` lists challenges in master-data order; the website's order is the order it happened to find them in. Same content, compared in that order.
    - The Advisor's reasons go through the locale table with the website's wording, so they can be translated and are still checked word for word.
    - The Wowhead Sources reader moves to step 8 with the rest of gear import.
-7. **Pages:** Roster, Character, Professions, Legacy Overview and Advisor, Account.
+7. **Pages:** Roster, Character, Professions, Legacy Overview and Advisor, Account. Done 19 Dec 2026: 508 tests in all, 22 of them for the pages (every page with a full plan and every character, every control clicked and every box typed into, no frames made when showing the same plan again, and what each page shows).
+   - Shared pieces in `UI/Kit.lua`: pooled tables (columns sized from their text, wrapping columns giving way when narrow, rows that can be dragged to reorder), coloured text in place of the website's pills and chips, class and race icons as inline text (the atlases AltStable found on Forever), the points track and form fields.
+   - The website's header strip (characters, classes, crafts, Legacy points) sits at the top of the Roster.
+   - Every Legacy total includes challenges the game says are done that no character carries (`Legacy.WithGame`), shown as "Done (in game)".
+   - Values the game has confirmed (name, class, race, faction, level, profession and secondary skills) are locked, with "from the game, 3 hours ago" by the label.
+   - Moved: the character's "recipes wanted" panel to step 8 (it belongs with gear); the sub-tab badges ("2 to check", Legacy counts) and the minimap tooltip to step 10.
+   - Not built: the "Horde and Alliance breakdown" listed for the Overview in 8.5. The website has no such section; to discuss.
 8. **Gear:** the planner, shopping list, Wowhead import, manual entry, location tables (seeded from the pre-BiS lists) and the share code.
 9. **Sync:** export, codes, baseline, review list, and the website changes in section 10.
 10. **Polish:** first-run help, `/gameplan help`, the in-game check list, a closed test with a few players, then the public beta.

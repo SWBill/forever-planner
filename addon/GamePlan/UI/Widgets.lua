@@ -101,12 +101,13 @@ end
 
 -- Dropdowns: a button showing the current choice, opening Blizzard's menu ----------------------------
 
--- choices() returns { { value = , text = }, ... }; get() returns the current value; set(value).
+-- choices() returns { { value = , text = }, ... } (or { title = true, text = } for a group
+-- heading); get() returns the current value; set(value).
 function W.Dropdown(parent, choices, get, set)
     local button
     local function Label()
         for _, choice in ipairs(choices()) do
-            if choice.value == get() then return choice.text end
+            if not choice.title and choice.value == get() then return choice.text end
         end
         return tostring(get())      -- a saved choice that's no longer offered still shows its name
     end
@@ -115,10 +116,16 @@ function W.Dropdown(parent, choices, get, set)
             local list = choices()
             if root.SetScrollMode and #list > 20 then root:SetScrollMode(400) end
             for _, choice in ipairs(list) do
-                root:CreateRadio(choice.text,
-                    function(value) return value == get() end,
-                    function(value) set(value); button:SetText(Label()) end,
-                    choice.value)
+                if choice.title then
+                    -- A group heading, as the website's optgroups. CreateTitle is part of the same
+                    -- menu system as MenuUtil; skipped if a client lacks it.
+                    if root.CreateTitle then root:CreateTitle(choice.text) end
+                else
+                    root:CreateRadio(choice.text,
+                        function(value) return value == get() end,
+                        function(value) set(value); button:SetText(Label()) end,
+                        choice.value)
+                end
             end
         end)
     end)
@@ -221,4 +228,115 @@ function W.Section(parent, title)
     section.heading:SetText(title)
     section.rule:SetColorTexture(1, 1, 1, .12)
     return section
+end
+
+-- Text boxes ----------------------------------------------------------------------------------------
+
+-- A one-line box. The value is set when the player presses Enter or Tab or clicks away; Escape
+-- puts back what was there. opts: { numeric, maxLetters }. get() and set(text) work on text.
+function W.Edit(parent, opts, get, set)
+    opts = opts or {}
+    local box = CreateFrame("EditBox", nil, parent, "InputBoxTemplate")
+    box:SetAutoFocus(false)
+    box:SetFontObject(Style.Font("body"))
+    box:SetMaxLetters(opts.maxLetters or 40)
+    if opts.numeric then box:SetNumeric(true) end
+    box.inset = 6           -- the template's border sits outside the box
+    local function Commit(self)
+        local text = self:GetText()
+        if text ~= tostring(get()) then set(text) end
+    end
+    box:SetScript("OnEnterPressed", function(self) self:ClearFocus() end)
+    box:SetScript("OnTabPressed", function(self) self:ClearFocus() end)
+    box:SetScript("OnEscapePressed", function(self) self:SetText(tostring(get())); self:ClearFocus() end)
+    box:SetScript("OnEditFocusLost", Commit)
+    -- Never overwrites what the player is typing.
+    function box:Update()
+        if not self:HasFocus() then self:SetText(tostring(get())) end
+    end
+    function box:SetLocked(locked)
+        if locked then self:Disable() else self:Enable() end
+        self:SetTextColor(locked and .6 or 1, locked and .6 or 1, locked and .6 or 1)
+    end
+    return box
+end
+
+-- A notes box: several lines, growing with its text. onResize() is called when its height
+-- changes, so the page can lay out again.
+function W.Notes(parent, get, set, onResize)
+    local holder = CreateFrame("Button", nil, parent)
+    local back = holder:CreateTexture(nil, "BACKGROUND")
+    back:SetAllPoints()
+    back:SetColorTexture(0, 0, 0, .35)
+    local edge = holder:CreateTexture(nil, "BORDER")
+    edge:SetPoint("BOTTOMLEFT")
+    edge:SetPoint("BOTTOMRIGHT")
+    edge:SetHeight(1)
+    edge:SetColorTexture(1, 1, 1, .15)
+    local box = CreateFrame("EditBox", nil, holder)
+    box:SetMultiLine(true)
+    box:SetAutoFocus(false)
+    box:SetMaxLetters(2000)
+    box:SetFontObject(Style.Font("body"))
+    box:SetPoint("TOPLEFT", 6, -5)
+    box:SetPoint("TOPRIGHT", -6, -5)
+    holder:SetScript("OnClick", function() box:SetFocus() end)
+    box:SetScript("OnEscapePressed", function(self) self:ClearFocus() end)
+    box:SetScript("OnEditFocusLost", function(self)
+        if self:GetText() ~= get() then set(self:GetText()) end
+    end)
+    local lastHeight = 0
+    box:SetScript("OnSizeChanged", function(_, _, height)
+        if math.abs(height - lastHeight) >= 1 then lastHeight = height; onResize() end
+    end)
+    holder.box = box
+    function holder:Update()
+        if not box:HasFocus() then box:SetText(get()) end
+    end
+    -- Gives the box its width and returns the height it needs: at least three lines.
+    function holder:Fit(width)
+        box:SetWidth(width - 12)
+        local height = math.max(box:GetHeight(), Style.Line("body") * 3) + 10
+        self:SetSize(width, height)
+        return height
+    end
+    return holder
+end
+
+-- Segmented choice ------------------------------------------------------------------------------
+
+-- A row of small buttons, one lit: options = { { value, label }, ... }; get(), set(value).
+function W.Seg(parent, options, get, set)
+    local seg = CreateFrame("Frame", nil, parent)
+    seg.buttons = {}
+    for i, option in ipairs(options) do
+        local button = W.Button(seg, option[2], function() set(option[1]) end)
+        button.value = option[1]
+        seg.buttons[i] = button
+    end
+    function seg:Update()
+        local current = get()
+        for _, button in ipairs(self.buttons) do W.SelectSubTab(button, button.value == current) end
+    end
+    -- Lays the buttons out side by side and returns the width and height used.
+    function seg:Fit()
+        local x = 0
+        for _, button in ipairs(self.buttons) do
+            W.FitButton(button, 44)
+            button:ClearAllPoints()
+            button:SetPoint("TOPLEFT", self, "TOPLEFT", x, 0)
+            x = x + button:GetWidth() + 2
+        end
+        local height = Style.Line("button") + 8
+        self:SetSize(x - 2, height)
+        return x - 2, height
+    end
+    return seg
+end
+
+-- Locks or unlocks any control: for values the game has confirmed.
+function W.SetLocked(control, locked)
+    local own = rawget(control, "SetLocked")     -- our edit boxes' own, not a frame method
+    if own then own(control, locked)
+    elseif locked then control:Disable() else control:Enable() end
 end

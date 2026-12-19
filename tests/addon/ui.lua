@@ -175,7 +175,7 @@ end
 function T.every_page_builds(ns)
     login()
     visitAll(ns)
-    eq(#STUB.errors, 0, "errors while building pages")
+    eq(#STUB.errors, 0, "errors while building pages: " .. table.concat(STUB.errors, " | "):sub(1, 900))
 end
 
 function T.broken_page_reported_and_retried(ns)

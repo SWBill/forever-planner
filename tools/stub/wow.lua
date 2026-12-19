@@ -85,6 +85,9 @@ function Region:IsVisible()
     return true
 end
 function Region:GetParent() return self.parent end
+-- Screen edges: unknown (nil) unless a test places the region.
+function Region:GetTop() return self.top end
+function Region:GetBottom() return self.bottom end
 function Region:SetParent(parent) self.parent = parent end
 
 local Texture = class(Region)
@@ -114,9 +117,11 @@ end
 -- Frames ------------------------------------------------------------------------------------------
 local Frame = class(Region)
 function Frame:CreateTexture() return new(Texture, { parent = self, points = {}, shown = true }) end
+STUB.strings = {}
 function Frame:CreateFontString(_, _, template)
     local fs = new(FontString, { parent = self, points = {}, shown = true })
     if template then fs.font = _G[template] end
+    STUB.strings[#STUB.strings + 1] = fs
     return fs
 end
 function Frame:SetScript(name, fn) self.scripts[name] = fn end
@@ -197,7 +202,29 @@ function Slider:SetValue(v)
 end
 function Slider:GetValue() return self.value end
 
-local KINDS = { Frame = Frame, Button = Button, CheckButton = Button, Slider = Slider, ScrollFrame = Frame }
+local EditBox = class(Frame)
+function EditBox:SetAutoFocus() end
+function EditBox:SetFontObject(font) self.font = font end
+function EditBox:SetMaxLetters(n) self.maxLetters = n end
+function EditBox:SetNumeric(on) self.numeric = on end
+function EditBox:SetMultiLine(on) self.multiLine = on end
+function EditBox:SetText(text) self.text = tostring(text) end
+function EditBox:GetText() return self.text or "" end
+function EditBox:SetFocus() self.focus = true end
+function EditBox:ClearFocus()
+    if not self.focus then return end
+    self.focus = false
+    local lost = self.scripts.OnEditFocusLost
+    if lost then lost(self) end
+end
+function EditBox:HasFocus() return self.focus == true end
+function EditBox:Enable() self.enabled = true end
+function EditBox:Disable() self.enabled = false end
+function EditBox:IsEnabled() return self.enabled ~= false end
+function EditBox:SetTextColor() end
+function EditBox:HighlightText() end
+
+local KINDS = { Frame = Frame, Button = Button, CheckButton = Button, Slider = Slider, ScrollFrame = Frame, EditBox = EditBox }
 
 -- What each Blizzard template adds, as far as Game Plan uses it.
 local TEMPLATES = {
@@ -207,6 +234,7 @@ local TEMPLATES = {
         f.TitleContainer = { TitleText = f:CreateFontString(nil, nil, "GameFontNormal") }
     end,
     InsetFrameTemplate = function() end,
+    InputBoxTemplate = function() end,
     UIPanelScrollFrameTemplate = function(f) f.ScrollBar = CreateFrame("Slider", nil, f) end,
     UIPanelButtonTemplate = function(f) f.fontString = f:CreateFontString(nil, nil, "GameFontNormal") end,
     UICheckButtonTemplate = function(f) f.Text = f:CreateFontString(nil, nil, "GameFontNormal") end,
@@ -273,6 +301,7 @@ MenuUtil = {
     CreateContextMenu = function(owner, generator)
         local root = { items = {} }
         function root:SetScrollMode(height) self.scroll = height end
+        function root:CreateTitle(text) self.titles = self.titles or {}; self.titles[#self.titles + 1] = text end
         function root:CreateRadio(text, isSelected, setSelected, data)
             self.items[#self.items + 1] = { text = text, isSelected = isSelected, pick = setSelected, data = data }
         end
@@ -456,3 +485,37 @@ setmetatable(_G, { __index = function(_, key)
     if STUB.MAY_BE_NIL[key] then return nil end
     error("stub: global not defined: " .. tostring(key), 2)
 end })
+
+-- Types into an edit box as a player would: focus, text, then click away.
+function STUB.Type(box, text)
+    box:SetFocus()
+    box:SetText(text)
+    box:ClearFocus()
+end
+
+-- Every shown edit box under `root`, in creation order.
+function STUB.EditBoxes(root)
+    local out = {}
+    for i = baseFrames + 1, #STUB.frames do
+        local f = STUB.frames[i]
+        if f.kind == "EditBox" and f:IsVisible() then
+            local o = f
+            while o and o ~= root do o = o.parent end
+            if o == root then out[#out + 1] = f end
+        end
+    end
+    return out
+end
+
+-- The text of every shown font string under `root`, joined, for "does the page say X" checks.
+function STUB.TextShown(root)
+    local out = {}
+    for _, fs in ipairs(STUB.strings) do
+        if fs.text and fs:IsVisible() then
+            local o = fs
+            while o and o ~= root do o = o.parent end
+            if o == root then out[#out + 1] = fs.text end
+        end
+    end
+    return table.concat(out, "\n")
+end

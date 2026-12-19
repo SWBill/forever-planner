@@ -40,6 +40,19 @@ def leaked(lua, before):
     after = set(lua.eval("(function() local t = {} for k in pairs(_G) do t[#t+1] = k end return t end)()").values())
     return sorted(k for k in after - before - ALLOWED_GLOBALS if k != "TEST_NS" and not ALLOWED_PATTERN.match(k))
 
+def wording():
+    """Every L.KEY the addon uses is defined in Locale/enUS.lua, and none twice: a missing key
+    would show its name in game instead of words."""
+    locale = open(os.path.join(ADDON_DIR, "Locale", "enUS.lua"), encoding="utf-8").read()
+    defined = re.findall(r"^L\.([A-Z0-9_]+)\s*=", locale, re.M)
+    used = set()
+    for f in toc_files():
+        used |= set(re.findall(r"\bL\.([A-Z0-9_]+)", open(os.path.join(ADDON_DIR, f), encoding="utf-8").read()))
+    missing = sorted(used - set(defined))
+    twice = sorted(k for k in set(defined) if defined.count(k) > 1)
+    return "; ".join(filter(None, ["not defined: " + ", ".join(missing) if missing else "",
+                                   "defined twice: " + ", ".join(twice) if twice else ""]))
+
 def main():
     failures, count = [], 0
     for path in sorted(glob.glob(os.path.join(ROOT, "tests", "addon", "*.lua"))):
@@ -64,6 +77,10 @@ def main():
     import run as parity
     n, parity_failures = parity.run(fresh)
     count += n; failures += parity_failures
+    count += 1
+    problems = wording()
+    if problems: failures.append("wording"); print("  FAIL wording: " + problems)
+    else: print("  ok   every wording key is defined once")
     check = subprocess.run(["node", os.path.join(ROOT, "tools", "build-data.js"), "--check"], capture_output=True, text=True)
     count += 1
     if check.returncode: failures.append("master data"); print("  FAIL master data: " + check.stderr.strip())
