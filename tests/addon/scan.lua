@@ -181,6 +181,18 @@ function T.recipes_read_from_the_profession_window(ns)
     eq(STUB.Listening("TRADE_SKILL_LIST_UPDATE"), false, "list listener left behind")
 end
 
+function T.blank_profession_name_waits(ns)
+    login()
+    G.trade = { profession = "", recipes = { [2657] = true } }
+    STUB.Fire("TRADE_SKILL_SHOW")
+    STUB.RunTimers()
+    eq(facts(ns).recipes, nil, "recipes stored under a blank name")
+    G.trade.profession = "Mining"
+    STUB.Fire("TRADE_SKILL_LIST_UPDATE")
+    STUB.RunTimers()
+    eq(facts(ns).recipes.Mining[2657], true, "read once the name arrives")
+end
+
 function T.someone_elses_recipes_ignored(ns)
     login()
     G.trade = { profession = "Tailoring", recipes = { [18560] = true }, linked = true }

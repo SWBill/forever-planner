@@ -259,7 +259,7 @@ For entering gear sources by hand, and for tidying imported ones.
 | Name, class, race, faction | Login (straight away) |
 | Level | Login, window open. Also a level-up listener (it fires 59 times in a character's life), which turns itself off at max level or for characters marked as bank characters. |
 | Profession skills (main and secondary) | Login, window open, and after a skill-up (`SKILL_LINES_CHANGED`) |
-| Recipes known | While a profession window is open (the only time the game shows them), half a second after the list stops changing. Never from a linked, guild or NPC crafting window. |
+| Recipes known | While a profession window is open (the only time the game shows them), half a second after the list stops changing. Never from a linked, guild or NPC crafting window, nor while the window reports a profession name we don't know (it can be blank while filling in). |
 | Bags and equipped gear | Login, window open, and after bag or gear changes (`BAG_UPDATE_DELAYED`, `PLAYER_EQUIPMENT_CHANGED`) |
 | Bank | When the bank opens, and after bag changes while it's open. Not on closing: the game has already stopped showing it. |
 | Legacy challenges and points | Login, window open. Plus "achievement earned", which reads only when the achievement is a Legacy challenge. A done challenge is never re-read. |
@@ -274,7 +274,7 @@ For entering gear sources by hand, and for tidying imported ones.
 - the game hides a value (a "secret value");
 - the bags (or the bank) show no slots at all: the game isn't showing them;
 - the profession list comes back empty for a character who had professions;
-- Legacy points read lower than before (they're never lost) or the maximum reads 0.
+- Legacy points read lower than before (they're never lost) or the maximum reads 0. (The logout read in the first test gave a maximum of 130; read normally it's 65, one point per challenge.)
 
 **What a read changes in the plan** (`Model/FromGame.lua`, the only file that writes game facts into the plan):
 - Level only ever goes up.
@@ -555,5 +555,4 @@ Built in sections, each tested by the owner before the next.
 
 1. **Pre-BiS lists from the owner:** one Wowhead Sources export per class or spec, to seed the location tables (needed for build step 8).
 2. **First in-game test:** passed 19 Dec 2026. Still to check when they're first used: the multi-line paste box and ScrollBox lists.
-3. **Legacy points:** the game gave a maximum of 130 against our 65 challenges. To confirm in game what the points and maximum are (2 points per challenge, or something else).
-4. **`/gp`:** check that no common Forever addon uses it before claiming it.
+3. **`/gp`:** check that no common Forever addon uses it before claiming it.
