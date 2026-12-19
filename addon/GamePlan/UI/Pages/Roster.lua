@@ -14,10 +14,6 @@ local parts = {}
 
 local function Plural(n, one, many) return (n == 1 and one or many):format(n) end
 
-local function Stat()
-    local frame = parts.frame
-    return { label = W.Text(frame, "label"), value = W.Text(frame, "heading"), detail = W.Text(frame, "note") }
-end
 
 local function OpenCharacter(id)
     State.Get().sel = id
@@ -34,7 +30,13 @@ end
 
 local function Build(frame)
     parts.frame = frame
-    parts.stats = { Stat(), Stat(), Stat(), Stat() }
+    parts.stats = {
+        Kit.Stat(frame, "Interface\\Icons\\INV_BannerPVP_02", 1, .82, 0),
+        Kit.Stat(frame, "Interface\\Icons\\INV_Sword_04", .53, .53, .93),
+        Kit.Stat(frame, "Interface\\Icons\\Trade_BlackSmithing", .91, .59, .29),
+        Kit.Stat(frame, ns.ICON, .37, .82, .41),
+    }
+    parts.charCard = Kit.Card(frame, L.TAB_ROSTER)
     parts.table = Kit.Table(frame, {
         { header = L.COL_NAME, wrap = true, min = 80 },
         { header = L.COL_CLASS },
@@ -49,7 +51,7 @@ local function Build(frame)
     parts.dragNote = W.Text(frame, "note")
     parts.dragNote:SetText(L.ROSTER_DRAG_NOTE)
 
-    parts.empty = W.Section(frame, L.ROSTER_EMPTY_TITLE)
+    parts.empty = Kit.Card(frame, L.ROSTER_EMPTY_TITLE)
     parts.emptyText = W.Text(frame, "body")
     parts.emptyText:SetText(L.ROSTER_EMPTY_TEXT)
     parts.add = W.Button(frame, L.ADD_FIRST_CHARACTER, function()
@@ -57,10 +59,8 @@ local function Build(frame)
         ns.Window.Open("character", "details")
     end)
 
-    parts.races = W.Section(frame, L.RACES)
-    parts.racesCount = W.Text(frame, "note")
-    parts.classes = W.Section(frame, L.CLASSES)
-    parts.classesCount = W.Text(frame, "note")
+    parts.races = Kit.Card(frame, L.RACES)
+    parts.classes = Kit.Card(frame, L.CLASSES)
     parts.raceLines = Kit.Pool(function() return W.Text(frame, "body") end)
     parts.classLines = Kit.Pool(function() return W.Text(frame, "body") end)
     parts.noFaction = W.Text(frame, "body")
@@ -128,8 +128,8 @@ local function RefreshSummary(chars)
     for _, char in ipairs(chars) do covered[char.cls] = true end
     local nClasses = 0
     for _ in pairs(covered) do nClasses = nClasses + 1 end
-    parts.racesCount:SetText(Plural(#chars, L.N_CHARACTER, L.N_CHARACTERS))
-    parts.classesCount:SetText(L.N_OF_CLASSES_COVERED:format(nClasses, CLASS_COUNT))
+    parts.races:SetNote(Plural(#chars, L.N_CHARACTER, L.N_CHARACTERS))
+    parts.classes:SetNote(L.N_OF_CLASSES_COVERED:format(nClasses, CLASS_COUNT))
 
     if #unknown > 0 then
         local names = {}
@@ -225,15 +225,16 @@ local function Refresh()
     parts.isEmpty = #chars == 0
 end
 
-local function Section(column, section, note, width)
-    column:Add(section.heading, Style.Line("heading"), 16)
-    if note then
-        note:ClearAllPoints()
-        note:SetPoint("BOTTOMRIGHT", section.rule, "TOPRIGHT", 0, 4)
-        note:Show()
+-- One summary card (races or classes) in a column of its own; returns the column.
+local function SummaryCard(frame, card, lines, left, top, width)
+    local column = Layout.Column(frame, left, top)
+    local inside = column:BeginCard(card, width, 0)
+    for i = 1, parts.groups do
+        local line = lines.items[i]
+        column:Add(line, W.Wrap(line, inside), 6)
     end
-    column:Add(section.rule, 1, 4)
-    section.rule:SetSize(width, 1)
+    column:EndCard(card)
+    return column
 end
 
 local function LayoutPage(frame, width)
@@ -241,52 +242,54 @@ local function LayoutPage(frame, width)
     local column = Layout.Column(frame, 8, 8)
     local empty = parts.isEmpty
 
-    -- The stats strip: four across, or two when narrow. Each line is as tall as its tallest stat.
-    local perLine = inner >= 560 and 4 or 2
-    local statWidth = math.floor((inner - (perLine - 1) * 16) / perLine)
-    local heights = {}
-    for i, stat in ipairs(parts.stats) do
-        heights[i] = { W.Wrap(stat.label, statWidth), W.Wrap(stat.value, statWidth), W.Wrap(stat.detail, statWidth) }
-    end
+    -- The stats: four cards across, or two when narrow; each line as tall as its tallest.
+    local perLine = inner >= 600 and 4 or 2
+    local statWidth = math.floor((inner - (perLine - 1) * 10) / perLine)
     local y = column.y
     for first = 1, #parts.stats, perLine do
         local tallest = 0
         for i = first, math.min(first + perLine - 1, #parts.stats) do
-            local stat, h, x = parts.stats[i], heights[i], 8 + (i - first) * (statWidth + 16)
-            stat.label:ClearAllPoints()
-            stat.label:SetPoint("TOPLEFT", frame, "TOPLEFT", x, -y)
-            stat.value:ClearAllPoints()
-            stat.value:SetPoint("TOPLEFT", frame, "TOPLEFT", x, -(y + h[1] + 2))
-            stat.detail:ClearAllPoints()
-            stat.detail:SetPoint("TOPLEFT", frame, "TOPLEFT", x, -(y + h[1] + h[2] + 4))
-            tallest = math.max(tallest, h[1] + h[2] + h[3] + 4)
+            tallest = math.max(tallest, parts.stats[i]:Measure(statWidth))
         end
-        y = y + tallest + 12
+        for i = first, math.min(first + perLine - 1, #parts.stats) do
+            parts.stats[i]:Place(8 + (i - first) * (statWidth + 10), y, statWidth, tallest)
+        end
+        y = y + tallest + 10
     end
-    column.y, column.first = y - 12, false
+    column.y, column.first = y - 10, false
 
     parts.table.frame:SetShown(not empty)
     parts.dragNote:SetShown(not empty)
-    for _, region in ipairs({ parts.empty.heading, parts.empty.rule, parts.emptyText, parts.add }) do region:SetShown(empty) end
+    parts.emptyText:SetShown(empty)
+    parts.add:SetShown(empty)
     if empty then
-        Section(column, parts.empty, nil, inner)
-        column:Add(parts.emptyText, W.Wrap(parts.emptyText, inner), 8)
+        parts.charCard:Hide()
+        local inside = column:BeginCard(parts.empty, inner)
+        column:Add(parts.emptyText, W.Wrap(parts.emptyText, inside))
         W.FitButton(parts.add, 120)
         column:Add(parts.add, parts.add:GetHeight(), 12)
+        column:EndCard(parts.empty)
     else
-        column:Add(parts.table.frame, parts.table:Layout(inner), 16)
-        column:Add(parts.dragNote, W.Wrap(parts.dragNote, inner), 6)
+        parts.empty:Hide()
+        local inside = column:BeginCard(parts.charCard, inner)
+        column:Add(parts.table.frame, parts.table:Layout(inside))
+        column:Add(parts.dragNote, W.Wrap(parts.dragNote, inside), 8)
+        column:EndCard(parts.charCard)
     end
 
-    Section(column, parts.races, parts.racesCount, inner)
-    for i = 1, parts.groups do
-        local line = parts.raceLines.items[i]
-        column:Add(line, W.Wrap(line, inner), 6)
-    end
-    Section(column, parts.classes, parts.classesCount, inner)
-    for i = 1, parts.groups do
-        local line = parts.classLines.items[i]
-        column:Add(line, W.Wrap(line, inner), 6)
+    -- Races and classes: side by side when there's room, the cards as tall as each other.
+    local top = column.y + 12
+    if inner >= 700 then
+        local half = math.floor((inner - 12) / 2)
+        local left = SummaryCard(frame, parts.races, parts.raceLines, 8, top, half)
+        local right = SummaryCard(frame, parts.classes, parts.classLines, 8 + half + 12, top, half)
+        local bottom = math.max(left.y, right.y)
+        parts.races:Place(8, top, half, bottom - top)
+        parts.classes:Place(8 + half + 12, top, half, bottom - top)
+        column.y = bottom
+    else
+        local races = SummaryCard(frame, parts.races, parts.raceLines, 8, top, inner)
+        column.y = SummaryCard(frame, parts.classes, parts.classLines, 8, races.y + 12, inner).y
     end
     if parts.noFaction:IsShown() then column:Add(parts.noFaction, W.Wrap(parts.noFaction, inner), 10) end
     return column.y + 8

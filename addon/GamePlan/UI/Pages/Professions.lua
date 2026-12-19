@@ -7,7 +7,7 @@ local L, Style, W, Kit, Layout, Pages, State = ns.L, ns.Style, ns.Widgets, ns.Ki
 local parts = {}
 
 local function Build(frame)
-    parts.section = W.Section(frame, L.PROFESSION_COVERAGE)
+    parts.section = Kit.Card(frame, L.PROFESSION_COVERAGE)
     parts.note = W.Text(frame, "note")
     parts.note:SetText(L.PROFESSION_COVERAGE_NOTE)
     parts.table = Kit.Table(frame, {
@@ -71,11 +71,10 @@ end
 local function LayoutPage(frame, width)
     local inner = width - 16
     local column = Layout.Column(frame, 8, 8)
-    column:Add(parts.section.heading, Style.Line("heading"))
-    column:Add(parts.section.rule, 1, 4)
-    parts.section.rule:SetSize(inner, 1)
-    column:Add(parts.note, W.Wrap(parts.note, inner), 6)
-    column:Add(parts.table.frame, parts.table:Layout(inner), 12)
+    local inside = column:BeginCard(parts.section, inner)
+    column:Add(parts.note, W.Wrap(parts.note, inside))
+    column:Add(parts.table.frame, parts.table:Layout(inside), 12)
+    column:EndCard(parts.section)
     return column.y + 8
 end
 

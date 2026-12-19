@@ -41,7 +41,8 @@ local function NewRow(frame)
         function()
             local list = {}
             for _, tag in ipairs(Master.EFFORT_TAGS) do
-                list[#list + 1] = { value = tag[1], text = tag[2] .. (tag[1] == (row.s and row.s.levelDefault) and L.DEFAULT_SUFFIX or "") }
+                local name = tag[2] .. (tag[1] == (row.s and row.s.levelDefault) and L.DEFAULT_SUFFIX or "")
+                list[#list + 1] = { value = tag[1], text = Kit.Color(Kit.EFFORT_COLORS[tag[1]], name) }
             end
             return list
         end,
@@ -56,17 +57,20 @@ local function NewRow(frame)
         view.msg = said and (said .. ".") or ""
         Pages.Changed("advisor")
     end)
-    row.mark = frame:CreateTexture(nil, "BACKGROUND")
-    row.mark:SetColorTexture(.43, .71, 1, .08)
+    row.mark = frame:CreateTexture(nil, "BACKGROUND", nil, -6)
+    row.mark:SetTexture("Interface\\Buttons\\WHITE8X8")
+    row.mark:SetGradient("HORIZONTAL", CreateColor(.43, .71, 1, .16), CreateColor(.43, .71, 1, .02))
+    row.stripe = frame:CreateTexture(nil, "BACKGROUND", nil, -6)
+    row.stripe:SetColorTexture(1, 1, 1, .035)
     function row:Hide()
-        for _, region in ipairs({ self.effort, self.name, self.why, self.status, self.add, self.mark }) do region:Hide() end
+        for _, region in ipairs({ self.effort, self.name, self.why, self.status, self.add, self.mark, self.stripe }) do region:Hide() end
     end
     function row:Show() end
     return row
 end
 
 local function Build(frame)
-    parts.section = W.Section(frame, L.SUB_ADVISOR)
+    parts.section = Kit.Card(frame, L.SUB_ADVISOR)
     parts.intro = W.Text(frame, "note")
     parts.intro:SetText(L.ADVISOR_INTRO)
     parts.whoLabel = W.Text(frame, "label")
@@ -90,13 +94,16 @@ local function Build(frame)
     end
     parts.tally = {}
     for i = 1, #Master.EFFORT_TAGS + 1 do
-        parts.tally[i] = { label = W.Text(frame, "label"), value = W.Text(frame, "heading"), sub = W.Text(frame, "small") }
+        local tag = Master.EFFORT_TAGS[i]
+        local box = { card = Kit.Card(frame), accent = frame:CreateTexture(nil, "BORDER", nil, 3),
+            label = W.Text(frame, "label"), value = W.Text(frame, "heading"), sub = W.Text(frame, "small") }
+        local hex = tag and Kit.EFFORT_COLORS[tag[1]] or "ffd100"
+        box.accent:SetColorTexture(tonumber(hex:sub(1, 2), 16) / 255, tonumber(hex:sub(3, 4), 16) / 255, tonumber(hex:sub(5, 6), 16) / 255, .9)
+        parts.tally[i] = box
     end
     parts.msg = W.Text(frame, "body")
-    parts.planned = W.Section(frame, L.IN_YOUR_PLAN)
-    parts.plannedCount = W.Text(frame, "note")
-    parts.open = W.Section(frame, L.NOT_IN_PLAN)
-    parts.openCount = W.Text(frame, "note")
+    parts.planned = Kit.Card(frame, L.IN_YOUR_PLAN)
+    parts.open = Kit.Card(frame, L.NOT_IN_PLAN)
     parts.next = W.Text(frame, "body")
     parts.empty = W.Text(frame, "note")
     parts.plannedRows = Kit.Pool(function() return NewRow(frame) end)
@@ -146,8 +153,8 @@ local function Refresh()
     parts.plannedRows:HideFrom(#v.planned + 1)
     for i, s in ipairs(v.open) do FillRow(parts.openRows:Get(i), s, i <= v.gap) end
     parts.openRows:HideFrom(#v.open + 1)
-    parts.plannedCount:SetText(#v.planned == 1 and L.ONE_CHALLENGE or L.N_CHALLENGES:format(#v.planned))
-    parts.openCount:SetText(#v.open == 1 and L.ONE_CHALLENGE or L.N_CHALLENGES:format(#v.open))
+    parts.planned:SetNote(#v.planned == 1 and L.ONE_CHALLENGE or L.N_CHALLENGES:format(#v.planned))
+    parts.open:SetNote(#v.open == 1 and L.ONE_CHALLENGE or L.N_CHALLENGES:format(#v.open))
     if v.next and #v.open > 0 then
         local reach = math.min(v.gap, #v.open)
         parts.next:SetText(L.NEXT_REWARD:format(v.gap, v.gap == 1 and L.POINT or L.POINTS, v.next[2], v.next[1],
@@ -196,39 +203,32 @@ local function LayoutRows(column, pool, count, width)
         row.mark:SetPoint("TOPLEFT", column.parent, "TOPLEFT", column.left - 4, -(top - 3))
         row.mark:SetSize(width + 8, h + 6)
         row.mark:SetShown(row.marked)
+        row.stripe:ClearAllPoints()
+        row.stripe:SetPoint("TOPLEFT", column.parent, "TOPLEFT", column.left - 4, -(top - 3))
+        row.stripe:SetSize(width + 8, h + 6)
+        row.stripe:SetShown(i % 2 == 0 and not row.marked)
         column.y = top + h
     end
-end
-
-local function Heading(column, section, count, width)
-    column:Add(section.heading, Style.Line("heading"), 18)
-    count:ClearAllPoints()
-    count:SetPoint("BOTTOMRIGHT", section.rule, "TOPRIGHT", 0, 4)
-    count:Show()
-    column:Add(section.rule, 1, 4)
-    section.rule:SetSize(width, 1)
 end
 
 local function LayoutPage(frame, width)
     local inner = width - 16
     local v = parts.view
     local column = Layout.Column(frame, 8, 8)
-    column:Add(parts.section.heading, Style.Line("heading"))
-    column:Add(parts.section.rule, 1, 4)
-    parts.section.rule:SetSize(inner, 1)
-    column:Add(parts.intro, W.Wrap(parts.intro, inner), 6)
+    local inside = column:BeginCard(parts.section, inner)
+    column:Add(parts.intro, W.Wrap(parts.intro, inside))
 
     column:Add(parts.whoLabel, Style.Line("label"), 12)
     column:Add(parts.who, Style.Line("button") + 8, 2)
-    parts.who:SetWidth(math.min(300, inner))
+    parts.who:SetWidth(math.min(300, inside))
     column:Add(parts.whatLabel, Style.Line("label"), 10)
     local x, y = 0, column.y + 2
     for _, button in ipairs(parts.cats) do
         if button.offered then
             W.FitButton(button, 60)
-            if x > 0 and x + button:GetWidth() > inner then x, y = 0, y + button:GetHeight() + 4 end
+            if x > 0 and x + button:GetWidth() > inside then x, y = 0, y + button:GetHeight() + 4 end
             button:ClearAllPoints()
-            button:SetPoint("TOPLEFT", frame, "TOPLEFT", 8 + x, -y)
+            button:SetPoint("TOPLEFT", frame, "TOPLEFT", column.left + x, -y)
             button:Show()
             x = x + button:GetWidth() + 4
         else
@@ -237,39 +237,46 @@ local function LayoutPage(frame, width)
     end
     column.y = y + Style.Line("button") + 8
 
-    -- The tally: one box per effort tag and a total, in a row.
-    local boxWidth = math.floor((inner - (#parts.tally - 1) * 12) / #parts.tally)
+    -- The tally: a small card per effort tag and one for the total, in a row.
+    local boxWidth = math.floor((inside - (#parts.tally - 1) * 8) / #parts.tally)
     local top, tallest = column.y + 14, 0
+    for _, box in ipairs(parts.tally) do
+        tallest = math.max(tallest, W.Wrap(box.label, boxWidth - 16) + W.Wrap(box.value, boxWidth - 16) + W.Wrap(box.sub, boxWidth - 16) + 4)
+    end
+    tallest = tallest + 18
     for i, box in ipairs(parts.tally) do
-        local bx = 8 + (i - 1) * (boxWidth + 12)
+        local bx = column.left + (i - 1) * (boxWidth + 8)
+        box.card:Place(bx, top, boxWidth, tallest)
+        box.accent:ClearAllPoints()
+        box.accent:SetPoint("TOPLEFT", frame, "TOPLEFT", bx + 1, -(top + 1))
+        box.accent:SetSize(boxWidth - 2, 2)
         box.label:ClearAllPoints()
-        box.label:SetPoint("TOPLEFT", frame, "TOPLEFT", bx, -top)
-        local h = W.Wrap(box.label, boxWidth)
+        box.label:SetPoint("TOPLEFT", frame, "TOPLEFT", bx + 8, -(top + 9))
         box.value:ClearAllPoints()
         box.value:SetPoint("TOPLEFT", box.label, "BOTTOMLEFT", 0, -2)
-        h = h + 2 + W.Wrap(box.value, boxWidth)
         box.sub:ClearAllPoints()
         box.sub:SetPoint("TOPLEFT", box.value, "BOTTOMLEFT", 0, -2)
-        h = h + 2 + W.Wrap(box.sub, boxWidth)
-        tallest = math.max(tallest, h)
     end
     column.y = top + tallest
-    if parts.msg:GetText() ~= "" then column:Add(parts.msg, W.Wrap(parts.msg, inner), 10) else parts.msg:Hide() end
+    if parts.msg:GetText() ~= "" then column:Add(parts.msg, W.Wrap(parts.msg, inside), 10) else parts.msg:Hide() end
+    column:EndCard(parts.section)
 
-    local hasPlanned = #v.planned > 0
-    for _, region in ipairs({ parts.planned.heading, parts.planned.rule, parts.plannedCount }) do region:SetShown(hasPlanned) end
-    if hasPlanned then
-        Heading(column, parts.planned, parts.plannedCount, inner)
-        LayoutRows(column, parts.plannedRows, #v.planned, inner)
+    if #v.planned > 0 then
+        inside = column:BeginCard(parts.planned, inner)
+        LayoutRows(column, parts.plannedRows, #v.planned, inside)
+        column:EndCard(parts.planned)
+    else
+        parts.planned:Hide()
     end
-    Heading(column, parts.open, parts.openCount, inner)
-    if parts.next:GetText() ~= "" then column:Add(parts.next, W.Wrap(parts.next, inner), 6) else parts.next:Hide() end
+    inside = column:BeginCard(parts.open, inner)
+    if parts.next:GetText() ~= "" then column:Add(parts.next, W.Wrap(parts.next, inside)) else parts.next:Hide() end
     if #v.open > 0 then
         parts.empty:Hide()
-        LayoutRows(column, parts.openRows, #v.open, inner)
+        LayoutRows(column, parts.openRows, #v.open, inside)
     else
-        column:Add(parts.empty, W.Wrap(parts.empty, inner), 6)
+        column:Add(parts.empty, W.Wrap(parts.empty, inside), 6)
     end
+    column:EndCard(parts.open)
     return column.y + 8
 end
 

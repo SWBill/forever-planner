@@ -318,7 +318,8 @@ function T.advisor_ratings(ns)
     yes(row, "a suggestion")
     local first
     for _, b in ipairs(STUB.Clickables(GamePlanFrame)) do
-        if b.GetText and (b:GetText() == "Quick" or b:GetText() == "Moderate" or b:GetText() == "Big" or b:GetText() == "Huge") then first = b; break end
+        local text = b.GetText and b:GetText() and b:GetText():gsub("|c%x%x%x%x%x%x%x%x", ""):gsub("|r", "")
+        if text == "Quick" or text == "Moderate" or text == "Big" or text == "Huge" then first = b; break end
     end
     STUB.Click(first)
     local menu = STUB.menus[#STUB.menus]

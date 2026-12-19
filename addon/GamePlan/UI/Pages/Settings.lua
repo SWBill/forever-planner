@@ -37,7 +37,7 @@ end
 
 local function Build(frame)
     local ui = ns.db.ui
-    parts = { appearance = W.Section(frame, L.APPEARANCE), appearanceNote = Note(frame, L.APPEARANCE_NOTE) }
+    parts = { appearance = ns.Kit.Card(frame, L.APPEARANCE), appearanceNote = Note(frame, L.APPEARANCE_NOTE) }
     parts.fonts = {
         FontRow(frame, "body", L.FONT_BODY, L.FONT_BODY_NOTE),
         FontRow(frame, "heading", L.FONT_HEADING, L.FONT_HEADING_NOTE),
@@ -67,20 +67,13 @@ local function Build(frame)
     parts.reset = W.ConfirmButton(frame, L.RESET_WINDOW, L.CLICK_AGAIN, ns.Window.Reset)
     parts.resetNote = Note(frame, L.RESET_WINDOW_NOTE)
 
-    parts.minimap = W.Section(frame, L.MINIMAP)
+    parts.minimap = ns.Kit.Card(frame, L.MINIMAP)
     parts.minimapShow = W.Check(frame, L.MINIMAP_SHOW, function(on)
         ns.db.minimap.hide = not on
         ns.MinimapButton.Update()
     end)
     parts.minimapNote = Note(frame, L.MINIMAP_SHOW_NOTE)
     parts.minimapReset = W.Button(frame, L.MINIMAP_RESET, ns.MinimapButton.ResetPosition)
-end
-
-local function PlaceSection(column, section, width, gap)
-    local height = Style.Line("heading")
-    column:Add(section.heading, height, gap)
-    column:Add(section.rule, 1, 4)
-    section.rule:SetSize(width, 1)
 end
 
 local function PlaceNote(column, note, width, gap)
@@ -98,11 +91,10 @@ end
 
 local function LayoutPage(frame, width)
     local column = Layout.Column(frame, 8, 8)
-    local inner = width - 16
+    local inner = column:BeginCard(parts.appearance, width - 16)
     local controlWidth = math.min(inner, math.max(MAX_CONTROL_WIDTH, math.ceil(Style.Line("body") * 14)))
 
-    PlaceSection(column, parts.appearance, inner, 0)
-    PlaceNote(column, parts.appearanceNote, inner, 6)
+    PlaceNote(column, parts.appearanceNote, inner, 0)
 
     for _, row in ipairs(parts.fonts) do
         column:Add(row.label, Style.Line("label"), 16)
@@ -116,7 +108,7 @@ local function LayoutPage(frame, width)
     for _, button in ipairs(parts.presets) do
         W.FitButton(button, 80)
         button:ClearAllPoints()
-        button:SetPoint("TOPLEFT", frame, "TOPLEFT", 8 + x, -(column.y + 4))
+        button:SetPoint("TOPLEFT", frame, "TOPLEFT", column.left + x, -(column.y + 4))
         x = x + button:GetWidth() + 4
         rowHeight = button:GetHeight()
     end
@@ -132,12 +124,14 @@ local function LayoutPage(frame, width)
     column:Add(parts.reset, parts.reset:GetHeight(), 16)
     PlaceNote(column, parts.resetNote, inner)
 
-    PlaceSection(column, parts.minimap, inner, 28)
+    column:EndCard(parts.appearance)
+    inner = column:BeginCard(parts.minimap, width - 16)
     W.FitCheck(parts.minimapShow)
-    column:Add(parts.minimapShow, parts.minimapShow:GetHeight(), 10)
+    column:Add(parts.minimapShow, parts.minimapShow:GetHeight(), 0)
     PlaceNote(column, parts.minimapNote, inner)
     W.FitButton(parts.minimapReset, 140)
     column:Add(parts.minimapReset, parts.minimapReset:GetHeight(), 10)
+    column:EndCard(parts.minimap)
 
     return column.y + 8
 end

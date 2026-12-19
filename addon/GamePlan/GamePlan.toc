@@ -2,7 +2,7 @@
 ## Title: Game Plan
 ## Notes: Legacy and alt planner: characters, professions, gear and Legacy Points.
 ## Author: SWBill
-## Version: 0.3.0
+## Version: 0.3.1
 ## X-License: All Rights Reserved
 ## IconTexture: Interface\Icons\inv_inscription_scroll_kings
 ## SavedVariables: GamePlanDB

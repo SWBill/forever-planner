@@ -13,7 +13,7 @@ local function Account() return State.Get().account end
 local function Set(key, value) Account()[key] = value; Pages.Changed("account") end
 
 local function Build(frame)
-    parts.section = W.Section(frame, L.ACCOUNT)
+    parts.section = Kit.Card(frame, L.ACCOUNT)
     parts.fields = {
         Kit.Field(frame, L.ACCOUNT_NAME, W.Edit(frame, { maxLetters = 40 },
             function() return Account().name end, function(text) Set("name", text) end)),
@@ -34,7 +34,7 @@ local function Build(frame)
     parts.notesLabel:SetText(L.ACCOUNT_NOTES)
     parts.notes = W.Notes(frame, function() return Account().notes end, function(text) Set("notes", text) end, ns.Window.Relayout)
 
-    parts.fresh = W.Section(frame, L.START_FRESH)
+    parts.fresh = Kit.Card(frame, L.START_FRESH)
     parts.freshNote = W.Text(frame, "note")
     parts.freshNote:SetText(L.START_FRESH_NOTE)
     parts.freshButton = W.ConfirmButton(frame, L.START_FRESH, L.START_FRESH_CONFIRM, function()
@@ -50,24 +50,20 @@ local function Refresh()
     parts.pvp = Account().ruleset == "PvP"
 end
 
-local function Heading(column, section, width, gap)
-    column:Add(section.heading, Style.Line("heading"), gap)
-    column:Add(section.rule, 1, 4)
-    section.rule:SetSize(width, 1)
-end
-
 local function LayoutPage(frame, width)
     local inner = width - 16
     local column = Layout.Column(frame, 8, 8)
-    Heading(column, parts.section, inner)
-    Kit.FlowFields(column, parts.fields, inner, math.min(FIELD_WIDTH, inner))
-    if parts.pvp then column:Add(parts.pvpNote, W.Wrap(parts.pvpNote, inner), 8) else parts.pvpNote:Hide() end
+    local inside = column:BeginCard(parts.section, inner)
+    Kit.FlowFields(column, parts.fields, inside, math.min(FIELD_WIDTH, inside))
+    if parts.pvp then column:Add(parts.pvpNote, W.Wrap(parts.pvpNote, inside), 8) else parts.pvpNote:Hide() end
     column:Add(parts.notesLabel, Style.Line("label"), 14)
-    column:Add(parts.notes, parts.notes:Fit(inner), 2)
-    Heading(column, parts.fresh, inner, 20)
-    column:Add(parts.freshNote, W.Wrap(parts.freshNote, inner), 6)
+    column:Add(parts.notes, parts.notes:Fit(inside), 2)
+    column:EndCard(parts.section)
+    inside = column:BeginCard(parts.fresh, inner)
+    column:Add(parts.freshNote, W.Wrap(parts.freshNote, inside))
     W.FitButton(parts.freshButton, 120)
     column:Add(parts.freshButton, parts.freshButton:GetHeight(), 8)
+    column:EndCard(parts.fresh)
     return column.y + 8
 end
 

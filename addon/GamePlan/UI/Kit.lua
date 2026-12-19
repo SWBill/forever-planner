@@ -80,6 +80,15 @@ function Kit.Pool(create)
     return pool
 end
 
+-- A texture showing a Blizzard atlas over the whole of `parent`, or a plain colour if this client
+-- doesn't have that atlas.
+function Kit.Atlas(parent, atlas, fallback, layer)
+    local texture = parent:CreateTexture(nil, layer or "BACKGROUND")
+    texture:SetAllPoints()
+    if not texture:SetAtlas(atlas) then texture:SetColorTexture(unpack(fallback)) end
+    return texture
+end
+
 -- Tables -----------------------------------------------------------------------------------------
 
 -- A table of text cells with a header. columns = { { header, wrap = true, min = px }, ... }; a
@@ -98,21 +107,26 @@ function Kit.Table(parent, columns, onClick, onDrag)
         text:SetText(column.header or "")
         tbl.headers[i] = text
     end
+    tbl.band = frame:CreateTexture(nil, "BACKGROUND")
+    tbl.band:SetColorTexture(0, 0, 0, .35)
     tbl.rule = frame:CreateTexture(nil, "ARTWORK")
-    tbl.rule:SetColorTexture(1, 1, 1, .12)
+    tbl.rule:SetColorTexture(1, .82, 0, .3)
 
     tbl.pool = Kit.Pool(function()
         local row = CreateFrame("Button", nil, frame)
         row.cells = {}
         for i = 1, #columns do row.cells[i] = W.Text(row, columns[i].role or "body") end
         row.group = W.Text(row, "label")
-        row.highlight = row:CreateTexture(nil, "BACKGROUND")
-        row.highlight:SetAllPoints()
-        row.highlight:SetColorTexture(1, 1, 1, .06)
+        row.groupBand = row:CreateTexture(nil, "BACKGROUND", nil, -1)
+        row.groupBand:SetAllPoints()
+        row.groupBand:SetTexture("Interface\\Buttons\\WHITE8X8")
+        row.groupBand:SetGradient("HORIZONTAL", CreateColor(1, .82, 0, .12), CreateColor(1, .82, 0, 0))
+        row.stripe = row:CreateTexture(nil, "BACKGROUND", nil, -2)
+        row.stripe:SetAllPoints()
+        row.stripe:SetColorTexture(1, 1, 1, .035)
+        row.highlight = Kit.Atlas(row, "auctionhouse-ui-row-highlight", { 1, 1, 1, .08 })
         row.highlight:Hide()
-        row.selected = row:CreateTexture(nil, "BACKGROUND")
-        row.selected:SetAllPoints()
-        row.selected:SetColorTexture(1, .82, 0, .08)
+        row.selected = Kit.Atlas(row, "auctionhouse-ui-row-select", { 1, .82, 0, .12 })
         row.selected:Hide()
         row:SetScript("OnEnter", function(self) if self.clickable then self.highlight:Show() end end)
         row:SetScript("OnLeave", function(self) self.highlight:Hide() end)
@@ -136,7 +150,9 @@ function Kit.Table(parent, columns, onClick, onDrag)
             row.data = spec.data
             row.clickable = spec.data ~= nil and onClick ~= nil
             row.selected:SetShown(spec.selected == true)
+            row.stripe:SetShown(i % 2 == 0 and not spec.group)
             row.group:SetShown(spec.group ~= nil)
+            row.groupBand:SetShown(spec.group ~= nil)
             row.group:SetText(spec.group or "")
             for c, cell in ipairs(row.cells) do
                 cell:SetShown(spec.group == nil)
@@ -188,6 +204,9 @@ function Kit.Table(parent, columns, onClick, onDrag)
             x = x + widths[c] + gap
         end
         local y = lineHeight + 4
+        self.band:ClearAllPoints()
+        self.band:SetPoint("TOPLEFT", frame, "TOPLEFT", 0, 3)
+        self.band:SetSize(width, y - 1)
         self.rule:ClearAllPoints()
         self.rule:SetPoint("TOPLEFT", frame, "TOPLEFT", 0, -y)
         self.rule:SetSize(width, 1)
@@ -283,11 +302,24 @@ function Kit.Track(parent)
     local frame = track.frame
     local back = frame:CreateTexture(nil, "BACKGROUND")
     back:SetAllPoints()
-    back:SetColorTexture(1, 1, 1, .08)
+    back:SetColorTexture(0, 0, 0, .45)
+    local BAR = "Interface\\TargetingFrame\\UI-StatusBar"
     local planned = frame:CreateTexture(nil, "BORDER")
-    planned:SetColorTexture(.43, .71, 1, .45)
+    planned:SetTexture(BAR)
+    planned:SetVertexColor(.43, .71, 1, .55)
     local earned = frame:CreateTexture(nil, "ARTWORK")
-    earned:SetColorTexture(.37, .82, .41, .9)
+    earned:SetTexture(BAR)
+    earned:SetVertexColor(.37, .82, .41, 1)
+    -- A thin frame around the bar.
+    local edges = {}
+    for i = 1, 4 do
+        edges[i] = frame:CreateTexture(nil, "OVERLAY", nil, -1)
+        edges[i]:SetColorTexture(.58, .52, .38, .6)
+    end
+    edges[1]:SetPoint("TOPLEFT", -1, 1); edges[1]:SetPoint("TOPRIGHT", 1, 1); edges[1]:SetHeight(1)
+    edges[2]:SetPoint("BOTTOMLEFT", -1, -1); edges[2]:SetPoint("BOTTOMRIGHT", 1, -1); edges[2]:SetHeight(1)
+    edges[3]:SetPoint("TOPLEFT", -1, 1); edges[3]:SetPoint("BOTTOMLEFT", -1, -1); edges[3]:SetWidth(1)
+    edges[4]:SetPoint("TOPRIGHT", 1, 1); edges[4]:SetPoint("BOTTOMRIGHT", 1, -1); edges[4]:SetWidth(1)
     track.marks = Kit.Pool(function()
         local mark = { line = frame:CreateTexture(nil, "OVERLAY"), text = W.Text(frame, "small") }
         mark.line:SetColorTexture(1, 1, 1, .5)
@@ -372,3 +404,122 @@ function Kit.FlowFields(column, fields, width, fieldWidth, indent)
     column.y = startY + lines * (labelHeight + controlHeight + 12) - 12
     return column.y
 end
+
+-- Cards -----------------------------------------------------------------------------------------
+
+-- A framed panel with an optional header band, drawn with textures on `parent` itself so it
+-- always sits behind the page's text and controls. Placed by Layout's BeginCard and EndCard.
+local CARD_BG_TOP, CARD_BG_BOTTOM = { .15, .14, .13, .78 }, { .07, .07, .08, .78 }
+local CARD_EDGE = { .58, .52, .38, .55 }
+
+local function Fill(texture, r, g, b, a)
+    texture:SetTexture("Interface\\Buttons\\WHITE8X8")
+    texture:SetVertexColor(r, g, b, a)
+end
+
+function Kit.Card(parent, title)
+    local card = { parent = parent, edges = {} }
+    card.bg = parent:CreateTexture(nil, "BACKGROUND", nil, -8)
+    card.bg:SetTexture("Interface\\Buttons\\WHITE8X8")
+    card.bg:SetGradient("VERTICAL", CreateColor(unpack(CARD_BG_BOTTOM)), CreateColor(unpack(CARD_BG_TOP)))
+    for i = 1, 4 do
+        card.edges[i] = parent:CreateTexture(nil, "BORDER", nil, 2)
+        Fill(card.edges[i], unpack(CARD_EDGE))
+    end
+    card.band = parent:CreateTexture(nil, "BACKGROUND", nil, -7)
+    card.band:SetTexture("Interface\\Buttons\\WHITE8X8")
+    card.bandLine = parent:CreateTexture(nil, "BORDER", nil, 1)
+    card.heading = W.Text(parent, "heading")
+    card.note = W.Text(parent, "note")
+    card.note:SetJustifyH("RIGHT")
+
+    function card:SetTitle(text) self.title = text; self.heading:SetText(text or "") end
+    function card:SetNote(text) self.note:SetText(text or "") end
+    -- The header band's colour: gold by default, a class colour for a character.
+    function card:SetAccent(r, g, b)
+        self.band:SetGradient("HORIZONTAL", CreateColor(r, g, b, .22), CreateColor(r, g, b, 0))
+        Fill(self.bandLine, r, g, b, .4)
+    end
+    function card:HeaderHeight()
+        return self.title and (Style.Line("heading") + 12) or 0
+    end
+    function card:Place(x, y, width, height)
+        local p = self.parent
+        self.bg:ClearAllPoints()
+        self.bg:SetPoint("TOPLEFT", p, "TOPLEFT", x, -y)
+        self.bg:SetSize(width, height)
+        local e = self.edges
+        e[1]:ClearAllPoints(); e[1]:SetPoint("TOPLEFT", p, "TOPLEFT", x, -y); e[1]:SetSize(width, 1)
+        e[2]:ClearAllPoints(); e[2]:SetPoint("TOPLEFT", p, "TOPLEFT", x, -(y + height - 1)); e[2]:SetSize(width, 1)
+        e[3]:ClearAllPoints(); e[3]:SetPoint("TOPLEFT", p, "TOPLEFT", x, -y); e[3]:SetSize(1, height)
+        e[4]:ClearAllPoints(); e[4]:SetPoint("TOPLEFT", p, "TOPLEFT", x + width - 1, -y); e[4]:SetSize(1, height)
+        local header = self:HeaderHeight()
+        local hasHeader = header > 0
+        self.band:SetShown(hasHeader)
+        self.bandLine:SetShown(hasHeader)
+        self.heading:SetShown(hasHeader)
+        self.note:SetShown(hasHeader and (self.note:GetText() or "") ~= "")
+        if hasHeader then
+            self.band:ClearAllPoints()
+            self.band:SetPoint("TOPLEFT", p, "TOPLEFT", x + 1, -(y + 1))
+            self.band:SetSize(width - 2, header - 1)
+            self.bandLine:ClearAllPoints()
+            self.bandLine:SetPoint("TOPLEFT", p, "TOPLEFT", x + 1, -(y + header))
+            self.bandLine:SetSize(width - 2, 1)
+            self.note:SetWidth(0)
+            local noteWidth = (self.note:GetText() or "") ~= "" and math.ceil(self.note:GetStringWidth()) + 8 or 0
+            self.heading:ClearAllPoints()
+            self.heading:SetPoint("TOPLEFT", p, "TOPLEFT", x + 12, -(y + 7))
+            self.heading:SetWidth(width - 24 - noteWidth)
+            self.heading:SetWordWrap(false)
+            self.note:ClearAllPoints()
+            self.note:SetPoint("TOPRIGHT", p, "TOPLEFT", x + width - 12, -(y + 7 + Style.Line("heading") - Style.Line("note")))
+        end
+        for _, t in ipairs({ self.bg, e[1], e[2], e[3], e[4] }) do t:Show() end
+    end
+    function card:Hide()
+        for _, t in ipairs({ self.bg, self.band, self.bandLine, self.heading, self.note }) do t:Hide() end
+        for _, t in ipairs(self.edges) do t:Hide() end
+    end
+    card:SetAccent(1, .82, 0)
+    card:SetTitle(title)
+    return card
+end
+
+-- A small card for one number: an icon, a coloured top edge, a label, the value and a detail
+-- line. stat.label, stat.value and stat.detail are the texts; stat:Place(x, y, width) returns
+-- the height used.
+function Kit.Stat(parent, icon, r, g, b)
+    local stat = { card = Kit.Card(parent), label = W.Text(parent, "label"), value = W.Text(parent, "heading"), detail = W.Text(parent, "note") }
+    stat.icon = parent:CreateTexture(nil, "ARTWORK")
+    stat.icon:SetTexture(icon)
+    stat.icon:SetTexCoord(.08, .92, .08, .92)
+    stat.accent = parent:CreateTexture(nil, "BORDER", nil, 3)
+    Fill(stat.accent, r, g, b, .9)
+    function stat:Measure(width)
+        local size = Style.Line("heading") * 2
+        local textWidth = width - size - 28
+        return math.max(size, W.Wrap(self.label, textWidth) + W.Wrap(self.value, textWidth) + W.Wrap(self.detail, textWidth) + 4) + 20
+    end
+    function stat:Place(x, y, width, height)
+        local size = Style.Line("heading") * 2
+        self.card:Place(x, y, width, height)
+        self.accent:ClearAllPoints()
+        self.accent:SetPoint("TOPLEFT", parent, "TOPLEFT", x + 1, -(y + 1))
+        self.accent:SetSize(width - 2, 2)
+        self.icon:ClearAllPoints()
+        self.icon:SetPoint("TOPLEFT", parent, "TOPLEFT", x + 10, -(y + 12))
+        self.icon:SetSize(size, size)
+        local tx = x + size + 18
+        self.label:ClearAllPoints()
+        self.label:SetPoint("TOPLEFT", parent, "TOPLEFT", tx, -(y + 10))
+        self.value:ClearAllPoints()
+        self.value:SetPoint("TOPLEFT", self.label, "BOTTOMLEFT", 0, -2)
+        self.detail:ClearAllPoints()
+        self.detail:SetPoint("TOPLEFT", self.value, "BOTTOMLEFT", 0, -2)
+    end
+    return stat
+end
+
+-- Effort tag colours, as on the website: Quick green to Huge red.
+Kit.EFFORT_COLORS = { q = "5fd068", m = "e8d44a", b = "e8964a", h = "ff6b5e" }

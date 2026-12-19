@@ -217,19 +217,6 @@ function W.SelectSubTab(button, selected)
     if selected then button:LockHighlight() else button:UnlockHighlight() end
 end
 
--- Sections ----------------------------------------------------------------------------------------
-
--- A heading with a faint line under it, as in Blizzard's own option pages.
-function W.Section(parent, title)
-    local section = {
-        heading = W.Text(parent, "heading"),
-        rule = parent:CreateTexture(nil, "ARTWORK"),
-    }
-    section.heading:SetText(title)
-    section.rule:SetColorTexture(1, 1, 1, .12)
-    return section
-end
-
 -- Text boxes ----------------------------------------------------------------------------------------
 
 -- A one-line box. The value is set when the player presses Enter or Tab or clicks away; Escape

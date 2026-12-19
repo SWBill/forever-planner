@@ -73,12 +73,18 @@ local function Shell(frame)
         entry.sub = W.Text(entry, "small")
         entry.score = W.Text(entry, "number")
         entry.score:SetJustifyH("RIGHT")
-        entry.lit = entry:CreateTexture(nil, "BACKGROUND")
-        entry.lit:SetAllPoints()
-        entry.lit:SetColorTexture(1, .82, 0, .1)
-        entry.hover = entry:CreateTexture(nil, "BACKGROUND")
-        entry.hover:SetAllPoints()
-        entry.hover:SetColorTexture(1, 1, 1, .05)
+        entry.bg = entry:CreateTexture(nil, "BACKGROUND", nil, -8)
+        entry.bg:SetAllPoints()
+        entry.bg:SetColorTexture(0, 0, 0, .3)
+        entry.tint = entry:CreateTexture(nil, "BACKGROUND", nil, -7)
+        entry.tint:SetAllPoints()
+        entry.tint:SetTexture("Interface\\Buttons\\WHITE8X8")
+        entry.edge = entry:CreateTexture(nil, "BORDER")
+        entry.edge:SetPoint("TOPLEFT")
+        entry.edge:SetPoint("BOTTOMLEFT")
+        entry.edge:SetWidth(3)
+        entry.lit = Kit.Atlas(entry, "auctionhouse-ui-row-select", { 1, .82, 0, .14 }, "BACKGROUND")
+        entry.hover = Kit.Atlas(entry, "auctionhouse-ui-row-highlight", { 1, 1, 1, .06 }, "BACKGROUND")
         entry.hover:Hide()
         entry:SetScript("OnEnter", function(self) self.hover:Show() end)
         entry:SetScript("OnLeave", function(self) self.hover:Hide() end)
@@ -89,13 +95,10 @@ local function Shell(frame)
         return entry
     end)
     shell.add = W.Button(frame, L.ADD_CHARACTER, function() Pages.AddChar() end)
-    shell.title = W.Text(frame, "heading")
-    shell.order = W.Text(frame, "note")
+    shell.header = Kit.Card(frame, "")
     shell.summary = W.Text(frame, "body")
     shell.none = W.Text(frame, "note")
     shell.none:SetText(L.PICK_A_CHARACTER)
-    shell.rule = frame:CreateTexture(nil, "ARTWORK")
-    shell.rule:SetColorTexture(1, 1, 1, .12)
 
     function shell:Refresh(account)
         local state = State.Get()
@@ -106,6 +109,9 @@ local function Shell(frame)
             entry.sub:SetText(Kit.Color("muted", char.cls .. " · " .. L.LVL_N:format(Pages.Level(char))))
             entry.score:SetText(Pages.PointsText(account, char))
             entry.lit:SetShown(char.id == state.sel)
+            local r, g, b = Kit.ClassRGB(char.cls)
+            entry.edge:SetColorTexture(r, g, b, .9)
+            entry.tint:SetGradient("HORIZONTAL", CreateColor(r, g, b, char.id == state.sel and .3 or .14), CreateColor(r, g, b, 0))
             entry:Show()
         end
         self.picker:HideFrom(#state.chars + 1)
@@ -115,8 +121,10 @@ local function Shell(frame)
         if not char then return end
         local index = 0
         for i, c in ipairs(state.chars) do if c == char then index = i end end
-        self.title:SetText(Pages.Name(char, true))
-        self.order:SetText(L.IN_LEVELLING_ORDER:format(index))
+        self.header:SetTitle(Kit.ClassIcon(char.cls) .. Pages.FullName(char))
+        self.header.heading:SetTextColor(Kit.ClassRGB(char.cls))
+        self.header:SetAccent(Kit.ClassRGB(char.cls))
+        self.header:SetNote(L.IN_LEVELLING_ORDER:format(index))
         local bits = {}
         if char.race ~= "" then bits[#bits + 1] = char.race end
         bits[#bits + 1] = char.cls
@@ -136,18 +144,18 @@ local function Shell(frame)
         for i = 1, self.count do
             local entry = self.picker.items[i]
             entry.title:ClearAllPoints()
-            entry.title:SetPoint("TOPLEFT", 6, -4)
+            entry.title:SetPoint("TOPLEFT", 9, -5)
             entry.score:ClearAllPoints()
-            entry.score:SetPoint("TOPRIGHT", -6, -4)
+            entry.score:SetPoint("TOPRIGHT", -6, -5)
             local pointsWidth = math.ceil(entry.score:GetStringWidth()) + 4
-            local h = W.Wrap(entry.title, pickerWidth - 18 - pointsWidth)
+            local h = W.Wrap(entry.title, pickerWidth - 21 - pointsWidth)
             entry.sub:ClearAllPoints()
             entry.sub:SetPoint("TOPLEFT", entry.title, "BOTTOMLEFT", 0, -1)
             h = h + 1 + W.Wrap(entry.sub, pickerWidth - 12)
             entry:ClearAllPoints()
             entry:SetPoint("TOPLEFT", self.frame, "TOPLEFT", 8, -y)
-            entry:SetSize(pickerWidth, h + 8)
-            y = y + h + 10
+            entry:SetSize(pickerWidth, h + 10)
+            y = y + h + 14
         end
         W.FitButton(self.add, pickerWidth)
         self.add:ClearAllPoints()
@@ -157,33 +165,23 @@ local function Shell(frame)
         local left = 8 + pickerWidth + 16
         local editorWidth = width - left - 8
         local hasChar = self.char ~= nil
-        for _, region in ipairs({ self.title, self.order, self.summary, self.rule }) do region:SetShown(hasChar) end
+        self.summary:SetShown(hasChar)
         self.none:SetShown(not hasChar)
         local column = Layout.Column(self.frame, left, 8)
         if not hasChar then
+            self.header:Hide()
             column:Add(self.none, W.Wrap(self.none, editorWidth))
             return left, editorWidth, column
         end
-        self.order:SetWidth(0)
-        local orderWidth = math.ceil(self.order:GetStringWidth()) + 4
-        column:Add(self.title, W.Wrap(self.title, editorWidth - orderWidth - 8))
-        self.order:ClearAllPoints()
-        self.order:SetPoint("TOPRIGHT", self.frame, "TOPLEFT", left + editorWidth, -10)
-        column:Add(self.rule, 1, 4)
-        self.rule:SetSize(editorWidth, 1)
-        column:Add(self.summary, W.Wrap(self.summary, editorWidth), 6)
+        local inside = column:BeginCard(self.header, editorWidth)
+        column:Add(self.summary, W.Wrap(self.summary, inside))
+        column:EndCard(self.header)
         return left, editorWidth, column
     end
 
     return shell
 end
 
--- A heading with a rule, placed in a column of the given width.
-local function AddSection(column, section, width, gap)
-    column:Add(section.heading, Style.Line("heading"), gap or 16)
-    column:Add(section.rule, 1, 4)
-    section.rule:SetSize(width, 1)
-end
 
 -- A field whose label shows when the game has confirmed it.
 local function Labelled(frame, label, control, lockKey)
@@ -241,13 +239,13 @@ local function DetailsPage()
             Labelled(frame, L.F_LEVEL_GOAL, Number("levelGoal", function(c, n) c.levelGoal = n end)),
         }
         p.faction = p.fields[5]
+        p.card = Kit.Card(frame, L.SUB_DETAILS)
+        p.notesCard = Kit.Card(frame, L.F_NOTES)
         p.problem = W.Text(frame, "body")
         p.hc = W.Check(frame, L.HARDCORE, function(on) local c = Char(); if c then c.hc = on; Changed() end end)
         p.noLegacy = W.Check(frame, L.IGNORE_FOR_LEGACY, function(on) local c = Char(); if c then c.noLegacy = on; Changed() end end)
         p.noLegacyNote = W.Text(frame, "note")
         p.noLegacyNote:SetText(L.IGNORE_FOR_LEGACY_NOTE)
-        p.notesLabel = W.Text(frame, "label")
-        p.notesLabel:SetText(L.F_NOTES)
         p.notes = W.Notes(frame, CharGet("notes"), function(text)
             local c = Char()
             if c then c.notes = text; Changed() end
@@ -276,23 +274,28 @@ local function DetailsPage()
     local function LayoutPage(frame, width)
         local left, editorWidth, column = p.shell:Layout(width)
         local char = p.shell.char
-        local regions = { p.problem, p.hc, p.noLegacy, p.noLegacyNote, p.notesLabel, p.notes, p.delete }
+        local regions = { p.problem, p.hc, p.noLegacy, p.noLegacyNote, p.notes, p.delete }
         for _, region in ipairs(regions) do region:SetShown(char ~= nil) end
         if not char then
+            p.card:Hide()
+            p.notesCard:Hide()
             for _, field in ipairs(p.fields) do field.label:Hide(); field.control:Hide() end
             return math.max(column.y, p.shell.pickerBottom) + 8
         end
-        Kit.FlowFields(column, p.fields, editorWidth, math.min(FIELD_WIDTH, editorWidth))
-        if p.problem:GetText() ~= "" then column:Add(p.problem, W.Wrap(p.problem, editorWidth), 8) else p.problem:Hide() end
+        local inside = column:BeginCard(p.card, editorWidth)
+        Kit.FlowFields(column, p.fields, inside, math.min(FIELD_WIDTH, inside))
+        if p.problem:GetText() ~= "" then column:Add(p.problem, W.Wrap(p.problem, inside), 8) else p.problem:Hide() end
         W.FitCheck(p.hc)
         W.FitCheck(p.noLegacy)
         column:Add(p.hc, p.hc:GetHeight(), 12)
         column:Add(p.noLegacy, p.noLegacy:GetHeight(), 4)
-        column:Add(p.noLegacyNote, W.Wrap(p.noLegacyNote, editorWidth - 28), 0, 28)
-        column:Add(p.notesLabel, Style.Line("label"), 14)
-        column:Add(p.notes, p.notes:Fit(editorWidth), 2)
+        column:Add(p.noLegacyNote, W.Wrap(p.noLegacyNote, inside - 28), 0, 28)
+        column:EndCard(p.card)
+        inside = column:BeginCard(p.notesCard, editorWidth)
+        column:Add(p.notes, p.notes:Fit(inside))
+        column:EndCard(p.notesCard)
         W.FitButton(p.delete, 120)
-        column:Add(p.delete, p.delete:GetHeight(), 14)
+        column:Add(p.delete, p.delete:GetHeight(), 12)
         return math.max(column.y, p.shell.pickerBottom) + 8
     end
 
@@ -307,7 +310,8 @@ local function ProfessionsPage()
 
     local function Build(frame)
         p.shell = Shell(frame)
-        p.section = W.Section(frame, L.PROFESSIONS)
+        p.section = Kit.Card(frame, L.PROFESSIONS)
+        p.secondaryCard = Kit.Card(frame, L.SECONDARY_PROFESSIONS)
         p.sectionNote = W.Text(frame, "note")
         p.sectionNote:SetText(L.PROFESSIONS_NOTE)
         p.slots = {}
@@ -406,8 +410,9 @@ local function ProfessionsPage()
     local function LayoutPage(frame, width)
         local left, editorWidth, column = p.shell:Layout(width)
         local char = p.shell.char
-        local all = { p.section.heading, p.section.rule, p.sectionNote, p.lifetime, p.same }
+        local all = { p.sectionNote, p.lifetime, p.same }
         for _, region in ipairs(all) do region:SetShown(char ~= nil) end
+        if not char then p.section:Hide(); p.secondaryCard:Hide() end
         local fieldWidth = math.min(FIELD_WIDTH - 30, editorWidth)
         for _, slot in ipairs(p.slots) do
             slot.drop:SetShown(char ~= nil)
@@ -421,22 +426,26 @@ local function ProfessionsPage()
             Kit.FlowFields(column, p.secondaries, editorWidth, fieldWidth)
             return math.max(column.y, p.shell.pickerBottom) + 8
         end
-        AddSection(column, p.section, editorWidth)
-        column:Add(p.sectionNote, W.Wrap(p.sectionNote, editorWidth), 4)
+        local inside = column:BeginCard(p.section, editorWidth)
+        fieldWidth = math.min(FIELD_WIDTH - 30, inside)
+        column:Add(p.sectionNote, W.Wrap(p.sectionNote, inside))
         for _, slot in ipairs(p.slots) do
-            Kit.FlowFields(column, slot.fields, editorWidth, fieldWidth)
+            Kit.FlowFields(column, slot.fields, inside, fieldWidth)
             W.FitCheck(slot.drop)
             column:Add(slot.drop, slot.drop:GetHeight(), 6)
             if slot.showAfter then
-                Kit.FlowFields(column, slot.afterFields, editorWidth - 20, fieldWidth, 20)
-                if slot.afterWarn:IsShown() then column:Add(slot.afterWarn, W.Wrap(slot.afterWarn, editorWidth - 20), 6, 20) end
+                Kit.FlowFields(column, slot.afterFields, inside - 20, fieldWidth, 20)
+                if slot.afterWarn:IsShown() then column:Add(slot.afterWarn, W.Wrap(slot.afterWarn, inside - 20), 6, 20) end
             else
-                Kit.FlowFields(column, slot.afterFields, editorWidth, fieldWidth)
+                Kit.FlowFields(column, slot.afterFields, inside, fieldWidth)
             end
         end
-        if p.lifetime:GetText() ~= "" then column:Add(p.lifetime, W.Wrap(p.lifetime, editorWidth), 10) else p.lifetime:Hide() end
-        if p.same:GetText() ~= "" then column:Add(p.same, W.Wrap(p.same, editorWidth), 8) else p.same:Hide() end
-        Kit.FlowFields(column, p.secondaries, editorWidth, fieldWidth)
+        if p.lifetime:GetText() ~= "" then column:Add(p.lifetime, W.Wrap(p.lifetime, inside), 10) else p.lifetime:Hide() end
+        if p.same:GetText() ~= "" then column:Add(p.same, W.Wrap(p.same, inside), 8) else p.same:Hide() end
+        column:EndCard(p.section)
+        inside = column:BeginCard(p.secondaryCard, editorWidth)
+        Kit.FlowFields(column, p.secondaries, inside, fieldWidth)
+        column:EndCard(p.secondaryCard)
         return math.max(column.y, p.shell.pickerBottom) + 8
     end
 
@@ -453,7 +462,8 @@ local function LegacyPage()
 
     local function Toggle(frame, challenge)
         local id = challenge[1]
-        local row = { name = W.Text(frame, "body"), desc = W.Text(frame, "small") }
+        local row = { name = W.Text(frame, "body"), desc = W.Text(frame, "small"), line = frame:CreateTexture(nil, "BORDER") }
+        row.line:SetColorTexture(1, 1, 1, .07)
         row.name:SetText(challenge[2])
         row.desc:SetText(challenge[3])
         row.seg = W.Seg(frame, SEG_OPTIONS,
@@ -470,7 +480,8 @@ local function LegacyPage()
     local function Build(frame)
         p.shell = Shell(frame)
         p.ignored = W.Text(frame, "body")
-        p.pvp = W.Section(frame, L.PVP)
+        p.ignoredCard = Kit.Card(frame, L.SUB_LEGACY)
+        p.pvp = Kit.Card(frame, L.PVP)
         p.hcNote = W.Text(frame, "note")
         p.hcNote:SetText(L.PVP_HARDCORE)
         local function Rank(key, onSet)
@@ -487,12 +498,11 @@ local function LegacyPage()
         for _, challenge in ipairs(Master.TOGGLES.pvp) do table.insert(p.toggles.pvp, Toggle(frame, challenge)) end
         p.groups = {}
         for _, group in ipairs(GROUPS) do
-            local g = { section = W.Section(frame, group[2]), rows = {} }
+            local g = { section = Kit.Card(frame, group[2]), rows = {} }
             for _, challenge in ipairs(Master.TOGGLES[group[1]]) do table.insert(g.rows, Toggle(frame, challenge)) end
             p.groups[#p.groups + 1] = g
         end
-        p.adds = W.Section(frame, "")
-        p.addsCount = W.Text(frame, "number")
+        p.adds = Kit.Card(frame, "")
         p.addsList = W.Text(frame, "body")
         p.dupNote = W.Text(frame, "body")
         p.dupNote:SetText(Kit.Color("warn", L.DUP_NOTE))
@@ -517,8 +527,8 @@ local function LegacyPage()
             row.seg:Update()
         end
         local mine = Legacy.Contributions(account, char)
-        p.adds.heading:SetText(L.POINTS_ADDS:format(char.name))
-        p.addsCount:SetText(L.N_EARNED_PLANNED:format(#mine.done, Kit.Color("plan", #mine.plan)))
+        p.adds:SetTitle(L.POINTS_ADDS:format(char.name))
+        p.adds:SetNote(L.N_EARNED_PLANNED:format(#mine.done, Kit.Color("plan", #mine.plan)))
         local names = {}
         for _, id in ipairs(mine.done) do names[#names + 1] = Kit.Color("done", Legacy.BY_ID[id].name) end
         for _, id in ipairs(mine.plan) do names[#names + 1] = Kit.Color("plan", Legacy.BY_ID[id].name) end
@@ -535,11 +545,19 @@ local function LegacyPage()
         p.hasDups = #dups > 0
     end
 
-    local function LayoutRow(column, row, width)
+    local function LayoutRow(column, row, width, first)
         local segWidth, segHeight = row.seg:Fit()
         local textWidth = width - segWidth - 12
         local h = W.Wrap(row.name, textWidth)
-        column:Add(row.name, h, 8)
+        if first then
+            row.line:Hide()
+        else
+            column:Skip(6)
+            column:Add(row.line, 1, 0)
+            row.line:SetSize(width, 1)
+        end
+        column:Add(row.name, h, first and 0 or 6)
+        row.seg:Show()
         row.seg:ClearAllPoints()
         row.seg:SetPoint("TOPRIGHT", column.parent, "TOPLEFT", column.left + width, -(column.y - h))
         local d = W.Wrap(row.desc, textWidth)
@@ -547,53 +565,47 @@ local function LegacyPage()
         if h + d + 1 < segHeight then column:Skip(segHeight - h - d - 1) end
     end
 
+    local function HideAll()
+        for _, card in ipairs({ p.ignoredCard, p.pvp, p.adds }) do card:Hide() end
+        for _, g in ipairs(p.groups) do g.section:Hide() end
+        for _, row in ipairs(Rows()) do row.name:Hide(); row.desc:Hide(); row.seg:Hide(); row.line:Hide() end
+        for _, region in ipairs({ p.ignored, p.hcNote, p.addsList, p.dupNote, p.dupList }) do region:Hide() end
+        for _, field in ipairs(p.ranks) do field.label:Hide(); field.control:Hide() end
+    end
+
     local function LayoutPage(frame, width)
         local left, editorWidth, column = p.shell:Layout(width)
         local char = p.shell.char
-        local active = char ~= nil and not char.noLegacy
-        local pvpOn = active and not char.hc
-        p.ignored:SetShown(char ~= nil and char.noLegacy)
-        for _, region in ipairs({ p.pvp.heading, p.pvp.rule, p.adds.heading, p.adds.rule, p.addsCount, p.addsList }) do region:SetShown(active) end
-        p.hcNote:SetShown(active and char.hc)
-        p.dupNote:SetShown(active and p.hasDups)
-        p.dupList:SetShown(active and p.hasDups)
-        for _, field in ipairs(p.ranks) do field.shown = pvpOn end
-        for _, row in ipairs(p.toggles.pvp) do
-            row.name:SetShown(pvpOn); row.desc:SetShown(pvpOn); row.seg:SetShown(pvpOn)
-        end
-        for _, g in ipairs(p.groups) do
-            g.section.heading:SetShown(active); g.section.rule:SetShown(active)
-            for _, row in ipairs(g.rows) do row.name:SetShown(active); row.desc:SetShown(active); row.seg:SetShown(active) end
-        end
-        if not char then
-            Kit.FlowFields(column, p.ranks, editorWidth, FIELD_WIDTH)
-            return math.max(column.y, p.shell.pickerBottom) + 8
-        end
+        HideAll()
+        if not char then return math.max(column.y, p.shell.pickerBottom) + 8 end
         if char.noLegacy then
-            column:Add(p.ignored, W.Wrap(p.ignored, editorWidth), 12)
-            Kit.FlowFields(column, p.ranks, editorWidth, FIELD_WIDTH)
+            local inside = column:BeginCard(p.ignoredCard, editorWidth)
+            column:Add(p.ignored, W.Wrap(p.ignored, inside))
+            column:EndCard(p.ignoredCard)
             return math.max(column.y, p.shell.pickerBottom) + 8
         end
-        AddSection(column, p.pvp, editorWidth)
+        local inside = column:BeginCard(p.pvp, editorWidth)
         if char.hc then
-            column:Add(p.hcNote, W.Wrap(p.hcNote, editorWidth), 6)
-            Kit.FlowFields(column, p.ranks, editorWidth, FIELD_WIDTH)
+            column:Add(p.hcNote, W.Wrap(p.hcNote, inside))
         else
-            Kit.FlowFields(column, p.ranks, editorWidth, math.min(FIELD_WIDTH, editorWidth))
-            for _, row in ipairs(p.toggles.pvp) do LayoutRow(column, row, editorWidth) end
+            for _, field in ipairs(p.ranks) do field.shown = true end
+            Kit.FlowFields(column, p.ranks, inside, math.min(FIELD_WIDTH, inside))
+            column:Skip(6)
+            for i, row in ipairs(p.toggles.pvp) do LayoutRow(column, row, inside, false) end
         end
+        column:EndCard(p.pvp)
         for _, g in ipairs(p.groups) do
-            AddSection(column, g.section, editorWidth)
-            for _, row in ipairs(g.rows) do LayoutRow(column, row, editorWidth) end
+            inside = column:BeginCard(g.section, editorWidth)
+            for i, row in ipairs(g.rows) do LayoutRow(column, row, inside, i == 1) end
+            column:EndCard(g.section)
         end
-        AddSection(column, p.adds, editorWidth)
-        p.addsCount:ClearAllPoints()
-        p.addsCount:SetPoint("BOTTOMRIGHT", p.adds.rule, "TOPRIGHT", 0, 4)
-        column:Add(p.addsList, W.Wrap(p.addsList, editorWidth), 6)
+        inside = column:BeginCard(p.adds, editorWidth)
+        column:Add(p.addsList, W.Wrap(p.addsList, inside))
         if p.hasDups then
-            column:Add(p.dupNote, W.Wrap(p.dupNote, editorWidth), 10)
-            column:Add(p.dupList, W.Wrap(p.dupList, editorWidth), 4)
+            column:Add(p.dupNote, W.Wrap(p.dupNote, inside), 10)
+            column:Add(p.dupList, W.Wrap(p.dupList, inside), 4)
         end
+        column:EndCard(p.adds)
         return math.max(column.y, p.shell.pickerBottom) + 8
     end
 

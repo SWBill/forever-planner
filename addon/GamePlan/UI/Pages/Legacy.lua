@@ -10,7 +10,7 @@ local TOTAL, SPEND_CAP = Master.TOTAL, Master.SPEND_CAP
 local parts = {}
 
 local function Build(frame)
-    parts.section = W.Section(frame, L.ACCOUNT_LEGACY_POINTS)
+    parts.section = Kit.Card(frame, L.ACCOUNT_LEGACY_POINTS)
     parts.earned = W.Text(frame, "heading")
     parts.planned = W.Text(frame, "heading")
     parts.game = W.Text(frame, "body")
@@ -23,23 +23,21 @@ local function Build(frame)
         parts.cats[i] = { text = W.Text(frame, "body"), track = Kit.Track(frame) }
     end
     parts.hardcore = W.Text(frame, "note")
-    parts.rewards = W.Section(frame, L.REWARD_TRACK)
+    parts.rewards = Kit.Card(frame, L.REWARD_TRACK)
     parts.rewardTable = Kit.Table(frame, {
         { header = L.COL_POINTS }, { header = L.COL_REWARD, wrap = true, min = 120 }, { header = L.COL_STATUS, wrap = true, min = 80 },
     })
     parts.rewardNote = W.Text(frame, "note")
     parts.rewardNote:SetText(L.REWARD_NOTE)
 
-    parts.classes = W.Section(frame, L.CLASSES)
-    parts.classesNote = W.Text(frame, "note")
-    parts.classesNote:SetText(L.CLASSES_NOTE)
+    parts.classes = Kit.Card(frame, L.CLASSES)
+    parts.classes:SetNote(L.CLASSES_NOTE)
     local classColumns = { { header = "" } }
     for _, tier in ipairs(Master.LV) do classColumns[#classColumns + 1] = { header = tier[2] .. " · " .. tier[1], wrap = true, min = 60 } end
     parts.classTable = Kit.Table(frame, classColumns)
 
-    parts.trades = W.Section(frame, L.TRADESKILLS)
-    parts.tradesNote = W.Text(frame, "note")
-    parts.tradesNote:SetText(L.TRADESKILLS_NOTE)
+    parts.trades = Kit.Card(frame, L.TRADESKILLS)
+    parts.trades:SetNote(L.TRADESKILLS_NOTE)
     local tradeColumns = { { header = "" } }
     for _, tier in ipairs(Master.SK) do tradeColumns[#tradeColumns + 1] = { header = tier[2] .. " · " .. tier[1], wrap = true, min = 60 } end
     parts.tradeTable = Kit.Table(frame, tradeColumns)
@@ -48,7 +46,7 @@ local function Build(frame)
     for _, key in ipairs({ "pvp", "dng", "raid", "adv" }) do
         local name
         for _, cat in ipairs(Master.CATS) do if cat.key == key then name = cat.name end end
-        parts.lists[#parts.lists + 1] = { key = key, section = W.Section(frame, name), count = W.Text(frame, "note"),
+        parts.lists[#parts.lists + 1] = { key = key, section = Kit.Card(frame, name),
             table = Kit.Table(frame, { { header = L.COL_CHALLENGE, wrap = true, min = 120 }, { header = L.COL_WHO, wrap = true, min = 100 } }) }
     end
 end
@@ -133,62 +131,78 @@ local function Refresh()
             end
         end
         list.table:SetRows(rows)
-        list.count:SetText(L.N_POINTS:format(n))
+        list.section:SetNote(L.N_POINTS:format(n))
     end
 end
 
-local function Heading(column, section, width, note)
-    column:Add(section.heading, Style.Line("heading"), 18)
-    if note then
-        note:ClearAllPoints()
-        note:SetPoint("BOTTOMRIGHT", section.rule, "TOPRIGHT", 0, 4)
-    end
-    column:Add(section.rule, 1, 4)
-    section.rule:SetSize(width, 1)
+-- One challenge list in a card, in a column of its own; returns where it ended.
+local function ListCard(frame, list, left, top, width)
+    local column = Layout.Column(frame, left, top)
+    local inside = column:BeginCard(list.section, width, 0)
+    column:Add(list.table.frame, list.table:Layout(inside))
+    column:EndCard(list.section)
+    return column.y
 end
 
 local function LayoutPage(frame, width)
     local inner = width - 16
     local column = Layout.Column(frame, 8, 8)
-    Heading(column, parts.section, inner)
-    local half = math.floor((inner - 24) / 2)
-    column:Add(parts.earned, W.Wrap(parts.earned, half), 8)
+    local inside = column:BeginCard(parts.section, inner)
+    local half = math.floor((inside - 24) / 2)
+    column:Add(parts.earned, W.Wrap(parts.earned, half))
     parts.planned:ClearAllPoints()
     parts.planned:SetPoint("TOPLEFT", parts.earned, "TOPLEFT", half + 24, 0)
     W.Wrap(parts.planned, half)
-    if parts.game:GetText() ~= "" then column:Add(parts.game, W.Wrap(parts.game, inner), 4) else parts.game:Hide() end
-    column:Add(parts.track.frame, parts.track:Layout(inner), 10)
-    column:Add(parts.legend, W.Wrap(parts.legend, inner), 4)
+    if parts.game:GetText() ~= "" then column:Add(parts.game, W.Wrap(parts.game, inside), 4) else parts.game:Hide() end
+    column:Add(parts.track.frame, parts.track:Layout(inside), 12)
+    column:Add(parts.legend, W.Wrap(parts.legend, inside), 4)
 
     column:Add(parts.byCategory, Style.Line("label"), 14)
-    local catWidth = math.floor((inner - 24) / 2)
+    local catWidth = math.floor((inside - 24) / 2)
     local startY = column.y
     for i, row in ipairs(parts.cats) do
         local slot, line = (i - 1) % 2, math.floor((i - 1) / 2)
-        local x, y = 8 + slot * (catWidth + 24), startY + 6 + line * (Style.Line("body") + 22)
+        local x, y = column.left + slot * (catWidth + 24), startY + 6 + line * (Style.Line("body") + 22)
         row.text:ClearAllPoints()
         row.text:SetPoint("TOPLEFT", frame, "TOPLEFT", x, -y)
         W.Wrap(row.text, catWidth)
         row.track.frame:ClearAllPoints()
-        row.track.frame:SetPoint("TOPLEFT", frame, "TOPLEFT", x, -(y + Style.Line("body") + 2))
+        row.track.frame:SetPoint("TOPLEFT", frame, "TOPLEFT", x, -(y + Style.Line("body") + 3))
         row.track:Layout(catWidth)
     end
-    column.y = startY + 6 + math.ceil(#parts.cats / 2) * (Style.Line("body") + 22)
-    if parts.hardcore:GetText() ~= "" then column:Add(parts.hardcore, W.Wrap(parts.hardcore, inner), 6) else parts.hardcore:Hide() end
+    column.y = startY + 6 + math.ceil(#parts.cats / 2) * (Style.Line("body") + 22) - 8
+    if parts.hardcore:GetText() ~= "" then column:Add(parts.hardcore, W.Wrap(parts.hardcore, inside), 10) else parts.hardcore:Hide() end
+    column:EndCard(parts.section)
 
-    Heading(column, parts.rewards, inner)
-    column:Add(parts.rewardTable.frame, parts.rewardTable:Layout(inner), 6)
-    column:Add(parts.rewardNote, W.Wrap(parts.rewardNote, inner), 6)
+    inside = column:BeginCard(parts.rewards, inner)
+    column:Add(parts.rewardTable.frame, parts.rewardTable:Layout(inside))
+    column:Add(parts.rewardNote, W.Wrap(parts.rewardNote, inside), 8)
+    column:EndCard(parts.rewards)
 
-    Heading(column, parts.classes, inner, parts.classesNote)
-    column:Add(parts.classTable.frame, parts.classTable:Layout(inner), 6)
-    Heading(column, parts.trades, inner, parts.tradesNote)
-    column:Add(parts.tradeTable.frame, parts.tradeTable:Layout(inner), 6)
-    for _, list in ipairs(parts.lists) do
-        Heading(column, list.section, inner, list.count)
-        column:Add(list.table.frame, list.table:Layout(inner), 6)
+    inside = column:BeginCard(parts.classes, inner)
+    column:Add(parts.classTable.frame, parts.classTable:Layout(inside))
+    column:EndCard(parts.classes)
+    inside = column:BeginCard(parts.trades, inner)
+    column:Add(parts.tradeTable.frame, parts.tradeTable:Layout(inside))
+    column:EndCard(parts.trades)
+
+    -- PvP, Dungeons, Raids and Adventure: two to a row when there's room.
+    local y = column.y + 12
+    if inner >= 760 then
+        local w = math.floor((inner - 12) / 2)
+        for i = 1, #parts.lists, 2 do
+            local a, b = parts.lists[i], parts.lists[i + 1]
+            local bottomA = ListCard(frame, a, 8, y, w)
+            local bottomB = b and ListCard(frame, b, 8 + w + 12, y, w) or bottomA
+            local bottom = math.max(bottomA, bottomB)
+            a.section:Place(8, y, w, bottom - y)
+            if b then b.section:Place(8 + w + 12, y, w, bottom - y) end
+            y = bottom + 12
+        end
+    else
+        for _, list in ipairs(parts.lists) do y = ListCard(frame, list, 8, y, inner) + 12 end
     end
-    return column.y + 8
+    return y - 4
 end
 
 ns.Window.AddPage("legacy/overview", { Build = Build, Refresh = Refresh, Layout = LayoutPage })

@@ -393,6 +393,8 @@ Checked 18 Dec 2026 against Forever addons that run on the 1.60 client, then con
 
 The website's dark panels, rounded boxes and banner are not reproduced.
 
+**Depth (19 Dec 2026, after the owner found the first pages flat):** every section is a card: a dark panel with a thin gold-grey edge and a gold header band (a class-colour band for a character's header), drawn as textures on the page behind its content so it can never cover text or controls. Tables have a darker header band, alternating stripes, and the Auction House row highlight and selection atlases (a plain colour if a client lacks them). The Roster's numbers are small cards with an icon and a coloured top edge; the character picker's entries are small cards with a class-coloured edge. Effort tags are coloured Quick green to Huge red. Bars use Blizzard's status-bar texture in a thin frame. Every texture and atlas used is one other Forever addons already use. The colours and strengths live in `UI/Kit.lua`, so the look is tuned in one place.
+
 ### 8.2 Navigation, same as the website
 
 | Tab | Sub-tabs |

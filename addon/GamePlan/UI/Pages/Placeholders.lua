@@ -3,22 +3,21 @@
 -- fills the pages no file has added, and is deleted once every page is built.
 
 local _, ns = ...
-local L, Style, W, Layout = ns.L, ns.Style, ns.Widgets, ns.Layout
+local L, W, Layout = ns.L, ns.Widgets, ns.Layout
 
 local function Placeholder(title)
     local section, note
     return {
         Build = function(frame)
-            section = W.Section(frame, title)
+            section = ns.Kit.Card(frame, title)
             note = W.Text(frame, "note")
             note:SetText(L.NOT_BUILT:format(title))
         end,
         Layout = function(frame, width)
             local column = Layout.Column(frame, 8, 8)
-            column:Add(section.heading, Style.Line("heading"))
-            column:Add(section.rule, 1, 4)
-            section.rule:SetSize(width - 16, 1)
-            column:Add(note, W.Wrap(note, width - 16), 8)
+            local inside = column:BeginCard(section, width - 16)
+            column:Add(note, W.Wrap(note, inside))
+            column:EndCard(section)
             return column.y + 8
         end,
     }

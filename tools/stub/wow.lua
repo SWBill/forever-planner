@@ -92,8 +92,14 @@ function Region:SetParent(parent) self.parent = parent end
 
 local Texture = class(Region)
 function Texture:SetTexture(t) self.texture = t end
-function Texture:SetAtlas(a) self.atlas = a end
+function Texture:SetAtlas(a) self.atlas = a; return true end
 function Texture:SetColorTexture(r, g, b, a) self.color = { r, g, b, a } end
+function Texture:SetVertexColor(r, g, b, a) self.vertex = { r, g, b, a } end
+function Texture:SetGradient(orientation, from, to)
+    if not (from and from.r and to and to.r) then error("stub: SetGradient needs two colours", 2) end
+    self.gradient = { orientation, from, to }
+end
+function Texture:SetTexCoord(...) self.coords = { ... } end
 
 local FontString = class(Region)
 function FontString:SetFontObject(font) self.font = font end
@@ -102,6 +108,7 @@ local function needFont(self) if not self.font then error("stub: font string has
 function FontString:SetText(text) needFont(self); self.text = text end
 function FontString:GetText() return self.text end
 function FontString:SetJustifyH() end
+function FontString:SetTextColor(r, g, b, a) self.textColor = { r, g, b, a } end
 function FontString:SetWordWrap(on) self.wrap = on end
 function FontString:GetStringWidth()
     needFont(self)
@@ -259,6 +266,8 @@ function CreateFrame(kind, name, parent, template)
     if name then _G[name] = frame end
     return frame
 end
+
+function CreateColor(r, g, b, a) return { r = r, g = g, b = b, a = a } end
 
 -- Globals the addon reads -------------------------------------------------------------------------
 UIParent = CreateFrame("Frame", "UIParent")
