@@ -65,14 +65,15 @@ function Pages.RaceProblem(char)
     return ""
 end
 
--- profText(): a profession slot as one line: "Mining →300 · drop then Herbalism →300".
+-- profText(): a profession slot as one line: "Mining > 300 · drop then Herbalism > 300", with
+-- the game's arrow.
 function Pages.ProfText(prof)
     if prof.p == "" then return Kit.Color("muted", "—") end
-    local text = prof.p .. (prof.goal > 0 and Kit.Color("muted", " →" .. prof.goal) or "")
+    local text = prof.p .. (prof.goal > 0 and Kit.Color("muted", " " .. Kit.ARROW .. prof.goal) or "")
     if not prof.drop then return text end
     local after = prof.after and prof.after.p ~= "" and prof.after
     return text .. Kit.Color("short", L.DROP_SUFFIX)
-        .. (after and (L.THEN_PROF:format(after.p) .. (after.goal > 0 and Kit.Color("muted", " →" .. after.goal) or ""))
+        .. (after and (L.THEN_PROF:format(after.p) .. (after.goal > 0 and Kit.Color("muted", " " .. Kit.ARROW .. after.goal) or ""))
             or Kit.Color("warn", L.NO_REPLACEMENT))
 end
 

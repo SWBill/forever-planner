@@ -91,7 +91,8 @@ function Region:GetBottom() return self.bottom end
 function Region:SetParent(parent) self.parent = parent end
 
 local Texture = class(Region)
-function Texture:SetTexture(t) self.texture = t end
+STUB.texturesUsed = {}
+function Texture:SetTexture(t) self.texture = t; STUB.texturesUsed[t] = true end
 function Texture:SetAtlas(a) self.atlas = a; return true end
 function Texture:SetColorTexture(r, g, b, a) self.color = { r, g, b, a } end
 function Texture:SetVertexColor(r, g, b, a) self.vertex = { r, g, b, a } end

@@ -39,6 +39,11 @@ end
 
 -- Icons, as inline text so they size and wrap with it --------------------------------------------
 
+-- A space that never breaks a line, so an icon stays with its name. The game's fonts lack some
+-- symbols (an arrow drew as a square), so the arrow is the game's own small arrow texture.
+Kit.NBSP = "\194\160"
+Kit.ARROW = "|TInterface\\ChatFrame\\ChatFrameExpandArrow:0|t"
+
 local CLASS_TOKEN = {}
 for _, class in ipairs(Master.CLASSES) do CLASS_TOKEN[class[1]] = class[1]:upper() end
 
@@ -47,7 +52,7 @@ function Kit.ClassIcon(cls, size)
     local t = coords and coords[CLASS_TOKEN[cls]]
     if not t then return "" end
     size = size or Style.Line("body") - 2
-    return ("|TInterface\\TargetingFrame\\UI-Classes-Circles:%d:%d:0:0:256:256:%d:%d:%d:%d|t "):format(size, size,
+    return ("|TInterface\\TargetingFrame\\UI-Classes-Circles:%d:%d:0:0:256:256:%d:%d:%d:%d|t" .. Kit.NBSP):format(size, size,
         math.floor(t[1] * 256), math.floor(t[2] * 256), math.floor(t[3] * 256), math.floor(t[4] * 256))
 end
 
@@ -56,7 +61,7 @@ end
 function Kit.RaceIcon(race, size)
     if not race or race == "" then return "" end
     size = size or Style.Line("body") - 2
-    return ("|A:raceicon-%s-male:%d:%d|a "):format(race:lower():gsub("[^a-z]", ""), size, size)
+    return ("|A:raceicon-%s-male:%d:%d|a" .. Kit.NBSP):format((race:lower():gsub("[^a-z]", "")), size, size)
 end
 
 -- Pools ------------------------------------------------------------------------------------------
@@ -493,6 +498,7 @@ function Kit.Stat(parent, icon, r, g, b)
     local stat = { card = Kit.Card(parent), label = W.Text(parent, "label"), value = W.Text(parent, "heading"), detail = W.Text(parent, "note") }
     stat.icon = parent:CreateTexture(nil, "ARTWORK")
     stat.icon:SetTexture(icon)
+    function stat:SetIcon(texture) self.icon:SetTexture(texture) end
     stat.icon:SetTexCoord(.08, .92, .08, .92)
     stat.accent = parent:CreateTexture(nil, "BORDER", nil, 3)
     Fill(stat.accent, r, g, b, .9)

@@ -128,10 +128,10 @@ local function Shell(frame)
         local bits = {}
         if char.race ~= "" then bits[#bits + 1] = char.race end
         bits[#bits + 1] = char.cls
-        bits[#bits + 1] = L.LEVEL_N:format(Pages.Level(char)) .. (char.levelGoal > char.level and " → " .. char.levelGoal or "")
+        bits[#bits + 1] = L.LEVEL_N:format(Pages.Level(char)) .. (char.levelGoal > char.level and " " .. Kit.ARROW .. " " .. char.levelGoal or "")
         local profs = {}
         for _, prof in ipairs(Legacy.AllProfs(char)) do
-            if not prof.drop then profs[#profs + 1] = prof.p .. " " .. prof.skill .. (prof.goal > prof.skill and "→" .. prof.goal or "") end
+            if not prof.drop then profs[#profs + 1] = prof.p .. " " .. prof.skill .. (prof.goal > prof.skill and Kit.ARROW .. prof.goal or "") end
         end
         self.summary:SetText(table.concat(bits, " · ") .. (#profs > 0 and " · " .. table.concat(profs, ", ") or ""))
     end

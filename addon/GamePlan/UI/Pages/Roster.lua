@@ -71,7 +71,7 @@ local function CountLine(group, names, icon, count)
     local items = {}
     for _, name in ipairs(names) do
         local n = count(name)
-        local text = icon(name) .. name .. " " .. n
+        local text = icon(name) .. name .. Kit.NBSP .. n
         items[#items + 1] = n > 0 and text or Kit.Color("muted", text)
     end
     return (group and Kit.Color("gold", group .. ": ") or "") .. table.concat(items, "    ")
@@ -166,6 +166,11 @@ local function RefreshStats(chars, account)
     end
 
     local s = parts.stats
+    -- The first two icons follow whoever is logged in: their faction's banner, their class.
+    local faction = UnitFactionGroup("player")
+    s[1]:SetIcon(faction == "Alliance" and "Interface\\Icons\\INV_BannerPVP_02" or "Interface\\Icons\\INV_BannerPVP_01")
+    local _, classToken = UnitClass("player")
+    if classToken then s[2]:SetIcon("Interface\\Icons\\ClassIcon_" .. classToken:sub(1, 1) .. classToken:sub(2):lower()) end
     s[1].label:SetText(L.STAT_CHARACTERS)
     s[1].value:SetText(tostring(#chars))
     s[1].detail:SetText(L.STAT_AT_60:format(at60, goal60))
@@ -213,7 +218,7 @@ local function Refresh()
             Kit.ClassIcon(char.cls) .. char.cls,
             RaceText(char),
             #specs > 0 and table.concat(specs, " / ") or Kit.Color("muted", "—"),
-            Pages.Level(char) .. Kit.Color("muted", " → " .. (char.levelGoal > 0 and char.levelGoal or "—")),
+            Pages.Level(char) .. Kit.Color("muted", " " .. Kit.ARROW .. " " .. (char.levelGoal > 0 and char.levelGoal or "—")),
             Pages.ProfText(char.profs[1]),
             Pages.ProfText(char.profs[2]),
             SecondaryText(char),

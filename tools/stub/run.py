@@ -53,6 +53,19 @@ def wording():
     return "; ".join(filter(None, ["not defined: " + ", ".join(missing) if missing else "",
                                    "defined twice: " + ", ".join(twice) if twice else ""]))
 
+# Characters the game's fonts draw: Latin-1, plus the dash seen working in game. Anything else
+# (an arrow, a warning sign) shows as a square.
+FONT_EXTRAS = set("\u2014")
+
+def glyphs():
+    bad = []
+    for f in toc_files():
+        for n, line in enumerate(open(os.path.join(ADDON_DIR, f), encoding="utf-8"), 1):
+            for ch in line:
+                if ord(ch) > 0xFF and ch not in FONT_EXTRAS and not line.lstrip().startswith("--"):
+                    bad.append("%s:%d %r" % (f, n, ch))
+    return ", ".join(bad[:10])
+
 def main():
     failures, count = [], 0
     for path in sorted(glob.glob(os.path.join(ROOT, "tests", "addon", "*.lua"))):
@@ -77,6 +90,10 @@ def main():
     import run as parity
     n, parity_failures = parity.run(fresh)
     count += n; failures += parity_failures
+    count += 1
+    bad = glyphs()
+    if bad: failures.append("glyphs"); print("  FAIL characters the game's fonts can't draw: " + bad)
+    else: print("  ok   every character drawn is one the game's fonts have")
     count += 1
     problems = wording()
     if problems: failures.append("wording"); print("  FAIL wording: " + problems)

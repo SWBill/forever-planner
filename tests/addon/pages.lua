@@ -161,6 +161,15 @@ function T.roster_lists_the_plan(ns)
     says("No faction yet: Feather", "the Skyborne warning")
 end
 
+function T.roster_icons_follow_the_logged_in_character(ns)
+    plan()
+    open(ns, "roster")
+    eq(UnitFactionGroup("player"), "Horde", "stand-in faction")
+    yes(STUB.texturesUsed["Interface\\Icons\\INV_BannerPVP_01"], "Horde banner")
+    yes(STUB.texturesUsed["Interface\\Icons\\ClassIcon_Warlock"], "class icon")
+    yes(not shown():find("→", 1, true), "an arrow the game's font can't draw")
+end
+
 function T.roster_row_opens_the_character(ns)
     plan()
     open(ns, "roster")
