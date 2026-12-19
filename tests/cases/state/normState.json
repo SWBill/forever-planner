@@ -1,0 +1,198 @@
+[
+ {
+  "chars": []
+ },
+ {
+  "v": 2,
+  "account": {
+   "name": "SoulJuice",
+   "faction": "Horde",
+   "zones": null,
+   "effort": {
+    "dng:1": "q"
+   },
+   "gp": {
+    "x": 1
+   }
+  },
+  "chars": [
+   {
+    "id": "a",
+    "name": "Soul",
+    "cls": "Warlock",
+    "race": "Troll",
+    "level": 60,
+    "levelGoal": 60,
+    "rank": 4,
+    "profs": [
+     {
+      "p": "Tailoring",
+      "skill": 300,
+      "goal": 300
+     },
+     {
+      "p": "Enchanting",
+      "skill": 280,
+      "goal": 300,
+      "drop": true,
+      "after": {
+       "p": "Herbalism",
+       "skill": 15
+      }
+     }
+    ],
+    "firstAid": "Max",
+    "cooking": "Levelling",
+    "fishing": "Sometimes",
+    "t": {
+     "dng:1": "done",
+     "dng:2": "plan",
+     "rank:7": "ignore"
+    },
+    "effort": {
+     "dng:3": "h",
+     "raid:lair": "x",
+     "bg:av": "quick"
+    },
+    "recipes": {
+     "14146": true,
+     "14147": false,
+     "1": "yes"
+    },
+    "gp": {
+     "guid": "Player-1-ABC",
+     "lastSeen": 100
+    },
+    "noLegacy": 0,
+    "notes": "main",
+    "hc": false
+   }
+  ],
+  "sel": "a"
+ },
+ {
+  "chars": [
+   {
+    "name": "",
+    "cls": "Monk",
+    "level": "45abc",
+    "levelGoal": "  30",
+    "rank": 99,
+    "rankGoal": -3,
+    "faction": "Neutral",
+    "surname": 0,
+    "race": null,
+    "spec1": 12,
+    "profs": "nope",
+    "t": "x",
+    "gear": {
+     "link": 5,
+     "pieces": [
+      {
+       "slot": "Head",
+       "id": "12345",
+       "k": "e",
+       "idType": "spell",
+       "have": 1,
+       "src": {
+        "t": "vendor",
+        "raw": "x"
+       }
+      },
+      {
+       "slot": "",
+       "id": 5
+      },
+      {
+       "slot": "Neck",
+       "id": 0
+      },
+      {
+       "slot": "Back",
+       "id": "abc"
+      },
+      "junk",
+      {
+       "slot": 3,
+       "id": 7.9
+      }
+     ]
+    }
+   },
+   {
+    "id": "b",
+    "name": "Two",
+    "level": 12.7,
+    "levelGoal": -1.5,
+    "profs": [
+     {
+      "p": "Cooking",
+      "skill": "200",
+      "goal": "250x"
+     },
+     null
+    ],
+    "noLegacy": "yes",
+    "effort": null,
+    "recipes": [],
+    "gp": "notatable"
+   }
+  ],
+  "sel": "missing"
+ },
+ {
+  "example": 1,
+  "account": null,
+  "chars": [
+   {
+    "id": 7,
+    "name": "Numeric id"
+   }
+  ],
+  "sel": 7
+ },
+ {
+  "account": {
+   "ruleset": "Hardcore",
+   "currencies": [
+    1,
+    2
+   ],
+   "recipeSkill": {
+    "333": 300
+   }
+  },
+  "chars": [
+   {}
+  ],
+  "sel": null
+ },
+ {
+  "chars": [
+   {
+    "id": "d",
+    "name": "Defaults",
+    "level": true,
+    "levelGoal": "abc",
+    "rank": {},
+    "rankGoal": [],
+    "profs": [
+     {
+      "p": "Mining",
+      "skill": "x",
+      "goal": null,
+      "after": {
+       "p": "Skinning",
+       "goal": "max"
+      }
+     },
+     {
+      "p": "Alchemy",
+      "skill": 301,
+      "goal": -5
+     }
+    ]
+   }
+  ]
+ }
+]

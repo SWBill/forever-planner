@@ -18,6 +18,10 @@ Core\Events.lua
 Core\Bus.lua
 Core\DB.lua
 Core\Slash.lua
+Data\Master.lua
+Model\State.lua
+Model\Facts.lua
+Model\Characters.lua
 UI\Style.lua
 UI\Widgets.lua
 UI\Layout.lua

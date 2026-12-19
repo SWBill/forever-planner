@@ -2,7 +2,7 @@
 
 **Game Plan: Legacy and Alt Planner** is the World of Warcraft: Forever addon that goes with the planner website (`index.html` in this repo). This document is the reference for building it, and for the website changes that keep the two matched.
 
-Status: design 3, 18 December 2026. Build steps 1 to 3 done (client check, core, style and window).
+Status: design 3, 19 December 2026. Build steps 1 to 4 done (client check, core, style and window, data).
 
 **History:** a first prototype was built to design 2 under the name Forever Legacy Planner. The design principles then changed: Blizzard UI frames, game data only, and a stricter quality bar. So the addon is being rebuilt from scratch to these rules rather than adapted. The prototype is removed from the repo when the rebuild starts.
 
@@ -231,8 +231,8 @@ A value that comes from the game shows a small game marker, with a tooltip givin
 
 The challenge list, classes, races, professions, rank names, rewards, zones, gear slots, gear categories and default effort tags must be identical on both sides.
 
-- **One master file,** `data/master.json`, holding the website's current tables: `CLASSES`, `SPECS`, `RACES`, `CRAFT`, `GATHER`, `SECONDARY`, `LV`, `SK`, `RANKS`, `TOGGLES`, `REWARDS`, `SPEND_CAP`, `TOTAL`, `ZONES`, `SKILLS`, `GEAR_SLOTS`, `GEAR_CATS`, `EFFORT_TAGS`, plus each challenge's achievement ID once read from the game.
-- **One script,** `tools/build-data.js`, writes the master data into a marked block in `index.html` and into `Data/Master.lua`. Neither copy is edited by hand.
+- **One master file,** `data/master.json`, holding the website's tables: `CLASSES`, `SPECS`, `RACES`, `CRAFT`, `GATHER`, `SECONDARY`, `SEC_STATES`, `LV`, `SK`, `RANKS`, `CATS`, `TOGGLES`, `REWARDS`, `SPEND_CAP`, `TOTAL`, `ZONES`, `SKILLS`, `GEAR_SLOTS`, `GEAR_CATS`, `PROF_LEVEL`, `DNG_LEVEL`, `FIXED_EFFORT`, `RANK_EFFORT`, `EFFORT_TAGS`, and `ACHIEVEMENTS` (each challenge's achievement ID, filled once read from the game).
+- **One script,** `tools/build-data.js`, writes the master data into a marked block in `index.html` and into `Data/Master.lua`. Neither copy is edited by hand. The script also builds the full challenge list (`ALL`, 65 entries) once, so both sides get it in the same order, and `--check` fails the tests if either copy is out of date.
 - **One version number,** `DATA_VERSION`, in both copies and in every sync payload. A sync between different versions is refused, with a message saying which side to update.
 
 ### 5.2 Locations and item sources
@@ -505,7 +505,7 @@ When a vendor window opens, the shopping list can sit beside it, filtered to tha
 
 ## 11. Testing
 
-- **Logic parity:** a shared set of test plans (`tests/cases/*.json`) is run through the website's logic (Node) and the addon's Logic files (Lua 5.1). Legacy totals, contributions, Advisor lists and tallies, shopping lists and cost totals must match exactly. Run on every change to either side.
+- **Logic parity:** a shared set of test plans (`tests/cases/*.json`) is run through the website's logic (Node) and the addon's Logic files (Lua 5.1). `tools/parity/website.js` copies the named functions straight out of `index.html`, so the test always checks the website's current code. Legacy totals, contributions, Advisor lists and tallies, shopping lists and cost totals must match exactly. Run on every change to either side.
 - **Wowhead reader parity:** the same Sources exports, read on both sides, must give identical pieces.
 - **Codec:** codes made on one side decode on the other, including large plans and names with accents.
 - **Stand-in game:** `tools/stub/wow.lua` and `tools/stub/run.py`, a fake WoW API under real Lua 5.1. It is strict: an undefined game function, frame method or global is an error, so a misspelt API fails a test. Every test runs in a fresh Lua state and fails if any error reached the error handler or any global beyond those in section 0 was left behind. It loads the addon, opens every page, uses every control, tries every font and the extreme text and window sizes, and reports errors and unknown API calls. It also counts frames and memory before and after each page opens, and fails if a re-layout creates new frames. Run before every commit.
@@ -521,7 +521,7 @@ Built in sections, each tested by the owner before the next.
 1. **Check the client:** done 18 Dec 2026 (section 8.1 and 6.2). The "likely" templates get checked on the first in-game test.
 2. **Core:** Init, Events, Bus, DB, Slash, Util; the stand-in game and test runner. Done 18 Dec 2026: 23 tests. `Core/JSON.lua` and `Core/Codec.lua` arrive with sync (step 9).
 3. **Style and window:** font objects, the window, tabs and sub-tabs, the page lifecycle, the minimap button, Settings (Appearance and Minimap). This proves the look and the font rule early. Done 18 Dec 2026: 58 tests in all, including one that fails if restyling or resizing creates any new frame. The other tabs show placeholder pages until built (`UI/Pages/Placeholders.lua`, deleted line by line as real pages arrive). The Settings class colour option waits for the character pages.
-4. **Data:** master data and its build script, State, Characters, Facts.
+4. **Data:** master data and its build script, State, Characters, Facts. Done 19 Dec 2026. The website now reads its tables from the generated block (checked page by page against the old version: identical) and keeps the `gp` field. Parity tests (`tools/parity/`) run the website's own `normState` against the addon's port on messy plans. 78 tests in all. Note for step 9: the JSON reader must turn a `null` inside an array into a placeholder rather than a gap, as the website treats `null` entries as blank characters.
 5. **Scans:** every scan in section 6, with the schedule and the "done is done" rule.
 6. **Logic:** Legacy, Professions, Advisor and Gear ports, with parity tests.
 7. **Pages:** Roster, Character, Professions, Legacy Overview and Advisor, Account.

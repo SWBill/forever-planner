@@ -20,6 +20,8 @@ local DEFAULTS = {
         -- width, height and pos are only saved once the player moves or resizes the window
     },
     minimap = { hide = false, angle = ns.DEFAULT_MINIMAP_ANGLE },
+    facts = {},                     -- character GUID -> snapshot (Model/Facts.lua)
+    -- state, the plan, is set up by Model/State.lua once the saved data is loaded
 }
 
 -- UPGRADES[n] turns version n-1 data into version n. None yet: version 1 is the first.

@@ -258,6 +258,7 @@ C_AddOns = {
 function UpdateAddOnMemoryUsage() end
 function GetAddOnMemoryUsage() return STUB.memoryKB end
 function GetTime() return STUB.time or 1000 end
+function time() return STUB.clock or 1766000000 end
 function GetCursorPosition() return STUB.cursor[1], STUB.cursor[2] end
 function GetMinimapShape() return STUB.minimapShape or "ROUND" end
 function HideUIPanel(f) f:Hide() end

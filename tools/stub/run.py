@@ -5,7 +5,7 @@
 Every test function in tests/addon/*.lua runs in a fresh Lua state with the addon freshly
 loaded, so tests can't affect each other. Also fails if the addon leaves any global behind
 beyond the ones ADDON_DESIGN.md allows."""
-import glob, os, sys
+import glob, os, subprocess, sys
 from lupa import lua51
 
 ROOT = os.path.normpath(os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", ".."))
@@ -60,6 +60,14 @@ def main():
                 print("  ok   " + label)
             except Exception as e:
                 failures.append(label); print("  FAIL " + label + "\n       " + str(e).replace("\n", "\n       "))
+    sys.path.insert(0, os.path.join(ROOT, "tools", "parity"))
+    import run as parity
+    n, parity_failures = parity.run(fresh)
+    count += n; failures += parity_failures
+    check = subprocess.run(["node", os.path.join(ROOT, "tools", "build-data.js"), "--check"], capture_output=True, text=True)
+    count += 1
+    if check.returncode: failures.append("master data"); print("  FAIL master data: " + check.stderr.strip())
+    else: print("  ok   master data is up to date in both copies")
     print("\n%d tests, %d failed" % (count, len(failures)))
     sys.exit(1 if failures else 0)
 

@@ -1,0 +1,71 @@
+"""Parity tests: the website's functions and the addon's ports must give identical results.
+
+Each suite names a website function, the helpers it needs, the addon function that ports it, and
+a file of inputs in tests/cases/. Run by tools/stub/run.py after the addon's own tests."""
+import json, os, subprocess
+
+ROOT = os.path.normpath(os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", ".."))
+
+SUITES = [
+    # website function, its helpers, addon function, inputs
+    ("normState", "num,blankAfter,blankProf,blankGear,normGear,blankChar,blankAccount,normChar",
+     "NS.State.Normalize", "tests/cases/state/normState.json"),
+]
+
+def website(function, helpers, inputs_path):
+    with open(os.path.join(ROOT, inputs_path), encoding="utf-8") as f:
+        out = subprocess.run(["node", os.path.join(ROOT, "tools", "parity", "website.js"), function, helpers],
+                             stdin=f, capture_output=True, text=True, check=True)
+    return json.loads(out.stdout)
+
+def to_lua(lua, value):
+    if isinstance(value, dict):
+        t = lua.table()
+        for k, v in value.items():
+            if v is not None: t[k] = to_lua(lua, v)
+        return t
+    if isinstance(value, list):
+        t = lua.table()
+        for i, v in enumerate(value):
+            if v is not None: t[i + 1] = to_lua(lua, v)
+        return t
+    return value
+
+def from_lua(value):
+    if hasattr(value, "items") and not isinstance(value, dict):
+        items = dict(value.items())
+        if items and all(isinstance(k, (int, float)) for k in items) and sorted(items) == list(range(1, len(items) + 1)):
+            return [from_lua(items[i]) for i in range(1, len(items) + 1)]
+        return {str(k) if not isinstance(k, str) else k: from_lua(v) for k, v in items.items()}
+    if isinstance(value, float) and value.is_integer(): return int(value)
+    return value
+
+def canonical(value):
+    """JSON's null and a missing key are the same; so are an empty list and an empty object."""
+    if isinstance(value, dict):
+        out = {k: canonical(v) for k, v in value.items() if v is not None}
+        return out
+    if isinstance(value, list):
+        return [canonical(v) for v in value] if value else {}
+    if isinstance(value, float) and value.is_integer(): return int(value)
+    return value
+
+def run(fresh):
+    failures, count = [], 0
+    for function, helpers, port, inputs_path in SUITES:
+        inputs = json.load(open(os.path.join(ROOT, inputs_path), encoding="utf-8"))
+        expected = website(function, helpers, inputs_path)
+        for i, (case, want) in enumerate(zip(inputs, expected)):
+            count += 1
+            lua, _ = fresh()
+            lua.execute("local n = 0; NS = rawget(_G, 'TEST_NS'); NS.State.NewId = function() n = n + 1; return 'c' .. n end")
+            got = from_lua(lua.eval(port)(to_lua(lua, case)))
+            label = "parity %s case %d" % (function, i + 1)
+            if canonical(got) != canonical(want):
+                failures.append(label)
+                print("  FAIL " + label)
+                print("       website: " + json.dumps(canonical(want), sort_keys=True)[:600])
+                print("       addon:   " + json.dumps(canonical(got), sort_keys=True)[:600])
+            else:
+                print("  ok   " + label)
+    return count, failures
