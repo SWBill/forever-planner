@@ -94,3 +94,18 @@ function Legacy.Account(chars)
     end
     return { res = res, earned = earned, proj = projected, st = counted }
 end
+
+-- Not from the website: the game's word on top of account(). A challenge the game says is done
+-- counts as earned even when no character carries it (nobody who has logged in could have done
+-- it), shown as done in game with no character named. `done` is { [challenge ID] = true }.
+function Legacy.WithGame(account, done)
+    for id in pairs(done) do
+        local result = account.res[id]
+        if result and result.status ~= "done" then
+            if result.status ~= "plan" then account.proj = account.proj + 1 end
+            account.earned = account.earned + 1
+            result.status, result.credit, result.game = "done", nil, true
+        end
+    end
+    return account
+end

@@ -287,7 +287,8 @@ For entering gear sources by hand, and for tidying imported ones.
 
 - **Legacy challenges are achievements.** An achievement is a Legacy challenge when `C_Traits.GetTraitCurrencyForAchievement(4225, id) > 0`. There are 65, readable from login. Completion is **one state for the whole Battle.net account**, and the game doesn't say which character earned it. Learned from AltStableLegacy's notes on the 1.60.1 client.
   - **Finding them:** the achievement list is walked once per game build (`GetBuildInfo`), and the IDs are saved. Each is matched to one of our 65 challenges by `Master.ACHIEVEMENTS` (all 65 IDs, confirmed in game 19 Dec 2026 on build 71542), then by name or description for any new ones. The hidden command `/gameplan legacy` lists any the game has that we couldn't match. If the list comes back empty, it's tried again next read.
-  - **Credit:** when the game says a challenge is done and the plan doesn't already count it, it's credited automatically to one character who exists in the game: first the character who has it planned, then the highest-level character who qualifies (bank characters never; class challenges need that class, craft challenges that profession, PvP challenges a character who isn't hardcore), ties going to the first in the roster. This uses the website's own `charStatus` and `account` rules, ported early from step 6 with parity tests.
+  - **Credit:** when the game says a challenge is done and the plan doesn't already count it, it's credited automatically to one character who exists in the game: first the character who has it planned, then the highest-level character who qualifies (bank characters never; class challenges need that class, craft challenges that profession, PvP challenges a character who isn't hardcore), ties going to the first in the roster. This uses the website's own `charStatus` and `account` rules, ported early from step 6 with parity tests. Who gets the credit matters little (owner, 19 Dec 2026); what matters is that it counts.
+  - **Counted even with nobody to credit:** if no character who has logged in could have done it (Master Warlock done in game, but only a warrior logged in so far), it stays uncredited and still counts as earned, shown as done in game with no character named (`Legacy.WithGame`, on top of the website's `account`).
   - A tradeskill challenge's criteria hold the account's best skill in that craft. Explorer is per character.
 - **Legacy points** are renown on the Legacy Track (faction 2802), out of `GetMaxAvailableTraitCurrency(4225, false)`. They're shown beside our own count, and flagged if the two differ.
 - **Legacy perks** are a trait config, the same system as class talents. Read only. We never buy or refund perks.
@@ -510,6 +511,7 @@ When a vendor window opens, the shopping list can sit beside it, filtered to tha
 6. Manual gear editing with the same source types and location table as the addon. The website also loads the shipped location table and player-shared additions.
 7. The challenge → achievement ID mapping in the master data.
 8. The game's own Legacy points total shown beside ours after an import.
+9. Challenges the game says are done count as earned on the website too, even with no character carrying them (from the payload's `legacy`), as `Legacy.WithGame` does in the addon.
 
 ---
 

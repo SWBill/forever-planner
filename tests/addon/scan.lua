@@ -265,6 +265,18 @@ function T.done_challenge_credited_to_the_highest_level_who_could(ns)
     eq(ns.State.CharById("w").t["rank:3"], "done", "PvP rank: not the hardcore character")
 end
 
+function T.done_in_game_counts_with_nobody_to_credit(ns)
+    legacyGame({ [62011] = true, [61502] = true })
+    G.player.class = "WARRIOR"
+    G.player.level = 10
+    login()
+    local account = ns.Legacy.WithGame(ns.Legacy.Account(ns.State.Get().chars), GamePlanDB.legacy.done)
+    eq(account.res["cls:Warlock:60"].status, "done", "Master Warlock done in game")
+    eq(account.res["cls:Warlock:60"].credit, nil, "credited to nobody")
+    eq(account.res["cls:Warlock:60"].game, true, "marked as the game's")
+    eq(account.earned, 2, "both counted as earned")
+end
+
 function T.challenge_the_plan_already_counts_left_alone(ns)
     legacyGame({ [62009] = true })
     login()                  -- a level 60 warlock already counts Novice Warlock as done
