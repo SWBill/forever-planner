@@ -352,12 +352,12 @@ Unchanged on the website. The baseline lives inside the plan, so it travels with
 
 ### 8.1 Blizzard frames, website layout
 
-Checked 18 Dec 2026 against Forever addons that run on the 1.60 client. A frame counts as **confirmed** when an addon built only for Forever uses it, and as **likely** when only an addon that supports several game versions uses it, or when Blizzard's own Forever interface depends on the same system. Anything not confirmed is created with a fallback, and gets a check on the first in-game test.
+Checked 18 Dec 2026 against Forever addons that run on the 1.60 client, then confirmed in game by the owner on 19 Dec 2026 with build 0.1.0 (window, bottom tabs, sub-tabs, menus, sliders, scrolling, minimap button; no errors in BugSack). A frame counts as **confirmed** when an addon built only for Forever uses it, and as **likely** when only an addon that supports several game versions uses it, or when Blizzard's own Forever interface depends on the same system. Anything not confirmed is created with a fallback, and gets a check on the first in-game test.
 
 | Part | Template or system | Status on Forever | Evidence | Fallback |
 |---|---|---|---|---|
 | Window | `PortraitFrameTemplate` | Confirmed | Alts Forever, DungeonJournal | `ButtonFrameTemplate` (Syndicator, DungeonJournal) |
-| Tabs | `PanelTabButtonTemplate`, along the bottom edge, with `PanelTemplates_SelectTab`/`DeselectTab` | Likely | TSM (merchant tab); the select functions are confirmed by OneForAll | the same tab drawn from Blizzard's `uiframe-tab` art, as Altoholic Forever does |
+| Tabs | `PanelTabButtonTemplate`, along the bottom edge, with `PanelTemplates_SelectTab`/`DeselectTab` | Confirmed in game | TSM (merchant tab); the select functions are confirmed by OneForAll | the same tab drawn from Blizzard's `uiframe-tab` art, as Altoholic Forever does |
 | Sub-tabs | A row of `UIPanelButtonTemplate` buttons, the current one held lit (`LockHighlight`) | Confirmed | AltStable, Alts Forever and others | none needed. (`TabSystemTemplate` was dropped: TSM only uses it on retail.) |
 | Buttons | `UIPanelButtonTemplate` | Confirmed | AltStable, Altoholic Forever and others | none needed |
 | Check boxes | `UICheckButtonTemplate` | Confirmed | AltStable (every module) | none needed |
@@ -365,7 +365,7 @@ Checked 18 Dec 2026 against Forever addons that run on the 1.60 client. A frame 
 | Multi-line paste box | `InputScrollFrameTemplate` | Likely | Bagnon (BagBrother) | a plain edit box in a `ScrollFrame` |
 | Dropdowns | A `UIPanelButtonTemplate` button showing the current choice, opening `MenuUtil.CreateContextMenu` with radio entries | Confirmed | Alts Forever, Altoholic Forever | none needed. (`WowStyle1DropdownTemplate` was dropped: only multi-version addons use it.) |
 | Sliders | `OptionsSliderTemplate` | Confirmed | AltStable, Altoholic Forever | none needed. (`MinimalSliderWithSteppersTemplate` was dropped: no Forever addon uses it.) |
-| Scroll lists | `WowScrollBoxList` with `CreateScrollBoxListLinearView` and `MinimalScrollBar` | Likely | Syndicator (list), DungeonJournal (scroll bar); Blizzard's own settings panel on Forever is built on ScrollBox | none planned; checked first in game |
+| Scroll lists | `WowScrollBoxList` with `CreateScrollBoxListLinearView` and `MinimalScrollBar` | Likely (checked when the first list is built) | Syndicator (list), DungeonJournal (scroll bar); Blizzard's own settings panel on Forever is built on ScrollBox | none planned; checked first in game |
 | Panels inside pages | `InsetFrameTemplate` | Confirmed | Alts Forever, OneForAll | none needed |
 | Our font objects | `CreateFont` | Confirmed | OneForAll, Skillet | none needed |
 | Options page | `Settings.RegisterCanvasLayoutCategory` | Confirmed | Blackthornes, Alts Forever | none needed |
@@ -544,5 +544,5 @@ Built in sections, each tested by the owner before the next.
 ## 14. Open items
 
 1. **Pre-BiS lists from the owner:** one Wowhead Sources export per class or spec, to seed the location tables (needed for build step 8).
-2. **First in-game test:** confirm the "likely" templates in section 8.1.
+2. **First in-game test:** passed 19 Dec 2026. Still to check when they're first used: the multi-line paste box and ScrollBox lists.
 3. **`/gp`:** check that no common Forever addon uses it before claiming it.
