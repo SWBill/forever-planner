@@ -45,7 +45,7 @@ function Characters.Arrive(info)
     local char = ByGuid(info.guid) or UnlinkedByName(info.name)
     local changed = false
     if not char then
-        char = State.NormChar({ name = info.name })
+        char = State.BlankChar()      -- as the website adds a character: goals at their defaults
         state.chars[#state.chars + 1] = char
         state.sel = state.sel or char.id
         changed = true

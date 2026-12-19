@@ -252,27 +252,29 @@ For entering gear sources by hand, and for tidying imported ones.
 
 ### 6.1 When things are read
 
-The game lets an addon read data at logout or `/reload`, just before saved data is written. So anything readable at any time is read at **login**, at **window open** and at **logout**. This keeps the export file current without listening for changes.
+**Nothing is read at logout.** The first in-game test (19 Dec 2026) showed that by `PLAYER_LOGOUT` Forever is tearing the character down: bags, worn gear and professions read as empty and Legacy points as 0, and those reads overwrote good data. AltStable's notes say the same for rested XP. So things are read **a few seconds after login** (once the game has loaded them), **when the window opens**, and **when the game says they changed**. A burst of changes leads to one read two seconds after it ends. The saved data is still written at logout, with what was last read.
 
 | Data | When it's read |
 |---|---|
-| Name, class, race, faction | Login |
-| Level | Login, window open, logout. Also a level-up listener (it fires 59 times in a character's life), which turns itself off at max level or for characters marked as bank characters. |
-| Profession skills (main and secondary) | Login, window open, logout, and when a profession window closes |
+| Name, class, race, faction | Login (straight away) |
+| Level | Login, window open. Also a level-up listener (it fires 59 times in a character's life), which turns itself off at max level or for characters marked as bank characters. |
+| Profession skills (main and secondary) | Login, window open, and after a skill-up (`SKILL_LINES_CHANGED`) |
 | Recipes known | While a profession window is open (the only time the game shows them), half a second after the list stops changing. Never from a linked, guild or NPC crafting window. |
-| Bags and equipped gear | Login, window open, logout |
-| Bank | When the bank opens, and again when it closes |
-| Legacy challenges and points | Login, window open, logout. Plus "achievement earned", which reads only when the achievement is a Legacy challenge. A done challenge is never re-read. |
+| Bags and equipped gear | Login, window open, and after bag or gear changes (`BAG_UPDATE_DELAYED`, `PLAYER_EQUIPMENT_CHANGED`) |
+| Bank | When the bank opens, and after bag changes while it's open. Not on closing: the game has already stopped showing it. |
+| Legacy challenges and points | Login, window open. Plus "achievement earned", which reads only when the achievement is a Legacy challenge. A done challenge is never re-read. |
 
 **Left out until a feature needs them** (section 0: nothing is read that nothing uses): honour rank (Forever has no API for it found so far), battleground reputations, gold, currencies, Legacy perks, Explore Azeroth per character and quest chains. The website doesn't use any of them yet; each comes back with the feature that does.
 
-**While the window is open,** it also listens for bag changes and skill-ups, which would make what's on screen stale. These are turned off when the window closes, and a burst of them leads to one refresh a second later.
-
-**With the window closed, the addon only listens for:** logout, level-up (below max level), the bank opening, a profession window opening and "achievement earned". The closing events (bank, profession window) are only listened for while that window is open.
+**Listeners, window open or closed:** level-up (below max level, not on bank characters), bag changes, gear changes, skill-ups, the bank opening, a profession window opening and "achievement earned". The closing events (bank, profession window) are only listened for while that window is open. Bag and skill events are frequent in play, but each burst costs one short read.
 
 **Combat:** a scan due during combat waits for combat to end.
 
-**Hidden values:** if the game hides a value (a "secret value"), that read is skipped as a whole and the last good snapshot is kept, so a part read never replaces a full one.
+**Never replace good data with nothing.** A read is skipped as a whole, keeping the last good snapshot, when:
+- the game hides a value (a "secret value");
+- the bags (or the bank) show no slots at all: the game isn't showing them;
+- the profession list comes back empty for a character who had professions;
+- Legacy points read lower than before (they're never lost) or the maximum reads 0.
 
 **What a read changes in the plan** (`Model/FromGame.lua`, the only file that writes game facts into the plan):
 - Level only ever goes up.
@@ -284,7 +286,7 @@ The game lets an addon read data at logout or `/reload`, just before saved data 
 ### 6.2 What the game gives
 
 - **Legacy challenges are achievements.** An achievement is a Legacy challenge when `C_Traits.GetTraitCurrencyForAchievement(4225, id) > 0`. There are 65, readable from login. Completion is **one state for the whole Battle.net account**, and the game doesn't say which character earned it. Learned from AltStableLegacy's notes on the 1.60.1 client.
-  - **Finding them:** the achievement list is walked once per game build (`GetBuildInfo`), and the IDs are saved. Each is matched to one of our 65 challenges by its name or description (later by `Master.ACHIEVEMENTS` once the IDs are confirmed). The hidden command `/gameplan legacy` lists any the game has that we couldn't match. If the list comes back empty, it's tried again next read.
+  - **Finding them:** the achievement list is walked once per game build (`GetBuildInfo`), and the IDs are saved. Each is matched to one of our 65 challenges by `Master.ACHIEVEMENTS` (all 65 IDs, confirmed in game 19 Dec 2026 on build 71542), then by name or description for any new ones. The hidden command `/gameplan legacy` lists any the game has that we couldn't match. If the list comes back empty, it's tried again next read.
   - **Credit:** when the game says a challenge is done and the plan doesn't already count it, it's credited automatically to one character who exists in the game: first the character who has it planned, then the highest-level character who qualifies (bank characters never; class challenges need that class, craft challenges that profession, PvP challenges a character who isn't hardcore), ties going to the first in the roster. This uses the website's own `charStatus` and `account` rules, ported early from step 6 with parity tests.
   - A tradeskill challenge's criteria hold the account's best skill in that craft. Explorer is per character.
 - **Legacy points** are renown on the Legacy Track (faction 2802), out of `GetMaxAvailableTraitCurrency(4225, false)`. They're shown beside our own count, and flagged if the two differ.
@@ -530,7 +532,7 @@ Built in sections, each tested by the owner before the next.
 2. **Core:** Init, Events, Bus, DB, Slash, Util; the stand-in game and test runner. Done 18 Dec 2026: 23 tests. `Core/JSON.lua` and `Core/Codec.lua` arrive with sync (step 9).
 3. **Style and window:** font objects, the window, tabs and sub-tabs, the page lifecycle, the minimap button, Settings (Appearance and Minimap). This proves the look and the font rule early. Done 18 Dec 2026: 58 tests in all, including one that fails if restyling or resizing creates any new frame. The other tabs show placeholder pages until built (`UI/Pages/Placeholders.lua`, deleted line by line as real pages arrive). The Settings class colour option waits for the character pages.
 4. **Data:** master data and its build script, State, Characters, Facts. Done 19 Dec 2026. The website now reads its tables from the generated block (checked page by page against the old version: identical) and keeps the `gp` field. Parity tests (`tools/parity/`) run the website's own `normState` against the addon's port on messy plans. 78 tests in all. Note for step 9: the JSON reader must turn a `null` inside an array into a placeholder rather than a gap, as the website treats `null` entries as blank characters.
-5. **Scans:** every scan in section 6, with the schedule and the "done is done" rule. Done 19 Dec 2026: 121 tests in all. The read list was cut to what the website uses (section 6.1). `Logic/Legacy.lua` (allProfs, charStatus, account) came forward from step 6 because crediting needs it.
+5. **Scans:** every scan in section 6, with the schedule and the "done is done" rule. Done 19 Dec 2026: 126 tests in all. The first in-game test of it found that logout reads come back empty, so the schedule now reads after login and on change instead (6.1). The read list was cut to what the website uses (section 6.1). `Logic/Legacy.lua` (allProfs, charStatus, account) came forward from step 6 because crediting needs it.
 6. **Logic:** Legacy, Professions, Advisor and Gear ports, with parity tests.
 7. **Pages:** Roster, Character, Professions, Legacy Overview and Advisor, Account.
 8. **Gear:** the planner, shopping list, Wowhead import, manual entry, location tables (seeded from the pre-BiS lists) and the share code.
@@ -553,5 +555,5 @@ Built in sections, each tested by the owner before the next.
 
 1. **Pre-BiS lists from the owner:** one Wowhead Sources export per class or spec, to seed the location tables (needed for build step 8).
 2. **First in-game test:** passed 19 Dec 2026. Still to check when they're first used: the multi-line paste box and ScrollBox lists.
-3. **Legacy matching:** run `/gameplan legacy` in game and fill `Master.ACHIEVEMENTS` from the result, so matching no longer depends on names.
+3. **Legacy points:** the game gave a maximum of 130 against our 65 challenges. To confirm in game what the points and maximum are (2 points per challenge, or something else).
 4. **`/gp`:** check that no common Forever addon uses it before claiming it.

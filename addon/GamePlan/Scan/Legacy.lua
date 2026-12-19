@@ -23,7 +23,7 @@ for _, challenge in ipairs(Master.ALL) do
 end
 
 local function Match(achievement, name, description)
-    return Master.ACHIEVEMENTS[tostring(achievement)]
+    return Master.ACHIEVEMENTS[achievement]     -- the build script writes number keys
         or (name and byName[strlower(name)])
         or (description and byText[strlower(description)])
 end
@@ -66,8 +66,11 @@ function LegacyScan.Read(legacy)
             if Plain(completed) then legacy.done[challenge] = true end
         end
     end
-    legacy.points = Plain(C_MajorFactions.GetCurrentRenownLevel(LEGACY_TRACK)) or legacy.points
-    legacy.max = Plain(C_Traits.GetMaxAvailableTraitCurrency(POINTS_CURRENCY, false)) or legacy.max
+    -- Points are never spent or lost, so a lower read (0 while the game is loading) is ignored.
+    local points = Plain(C_MajorFactions.GetCurrentRenownLevel(LEGACY_TRACK))
+    if points and points > (legacy.points or 0) then legacy.points = points end
+    local max = Plain(C_Traits.GetMaxAvailableTraitCurrency(POINTS_CURRENCY, false))
+    if max and max > 0 then legacy.max = max end
     return legacy.done
 end
 

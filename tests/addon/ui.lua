@@ -213,7 +213,9 @@ end
 
 function T.resize_lays_out_once(ns)
     login()
+    STUB.RunTimers()          -- the settle read after login
     ns.Window.Open("settings")
+    STUB.RunTimers()          -- the first layout
     for width = 700, 1000, 50 do GamePlanFrame:SetSize(width, 600) end
     eq(#STUB.timers, 1, "layouts scheduled for a burst of size changes")
     STUB.RunTimers()

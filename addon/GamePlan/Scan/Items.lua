@@ -22,7 +22,14 @@ end
 
 -- Counts of each item in some containers: { [item ID] = count }, or nil if any slot couldn't be
 -- read (a secret value), so a partial read never replaces a good one.
+-- Also nil if the containers have no slots at all: the game isn't showing them (before the bags
+-- load, after the bank closes, during logout).
 local function ReadContainers(containers, counts)
+    local slots = 0
+    for _, bag in ipairs(containers) do
+        slots = slots + (C_Container.GetContainerNumSlots(bag) or 0)
+    end
+    if slots == 0 then return nil end
     for _, bag in ipairs(containers) do
         for slot = 1, C_Container.GetContainerNumSlots(bag) or 0 do
             local info = C_Container.GetContainerItemInfo(bag, slot)

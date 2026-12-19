@@ -10,7 +10,9 @@ end
 local function yes(value, what) if not value then error(what, 2) end end
 
 local G = STUB.game
-local function login() STUB.Login("GamePlan") end
+local function login() STUB.Login("GamePlan"); STUB.RunTimers() end   -- and let the game settle
+-- Reads everything again, as opening the window does.
+local function reread(ns) ns.Window.Open(); ns.Window.Toggle(); STUB.RunTimers() end
 local function me(ns) return ns.State.Get().chars[1] end
 local function facts(ns) return ns.Facts.Peek(G.player.guid) end
 
@@ -73,6 +75,7 @@ function T.professions_fill_empty_slots(ns)
     login()
     local char = me(ns)
     eq(char.profs[1].p, "Enchanting", "slot 1 (sorted by name)")
+    eq(char.profs[1].goal, 300, "a new character's goal, as the website's blankChar")
     eq(char.profs[1].skill, 280, "slot 1 skill")
     eq(char.profs[2].p, "Tailoring", "slot 2")
     eq(char.fishing, "Levelling", "fishing")
@@ -120,21 +123,44 @@ function T.gear_ticked_when_owned_and_manual_ticks_kept(ns)
     eq(pieces[4].have, false, "enchant untouched")
 end
 
-function T.bank_read_when_opened_and_closed(ns)
+function T.bank_read_while_open(ns)
     G.bags = { [0] = { { 2589, 5 } }, [6] = { { 2589, 40 }, { 7911, 2 } } }
     login()
     eq(facts(ns).items[7911], nil, "bank read before it opened")
     STUB.Fire("BANKFRAME_OPENED")
     eq(facts(ns).items[7911].bank, 2, "bank on opening")
-    eq(STUB.Listening("BANKFRAME_CLOSED"), true, "listening for the bank closing")
     G.bags[6] = { { 2589, 40 } }
+    STUB.Fire("BAG_UPDATE_DELAYED")
+    STUB.RunTimers()
+    eq(facts(ns).items[7911], nil, "bank after a change while open")
     STUB.Fire("BANKFRAME_CLOSED")
-    eq(facts(ns).items[7911], nil, "bank on closing")
     eq(STUB.Listening("BANKFRAME_CLOSED"), false, "still listening once closed")
+    G.bags[6] = nil                       -- the game stops showing the bank once it's closed
     G.bags[0] = { { 2589, 1 } }
-    STUB.Fire("PLAYER_LOGOUT")
-    eq(facts(ns).items[2589].bank, 40, "bank counts kept by a bag read")
+    STUB.Fire("BAG_UPDATE_DELAYED")
+    STUB.RunTimers()
+    eq(facts(ns).items[2589].bank, 40, "bank counts kept after closing")
     eq(facts(ns).items[2589].bags, 1, "bag counts updated")
+end
+
+function T.bags_read_after_changes_once_per_burst(ns)
+    login()
+    G.bags = { [0] = { { 2589, 3 } } }
+    for _ = 1, 5 do STUB.Fire("BAG_UPDATE_DELAYED") end
+    STUB.Fire("PLAYER_EQUIPMENT_CHANGED", 1)
+    eq(#STUB.timers, 1, "reads scheduled for a burst")
+    STUB.RunTimers()
+    eq(facts(ns).items[2589].bags, 3, "bags after the burst")
+end
+
+function T.skills_read_after_a_skill_up(ns)
+    login()
+    G.professions = { { name = "Tailoring", skill = 255, line = 197 } }
+    STUB.Fire("SKILL_LINES_CHANGED")
+    STUB.Fire("SKILL_LINES_CHANGED")
+    eq(#STUB.timers, 1, "reads scheduled for a burst")
+    STUB.RunTimers()
+    eq(me(ns).profs[1].skill, 255, "skill after the burst")
 end
 
 -- Recipes -----------------------------------------------------------------------------------------
@@ -151,9 +177,7 @@ function T.recipes_read_from_the_profession_window(ns)
     eq(facts(ns).recipes.Tailoring[18560], true, "learned recipe")
     eq(facts(ns).recipes.Tailoring[18451], nil, "unlearned recipe")
     eq(me(ns).recipes["18560"], true, "plan keyed by string, as the website")
-    G.professions = { { name = "Tailoring", skill = 255, line = 197 } }
     STUB.Fire("TRADE_SKILL_CLOSE")
-    eq(me(ns).profs[1].skill, 255, "skills read on closing")
     eq(STUB.Listening("TRADE_SKILL_LIST_UPDATE"), false, "list listener left behind")
 end
 
@@ -177,6 +201,13 @@ function T.legacy_challenges_found_and_matched(ns)
     eq(legacy.ids[500], nil, "an achievement worth no points")
     eq(legacy.unmatched[70020], "Something New", "unmatched list")
     eq(legacy.build, "70959", "build recorded")
+end
+
+function T.legacy_matched_by_id_before_name(ns)
+    G.achievements = { [15620] = { 62041 } }
+    G.achievementInfo = { [62041] = { name = "Renamed by a patch", points = 1 } }
+    login()
+    eq(GamePlanDB.legacy.ids[62041], "rank:3", "a known ID matched whatever its name")
 end
 
 function T.legacy_points_read(ns)
@@ -232,9 +263,9 @@ function T.done_is_never_read_again(ns)
     legacyGame({ [62009] = true })
     login()
     STUB.achievementReads = 0
-    STUB.Fire("PLAYER_LOGOUT")
+    reread(ns)
     -- 7 Legacy achievements known, one of them unmatched and one done: 5 to read
-    eq(STUB.achievementReads, 5, "achievements read at logout")
+    eq(STUB.achievementReads, 5, "achievements read again")
 end
 
 function T.rediscovered_on_a_new_build(ns)
@@ -242,10 +273,10 @@ function T.rediscovered_on_a_new_build(ns)
     login()
     G.achievementInfo[70030] = { name = "Novice Spelunker", points = 1 }
     G.achievements[15593] = { 70001, 70030 }
-    STUB.Fire("PLAYER_LOGOUT")
+    reread(ns)
     eq(GamePlanDB.legacy.ids[70030], nil, "rediscovered without a new build")
     G.build = "71000"
-    STUB.Fire("PLAYER_LOGOUT")
+    reread(ns)
     eq(GamePlanDB.legacy.ids[70030], "dng:1", "found after a new build")
 end
 
@@ -254,7 +285,7 @@ function T.empty_achievement_list_tried_again(ns)
     login()
     eq(GamePlanDB.legacy.build, nil, "an empty list was taken as the truth")
     legacyGame()
-    STUB.Fire("PLAYER_LOGOUT")
+    reread(ns)
     eq(GamePlanDB.legacy.ids[61502], "cls:Druid:25", "found on the next read")
 end
 
@@ -279,14 +310,53 @@ end
 
 -- When scans run ------------------------------------------------------------------------------------
 
-function T.idle_listeners_are_only_the_designed_ones(ns)
+function T.listeners_are_only_the_designed_ones(ns)
     G.player.level = 30
     login()
-    eq(listening(), "ACHIEVEMENT_EARNED,BANKFRAME_OPENED,PLAYER_LEVEL_UP,PLAYER_LOGOUT,TRADE_SKILL_SHOW", "events")
+    local idle = "ACHIEVEMENT_EARNED,BAG_UPDATE_DELAYED,BANKFRAME_OPENED,PLAYER_EQUIPMENT_CHANGED,PLAYER_LEVEL_UP,SKILL_LINES_CHANGED,TRADE_SKILL_SHOW"
+    eq(listening(), idle, "events")
     ns.Window.Open()
-    eq(listening(), "ACHIEVEMENT_EARNED,BAG_UPDATE_DELAYED,BANKFRAME_OPENED,PLAYER_LEVEL_UP,PLAYER_LOGOUT,SKILL_LINES_CHANGED,TRADE_SKILL_SHOW", "events with the window open")
+    eq(listening(), idle, "events with the window open")
     ns.Window.Toggle()
-    eq(listening(), "ACHIEVEMENT_EARNED,BANKFRAME_OPENED,PLAYER_LEVEL_UP,PLAYER_LOGOUT,TRADE_SKILL_SHOW", "events after closing")
+    eq(listening(), idle, "events after closing")
+end
+
+function T.logout_reads_nothing(ns)
+    G.player.level = 40
+    G.professions = { { name = "Mining", skill = 150, line = 186 } }
+    G.bags = { [0] = { { 2589, 4 } } }
+    G.renown = 23
+    legacyGame()
+    login()
+    -- What Forever answers while logging out.
+    G.professions, G.bags, G.renown = {}, {}, 0
+    STUB.Fire("PLAYER_LOGOUT")
+    eq(facts(ns).skills.Mining, 150, "skills")
+    eq(facts(ns).items[2589].bags, 4, "bags")
+    eq(GamePlanDB.legacy.points, 23, "points")
+end
+
+function T.unready_game_keeps_the_last_good_facts(ns)
+    G.professions = { { name = "Mining", skill = 150, line = 186 } }
+    G.bags = { [0] = { { 2589, 4 } } }
+    G.renown = 23
+    legacyGame()
+    login()
+    G.professions, G.bags, G.renown, G.maxPoints = {}, {}, 0, 0
+    reread(ns)
+    eq(facts(ns).skills.Mining, 150, "skills")
+    eq(me(ns).profs[1].skill, 150, "plan skill")
+    eq(facts(ns).items[2589].bags, 4, "bags")
+    eq(GamePlanDB.legacy.points, 23, "points")
+    eq(GamePlanDB.legacy.max, 65, "max")
+end
+
+function T.bags_read_once_the_game_has_them(ns)
+    G.bags = {}                           -- not loaded at login
+    STUB.Login("GamePlan")
+    G.bags = { [0] = { { 2589, 4 } } }
+    STUB.RunTimers()
+    eq(facts(ns).items[2589].bags, 4, "bags a few seconds after login")
 end
 
 function T.no_level_listener_at_max_level(ns)
@@ -309,17 +379,6 @@ function T.level_up_raises_level_and_stops_at_max(ns)
     STUB.Fire("PLAYER_LEVEL_UP", 60)
     eq(me(ns).level, 60, "level 60")
     eq(STUB.Listening("PLAYER_LEVEL_UP"), false, "listener left on at max level")
-end
-
-function T.window_open_reads_and_burst_refreshes_once(ns)
-    login()
-    ns.Window.Open()
-    STUB.RunTimers()          -- the window's own first layout
-    G.bags = { [0] = { { 2589, 3 } } }
-    for _ = 1, 5 do STUB.Fire("BAG_UPDATE_DELAYED") end
-    eq(#STUB.timers, 1, "refreshes scheduled for a burst")
-    STUB.RunTimers()
-    eq(facts(ns).items[2589].bags, 3, "bags after the refresh")
 end
 
 function T.scans_wait_for_combat_to_end(ns)
@@ -345,7 +404,7 @@ function T.secret_values_keep_the_last_good_facts(ns)
     G.player.level = "SECRET"
     G.professions = { { name = "Mining", skill = "SECRET", line = 186 } }
     G.bags = { [0] = { { "SECRET", 1 } } }
-    STUB.Fire("PLAYER_LOGOUT")
+    reread(ns)
     eq(me(ns).level, 40, "level kept")
     eq(me(ns).profs[1].skill, 150, "skill kept")
     eq(facts(ns).skills.Mining, 150, "skills snapshot kept")
@@ -359,10 +418,10 @@ function T.facts_announced(ns)
     ns.Bus.On("test", ns.MSG.FACTS_CHANGED, function() facts = facts + 1 end)
     ns.Bus.On("test", ns.MSG.STATE_CHANGED, function() plan = plan + 1 end)
     login()
-    eq(facts, 1, "FACTS_CHANGED at login")
+    eq(facts, 2, "FACTS_CHANGED at login and once settled")
     eq(plan, 1, "STATE_CHANGED at login (a new character)")
-    STUB.Fire("PLAYER_LOGOUT")
-    eq(facts, 2, "FACTS_CHANGED at logout")
+    reread(ns)
+    eq(facts, 3, "FACTS_CHANGED on a read")
     eq(plan, 1, "STATE_CHANGED with nothing new")
 end
 

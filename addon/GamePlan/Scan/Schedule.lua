@@ -1,19 +1,24 @@
 -- Game Plan -- Scan/Schedule.lua
 -- When each scan runs (ADDON_DESIGN.md 6.1), and what happens with what it reads: stored as
--- facts, applied to the plan, announced on the bus. With the window closed, the addon only acts
--- at login, logout, a level-up, the bank, a profession window and an earned achievement.
+-- facts, applied to the plan, announced on the bus.
+--
+-- Nothing is read at logout: by then Forever is tearing the character down and answers with
+-- empty bags, no professions and zero points (seen in the first in-game test, and noted by
+-- AltStable for rested XP). So things are read a few seconds after login and again when the game
+-- says they changed, with a burst of changes leading to one read.
 
 local _, ns = ...
 local Scan, Facts, FromGame, State, Characters = ns.Scan, ns.Facts, ns.FromGame, ns.State, ns.Characters
 local Events, Bus, MSG, Util = ns.Events, ns.Bus, ns.MSG, ns.Util
 
 local MAX_LEVEL = ns.Master.LV[#ns.Master.LV][1]
+local SETTLE = 3         -- seconds after login before bags and professions are read
+local QUIET = 2          -- seconds of quiet after a change before reading
 local me                 -- the logged-in character's plan entry, once known
-local windowOpen = false
+local bankOpen = false
 local deferred = {}      -- scans asked for during combat, run when it ends
 
--- Runs a scan now, or after combat if a fight is on. Logout doesn't wait: the game saves straight
--- after, and secret values read as unknown, keeping the last good facts.
+-- Runs a scan now, or after combat if a fight is on.
 local function WhenCalm(name, scan)
     if not InCombatLockdown() then scan(); return end
     deferred[name] = scan
@@ -39,9 +44,13 @@ local function ReadIdentity()
     return changed
 end
 
+-- An empty list when the character had professions is the game not answering yet, not a
+-- character who dropped every profession at once.
 local function ReadSkills()
     local skills, complete = Scan.Character.Skills()
     if not complete then return false end
+    local known = (Facts.Peek(me.gp.guid) or {}).skills
+    if next(skills) == nil and known and next(known) ~= nil then return false end
     Facts.Set(me.gp.guid, "skills", skills)
     return FromGame.Skills(me, skills)
 end
@@ -66,18 +75,18 @@ local function ReadLegacy()
     return FromGame.Legacy(State.Get(), Scan.Legacy.Read(ns.db.legacy))
 end
 
--- Everything that can be read at any time: at login, when the window opens, and at logout.
+-- Everything that can be read at any time: shortly after login, and when the window opens.
 local function ReadAll()
     local changed = ReadIdentity()
     if not me then return end
     changed = ReadSkills() or changed
     changed = ReadCarried() or changed
+    if bankOpen then changed = ReadBank() or changed end
     changed = ReadLegacy() or changed
     Announce(changed)
 end
 
--- Level-ups: the cheapest listener there is (59 in a character's life), and off for good at max
--- level or on a bank character.
+-- Level-ups: 59 in a character's life, and off for good at max level or on a bank character.
 local function WatchLevel()
     if me.level >= MAX_LEVEL or me.noLegacy then return end
     Events.On("ScanLevel", "PLAYER_LEVEL_UP", function(_, level)
@@ -91,7 +100,39 @@ local function WatchLevel()
     end)
 end
 
--- Profession windows: recipes once the list has settled, skills when the window closes.
+-- Bags, worn gear and, while it's open, the bank.
+local ReadItemsSoon = Util.Coalesce(QUIET, function()
+    WhenCalm("items", function()
+        local changed = ReadCarried()
+        if bankOpen then changed = ReadBank() or changed end
+        Announce(changed)
+    end)
+end)
+
+local ReadSkillsSoon = Util.Coalesce(QUIET, function()
+    WhenCalm("skills", function() Announce(ReadSkills()) end)
+end)
+
+local function WatchItems()
+    Events.On("ScanItems", "BAG_UPDATE_DELAYED", ReadItemsSoon)
+    Events.On("ScanItems", "PLAYER_EQUIPMENT_CHANGED", ReadItemsSoon)
+    Events.On("ScanSkills", "SKILL_LINES_CHANGED", ReadSkillsSoon)
+end
+
+-- The bank is read when it opens, and on bag changes while it's open. Never on closing: the game
+-- has already stopped showing it.
+local function WatchBank()
+    Events.On("ScanBank", "BANKFRAME_OPENED", function()
+        bankOpen = true
+        Events.On("ScanBankOpen", "BANKFRAME_CLOSED", function()
+            bankOpen = false
+            Events.OffAll("ScanBankOpen")
+        end)
+        WhenCalm("bank", function() Announce(ReadBank()) end)
+    end)
+end
+
+-- Recipes, once a profession window's list has settled.
 local ReadRecipesSoon = Util.Coalesce(.5, function()
     if not me then return end
     local profession, known = Scan.Recipes.Read()
@@ -108,20 +149,8 @@ local function WatchProfessions()
         Events.On("ScanProfessionOpen", "TRADE_SKILL_LIST_UPDATE", ReadRecipesSoon)
         Events.On("ScanProfessionOpen", "TRADE_SKILL_CLOSE", function()
             Events.OffAll("ScanProfessionOpen")
-            if me then WhenCalm("skills", function() Announce(ReadSkills()) end) end
         end)
         ReadRecipesSoon()
-    end)
-end
-
--- The bank, when it opens and again when it closes.
-local function WatchBank()
-    Events.On("ScanBank", "BANKFRAME_OPENED", function()
-        Events.On("ScanBankOpen", "BANKFRAME_CLOSED", function()
-            Events.OffAll("ScanBankOpen")
-            Announce(ReadBank())
-        end)
-        WhenCalm("bank", function() Announce(ReadBank()) end)
     end)
 end
 
@@ -133,31 +162,20 @@ local function WatchAchievements()
     end)
 end
 
--- While the window is open, what it shows stays current; these listeners go when it closes.
-local RefreshOpenWindow = Util.Coalesce(1, function()
-    if not (windowOpen and me) then return end
-    local changed = ReadSkills()
-    Announce(ReadCarried() or changed)
-end)
-
 Bus.On("Schedule", MSG.WINDOW_SHOWN, function()
-    windowOpen = true
-    WhenCalm("all", ReadAll)
-    Events.On("ScanWindow", "BAG_UPDATE_DELAYED", RefreshOpenWindow)
-    Events.On("ScanWindow", "SKILL_LINES_CHANGED", RefreshOpenWindow)
-end)
-Bus.On("Schedule", MSG.WINDOW_HIDDEN, function()
-    windowOpen = false
-    Events.OffAll("ScanWindow")
+    if me then WhenCalm("all", ReadAll) end
 end)
 
 Events.On("Schedule", "PLAYER_LOGIN", function()
     Events.Off("Schedule", "PLAYER_LOGIN")
-    ReadAll()
+    -- Who the character is is known straight away; the rest once the game has loaded it.
+    local changed = ReadIdentity()
     if not me then return end
+    Announce(changed)
     WatchLevel()
-    WatchProfessions()
+    WatchItems()
     WatchBank()
+    WatchProfessions()
     WatchAchievements()
-    Events.On("Schedule", "PLAYER_LOGOUT", ReadAll)
+    C_Timer.After(SETTLE, function() WhenCalm("all", ReadAll) end)
 end)

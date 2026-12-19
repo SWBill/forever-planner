@@ -311,7 +311,8 @@ STUB.game = {
     player = { guid = "Player-1-0001", name = "Soul", class = "WARLOCK", race = "Troll", raceToken = "Troll",
         faction = "Horde", level = 60 },
     professions = {},           -- list: { name, skill, line } (gaps allowed: false)
-    bags = {},                  -- bag index -> { { id, count }, ... } (false for an empty slot)
+    bags = { [0] = { slots = 16 } }, -- bag index -> { { id, count }, ... } (false for an empty slot;
+                                -- slots = n for a size larger than the list)
     equipped = {},              -- inventory slot -> item ID
     achievements = {},          -- category -> { id, ... }
     achievementInfo = {},       -- id -> { name, desc, completed, points }
@@ -348,7 +349,7 @@ function GetProfessionInfo(index)
 end
 
 C_Container = {
-    GetContainerNumSlots = function(bag) local b = STUB.game.bags[bag]; return b and #b or 0 end,
+    GetContainerNumSlots = function(bag) local b = STUB.game.bags[bag]; return b and math.max(#b, b.slots or 0) or 0 end,
     GetContainerItemInfo = function(bag, slot)
         local item = STUB.game.bags[bag] and STUB.game.bags[bag][slot]
         if not item then return nil end
