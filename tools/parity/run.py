@@ -13,13 +13,27 @@ def account_summary(result):
     res = {k: [v["status"], (v.get("credit") or {}).get("id")] for k, v in result["res"].items()}
     return {"res": res, "earned": result["earned"], "proj": result["proj"]}
 
+PLAN = "num,blankAfter,blankProf,blankGear,normGear,blankChar,blankAccount,normChar,normState,allProfs,charStatus,account"
+ADVISOR = PLAN + ",charById,levelCost,effortLabel,tagOf,effortOverride,levelOf,advChars,bestForLevel,advPrereqs,advSuggestions"
+GEAR = PLAN + ",zoneInfo,nameOf,fallbackName,textName,stopOf,shoppingList,sumCosts,recipeReq,profOf,craftStatus,wantedRecipes"
+
 SUITES = [
     # website function, its helpers, addon function, inputs, how to compare the result
     ("normState", "num,blankAfter,blankProf,blankGear,normGear,blankChar,blankAccount,normChar",
      "NS.State.Normalize", "tests/cases/state/normState.json", same),
     ("charStatus", "allProfs", "NS.Legacy.CharStatus", "tests/cases/legacy/charStatus.json", same),
     ("account", "allProfs,charStatus", "NS.Legacy.Account", "tests/cases/legacy/account.json", account_summary),
+    # Adapters (tools/parity/adapters.js and .lua) for functions that need the whole plan.
+    ("t_contributions", PLAN + ",contributions", "PARITY.contributions", "tests/cases/plans.json", same),
+    ("t_legacySummary", PLAN + ",legacySummary", "PARITY.legacySummary", "tests/cases/plans.json", same),
+    ("t_profCoverage", PLAN + ",profCoverage", "PARITY.profCoverage", "tests/cases/plans.json", same),
+    ("t_advSuggestions", ADVISOR, "PARITY.advSuggestions", "tests/cases/advisor/suggestions.json", same),
+    ("t_advView", ADVISOR + ",advCounts,advView", "PARITY.advView", "tests/cases/advisor/views.json", same),
+    ("t_applyAdvice", ADVISOR + ",applyAdvice", "PARITY.applyAdvice", "tests/cases/advisor/apply.json", same),
+    ("t_shoppingList", GEAR, "PARITY.shoppingList", "tests/cases/plans.json", same),
+    ("t_crafting", GEAR, "PARITY.crafting", "tests/cases/gear/crafting.json", same),
 ]
+ADAPTERS = os.path.join(ROOT, "tools", "parity", "adapters.lua")
 
 def website(function, helpers, inputs_path):
     with open(os.path.join(ROOT, inputs_path), encoding="utf-8") as f:
@@ -68,6 +82,7 @@ def run(fresh):
             count += 1
             lua, _ = fresh()
             lua.execute("local n = 0; NS = rawget(_G, 'TEST_NS'); NS.State.NewId = function() n = n + 1; return 'c' .. n end")
+            lua.execute(open(ADAPTERS, encoding="utf-8").read())
             got = project(from_lua(lua.eval(port)(to_lua(lua, case))))
             want = project(want)
             label = "parity %s case %d" % (function, i + 1)

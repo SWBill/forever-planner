@@ -984,37 +984,54 @@ function contribHTML(acc,c){
 }
 
 /* ---- Professions ---- */
+/* Who takes each profession across the account. Status: covered (one keeps it), kept (more than one;
+   for gathering, any), alldrop (everyone who has it drops it at 60), nobody */
+function profCoverage(chars){
+  function who(p){var list=[];chars.forEach(function(c){allProfs(c).forEach(function(x){if(x.p===p)list.push({c:c,x:x})})});return list}
+  function row(p,isCraft){var list=who(p),kept=list.filter(function(o){return !o.x.drop}).length;
+    return {p:p,list:list,kept:kept,status:kept?(isCraft&&kept===1?"covered":"kept"):(list.length?"alldrop":"nobody")}}
+  return {craft:CRAFT_NAMES.map(function(p){return row(p,true)}),gather:GATHER.map(function(p){return row(p,false)}),
+    secondary:SECONDARY.map(function(s){return {key:s[0],name:s[1],max:chars.filter(function(c){return c[s[0]]==="Max"}),lev:chars.filter(function(c){return c[s[0]]==="Levelling"})}})};
+}
 function renderProfs(){
-  function who(p){var list=[];S.chars.forEach(function(c){allProfs(c).forEach(function(x){if(x.p===p)list.push({c:c,x:x})})});return list}
-  function row(p,isCraft){var list=who(p);var kept=list.filter(function(o){return !o.x.drop}).length;
-    var status=isCraft?(kept?(kept>1?'<span class="pill short">'+kept+' kept</span>':'<span class="pill ok">Covered</span>'):(list.length?'<span class="pill bad">All drop</span>':'<span class="pill bad">Nobody</span>')):(kept?'<span class="pill ok">'+kept+' kept</span>':'<span class="pill short">'+(list.length?'All drop':'Nobody')+'</span>');
+  var cov=profCoverage(S.chars);
+  function row(r,isCraft){var list=r.list,kept=r.kept,p=r.p;
+    var status=isCraft?(r.status==="kept"?'<span class="pill short">'+kept+' kept</span>':r.status==="covered"?'<span class="pill ok">Covered</span>':(r.status==="alldrop"?'<span class="pill bad">All drop</span>':'<span class="pill bad">Nobody</span>')):(kept?'<span class="pill ok">'+kept+' kept</span>':'<span class="pill short">'+(list.length?'All drop':'Nobody')+'</span>');
     return '<tr><th>'+p+'</th><td class="num">'+list.length+'</td><td>'+status+'</td><td><div class="chips">'+(list.length?list.map(function(o){
       return '<span class="chip'+(o.x.drop?' drop':'')+'" title="'+esc(fullName(o.c)+": "+o.x.skill+" now, goal "+o.x.goal+(o.x.drop?", dropped at 60":"")+(o.x.after?", picked up at 60":""))+'">'+dot(o.c.cls)+esc(o.c.name)+' <span class="num">'+(o.x.goal||"")+'</span>'+(o.x.drop?' · drop':'')+(o.x.after?' · from 60':'')+'</span>'}).join(""):'<span class="muted">—</span>')+'</div></td></tr>'}
   var h='<div class="panel"><div class="sechead"><div><h2>Profession coverage</h2><p class="note">Who takes each profession across the account. "Drop" means the character trains it while levelling and swaps it at 60. "From 60" is the profession it swaps to.</p></div></div><div class="scroll"><table class="profs"><thead><tr><th>Profession</th><th>Count</th><th>At max</th><th>Characters</th></tr></thead><tbody>';
-  h+='<tr class="grp"><td colspan="4">Crafting · Legacy Points at 150 / 225 / 300</td></tr>'+CRAFT_NAMES.map(function(p){return row(p,true)}).join("");
-  h+='<tr class="grp"><td colspan="4">Gathering</td></tr>'+GATHER.map(function(p){return row(p,false)}).join("");
-  h+='<tr class="grp"><td colspan="4">Secondary</td></tr>'+SECONDARY.map(function(s){
-    var mx=S.chars.filter(function(c){return c[s[0]]==="Max"}),lv=S.chars.filter(function(c){return c[s[0]]==="Levelling"});
-    return '<tr><th>'+s[1]+'</th><td class="num">'+(mx.length+lv.length)+'</td><td>'+(mx.length?'<span class="pill ok">'+mx.length+' max</span>':'<span class="pill short">None at max</span>')+'</td><td><div class="chips">'+
+  h+='<tr class="grp"><td colspan="4">Crafting · Legacy Points at 150 / 225 / 300</td></tr>'+cov.craft.map(function(r){return row(r,true)}).join("");
+  h+='<tr class="grp"><td colspan="4">Gathering</td></tr>'+cov.gather.map(function(r){return row(r,false)}).join("");
+  h+='<tr class="grp"><td colspan="4">Secondary</td></tr>'+cov.secondary.map(function(s){
+    var mx=s.max,lv=s.lev;
+    return '<tr><th>'+s.name+'</th><td class="num">'+(mx.length+lv.length)+'</td><td>'+(mx.length?'<span class="pill ok">'+mx.length+' max</span>':'<span class="pill short">None at max</span>')+'</td><td><div class="chips">'+
       (mx.length+lv.length?mx.map(function(c){return '<span class="chip">'+dot(c.cls)+esc(c.name)+' · max</span>'}).join("")+lv.map(function(c){return '<span class="chip drop">'+dot(c.cls)+esc(c.name)+' · levelling</span>'}).join(""):'<span class="muted">—</span>')+'</div></td></tr>'}).join("");
   h+='</tbody></table></div></div>';
   return h;
 }
 
 /* ---- Legacy ---- */
+/* The Legacy page's numbers: by category, points spendable now, the reward track, the Hardcore pool */
+function legacySummary(acc,chars){
+  var cats=CATS.map(function(k){var tot=0,e=0,p=0;ALL.forEach(function(a){if(a.cat!==k.key)return;tot++;var s=acc.res[a.id].status;if(s==="done")e++;else if(s==="plan")p++});return {key:k.key,name:k.name,total:tot,earned:e,planned:p}});
+  var rewards=REWARDS.map(function(r){return acc.earned>=r[0]?{pts:r[0],state:"got",n:0}:(acc.proj>=r[0]?{pts:r[0],state:"plan",n:r[0]-acc.earned}:{pts:r[0],state:"short",n:r[0]-acc.proj})});
+  var hcs=chars.filter(function(c){return c.hc}),hc=null;
+  if(hcs.length){var ha=account(hcs);hc={earned:ha.earned,proj:ha.proj}}
+  return {cats:cats,spend:Math.min(acc.earned,SPEND_CAP),rewards:rewards,hc:hc};
+}
 function renderLegacy(acc){
+  var sum=legacySummary(acc,S.chars);
   var pct=function(n){return (n/TOTAL*100).toFixed(2)+"%"};
   var h='<div class="stack"><div class="panel two"><div><div class="label">Account Legacy Points</div><div class="row" style="gap:12px 32px;margin-top:8px;align-items:end">'+
     '<div class="big num">'+acc.earned+'<small> / 65 earned</small></div><div class="big plan num">'+acc.proj+'<small> / 65 with plan</small></div></div>'+
     '<div class="track"><div class="fill planned" style="width:'+pct(acc.proj)+'"></div><div class="fill earned" style="width:'+pct(acc.earned)+'"></div><div class="mark cap" style="left:'+pct(SPEND_CAP)+'"><span class="b">16 cap</span></div>'+
     REWARDS.map(function(r){return '<div class="mark" style="left:'+pct(r[0])+'"><span class="t">'+r[0]+'</span></div>'}).join("")+'</div>'+
-    '<div class="legend"><span><i class="sw e"></i>Earned</span><span><i class="sw p"></i>Planned</span><span><i class="sw n"></i>Not covered</span><span>Each character can spend <b class="num">'+Math.min(acc.earned,SPEND_CAP)+'</b> of 16 now</span></div>'+
-    '<div class="label" style="margin:20px 0 8px">By category</div><div class="cats">'+CATS.map(function(k){var tot=0,e=0,p=0;ALL.forEach(function(a){if(a.cat!==k.key)return;tot++;var s=acc.res[a.id].status;if(s==="done")e++;else if(s==="plan")p++});
+    '<div class="legend"><span><i class="sw e"></i>Earned</span><span><i class="sw p"></i>Planned</span><span><i class="sw n"></i>Not covered</span><span>Each character can spend <b class="num">'+sum.spend+'</b> of 16 now</span></div>'+
+    '<div class="label" style="margin:20px 0 8px">By category</div><div class="cats">'+sum.cats.map(function(k){var tot=k.total,e=k.earned,p=k.planned;
       return '<div class="cat"><div class="r"><span>'+k.name+'</span><span class="num muted">'+e+(p?' <span style="color:var(--accent)">+'+p+'</span>':'')+' / '+tot+'</span></div><div class="minibar"><i class="p" style="width:'+((e+p)/tot*100)+'%"></i><i class="e" style="width:'+(e/tot*100)+'%"></i></div></div>'}).join("")+'</div>';
-  var hcs=S.chars.filter(function(c){return c.hc});
-  if(hcs.length){var ha=account(hcs);h+='<p class="note" style="margin-top:12px"><b>Hardcore pool:</b> '+ha.earned+' earned, '+ha.proj+' with plan. Hardcore characters only get points from challenges done on Hardcore, and PvP challenges aren\'t available there.</p>'}
-  h+='</div><div><div class="label" style="margin-bottom:8px">Legacy Reward Track</div><ul class="rewards">'+REWARDS.map(function(r){
-    var pill=acc.earned>=r[0]?'<span class="pill got">Unlocked</span>':(acc.proj>=r[0]?'<span class="pill plan">On plan · '+(r[0]-acc.earned)+' to go</span>':'<span class="pill short">'+(r[0]-acc.proj)+' short of plan</span>');
+  if(sum.hc){var ha=sum.hc;h+='<p class="note" style="margin-top:12px"><b>Hardcore pool:</b> '+ha.earned+' earned, '+ha.proj+' with plan. Hardcore characters only get points from challenges done on Hardcore, and PvP challenges aren\'t available there.</p>'}
+  h+='</div><div><div class="label" style="margin-bottom:8px">Legacy Reward Track</div><ul class="rewards">'+REWARDS.map(function(r,ri){var rs=sum.rewards[ri];
+    var pill=rs.state==="got"?'<span class="pill got">Unlocked</span>':(rs.state==="plan"?'<span class="pill plan">On plan · '+rs.n+' to go</span>':'<span class="pill short">'+rs.n+' short of plan</span>');
     return '<li><span class="pts num">'+r[0]+'</span><span><b>'+esc(r[1])+'</b><br><span class="muted" style="font-size:.8rem">'+r[2]+'</span></span>'+pill+'</li>'}).join("")+'</ul><p class="note" style="margin-top:10px">Rewards follow points earned, not spent. Claim them from Innkeeper Wiley in Ratchet.</p></div></div>';
   function cell(id){var r=acc.res[id];return '<td class="cell '+r.status+'" title="'+esc(BY_ID[id].name+": "+BY_ID[id].desc)+'">'+(r.credit?esc(r.credit.name):"—")+'</td>'}
   h+='<div class="panel"><div class="sechead"><h2>Classes</h2><span class="note">First time reaching each level on each class</span></div><div class="scroll"><table class="grid"><thead><tr><th></th>'+LV.map(function(l){return '<th>'+l[1]+' · '+l[0]+'</th>'}).join("")+'</tr></thead><tbody>'+
@@ -1356,30 +1373,37 @@ function applyAdvice(s){
   else if(a.t==="tick"){c.t[s.id]="plan";label=s.name+" added to "+c.name+"'s plan"}
   ui.advMsg=label+".";changed();
 }
-function renderAdvisor(acc){
-  var who=ui.advWho||"any";if(who!=="any"&&(!charById(who)||charById(who).noLegacy))who=ui.advWho="any";
-  /* only offer categories that have something to show for this Who (planned or not) */
-  var counts={};advSuggestions(acc,who,"all").forEach(function(x){counts[x.cat]=(counts[x.cat]||0)+1});
-  var cats=ADV_CATS.filter(function(k){return k[0]==="all"||counts[k[0]]});
-  if(ui.advCat&&ui.advCat!=="all"&&!counts[ui.advCat])ui.advCat="all";
-  var cat=ui.advCat||"all",list=advSuggestions(acc,who,cat);
+/* How many suggestions each category has for this Who, planned or not */
+function advCounts(acc,who){var counts={};advSuggestions(acc,who,"all").forEach(function(x){counts[x.cat]=(counts[x.cat]||0)+1});return counts}
+/* The Advisor's lists for a Who and category: not planned yet, and planned (judged on the character
+   they're planned on), the tally by effort tag (each challenge is 1 point), and the next reward */
+function advView(acc,who,cat){
+  var list=advSuggestions(acc,who,cat);
   var open=list.filter(function(s){return s.status==="none"});
-  /* planned ones: judge effort on the character they're planned on */
   var per={};
   var planned=list.filter(function(s){return s.status==="plan"}).map(function(s){
     var c=s.credit;if(!c||who!=="any")return s;
     if(!per[c.id]){per[c.id]={};advSuggestions(acc,c.id,cat,who).forEach(function(x){per[c.id][x.id]=x})}
     return per[c.id][s.id]||s;
   }).sort(function(x,y){return x.effort-y.effort});
-  var next=REWARDS.filter(function(r){return acc.proj<r[0]})[0];
+  var tally={};EFFORT_TAGS.forEach(function(t){tally[t[0]]={n:0,p:0}});
+  open.concat(planned).forEach(function(x){var k=tally[x.cur]?x.cur:x.est;tally[k].n++;if(x.status==="plan")tally[k].p++});
+  var next=REWARDS.filter(function(r){return acc.proj<r[0]})[0]||null;
+  return {list:list,open:open,planned:planned,tally:tally,next:next,gap:next?Math.max(0,next[0]-acc.proj):0};
+}
+function renderAdvisor(acc){
+  var who=ui.advWho||"any";if(who!=="any"&&(!charById(who)||charById(who).noLegacy))who=ui.advWho="any";
+  /* only offer categories that have something to show for this Who (planned or not) */
+  var counts=advCounts(acc,who);
+  var cats=ADV_CATS.filter(function(k){return k[0]==="all"||counts[k[0]]});
+  if(ui.advCat&&ui.advCat!=="all"&&!counts[ui.advCat])ui.advCat="all";
+  var cat=ui.advCat||"all",view=advView(acc,who,cat),list=view.list,open=view.open,planned=view.planned,next=view.next;
   var h='<div class="panel advisor"><div class="sechead"><div><h2>Legacy Advisor</h2><p class="note">The quickest ways to earn more Legacy Points, easiest first. Effort is a rough guide based on levels, skill and the kind of content. Change any tag to your own rating and the list re-sorts. With a character picked in Who, your change applies to that character only.</p></div></div>';
   h+='<div class="advbar"><label class="field"><span class="label">Who</span><select id="adv-who" data-adv="who"><option value="any">Any character, or a new one</option>'+
     S.chars.filter(function(c){return !c.noLegacy}).map(function(c){return '<option value="'+c.id+'"'+(c.id===who?' selected':'')+'>'+esc(fullName(c))+' · '+c.cls+'</option>'}).join("")+'</select></label>'+
     '<div class="field"><span class="label">What</span><div class="seg big" role="group" aria-label="Kind of Legacy challenge">'+
     cats.map(function(k){return '<button data-advcat="'+k[0]+'" aria-pressed="'+(cat===k[0])+'">'+k[1]+'</button>'}).join("")+'</div></div></div>';
-  /* Tally of the points these filters cover, by effort tag (each challenge is 1 point), planned ones included */
-  var all=open.concat(planned),tally={};EFFORT_TAGS.forEach(function(t){tally[t[0]]={n:0,p:0}});
-  all.forEach(function(x){var k=tally[x.cur]?x.cur:x.est;tally[k].n++;if(x.status==="plan")tally[k].p++});
+  var all=open.concat(planned),tally=view.tally;
   var pl=planned.length;
   h+='<div class="advtally" aria-label="Points by effort">'+EFFORT_TAGS.map(function(t){var v=tally[t[0]];
       return '<div class="tbox e-'+t[0]+(v.n?'':' zero')+'"><span class="tlabel">'+t[1]+'</span><b class="num">'+v.n+'</b><span class="tsub2">'+(v.p?v.p+' planned':'none planned')+'</span></div>'}).join("")+
@@ -1401,7 +1425,7 @@ function renderAdvisor(acc){
   h+='</div>';
   if(planned.length)h+='<div class="panel"><div class="sechead"><h2>In your plan, quickest to finish</h2><span class="muted num">'+planned.length+' challenge'+(planned.length===1?'':'s')+'</span></div>'+rows(planned,open.length,0)+'</div>';
   /* not in the plan yet */
-  var gap=next?Math.max(0,next[0]-acc.proj):0;
+  var gap=view.gap;
   h+='<div class="panel"><div class="sechead"><h2>Not in your plan yet</h2><span class="muted num">'+open.length+' challenge'+(open.length===1?'':'s')+'</span></div>';
   if(next&&open.length)h+='<p class="advnext"><b class="num">'+gap+'</b> more planned point'+(gap===1?'':'s')+' reaches <b>'+esc(next[1])+'</b> at '+next[0]+'. The highlighted '+(Math.min(gap,open.length)===1?'one gets':Math.min(gap,open.length)+' get')+' you '+(open.length<gap?'closer':'there')+'.</p>';
   h+=open.length?rows(open,0,gap):'<p class="note">'+(list.length?'Everything here is already in your plan. The section above shows which planned ones are quickest to finish.':'Nothing left to earn for this choice. Nice work.')+'</p>';

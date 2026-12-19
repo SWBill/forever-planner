@@ -223,4 +223,28 @@ function T.debug_toggle(ns)
     eq(printedContains("visible"), true, "debug text while on")
 end
 
+-- Util helpers the logic ports lean on ------------------------------------------------------------
+
+function T.stable_sort_keeps_ties_in_order(ns)
+    local list = {}
+    for i = 1, 200 do list[i] = { key = (i * 7919) % 13, pos = i } end
+    ns.Util.StableSort(list, function(a, b) return a.key < b.key end)
+    for i = 2, #list do
+        local a, b = list[i - 1], list[i]
+        if a.key > b.key or (a.key == b.key and a.pos > b.pos) then
+            error("out of order at " .. i .. ": " .. a.key .. "/" .. a.pos .. " then " .. b.key .. "/" .. b.pos)
+        end
+    end
+    eq(#ns.Util.StableSort({}, function() return false end), 0, "empty list")
+end
+
+function T.text_compare_matches_locale_compare(ns)
+    local C = ns.Util.CompareText
+    eq(C("anna", "Bob") < 0, true, "case ignored first")
+    eq(C("anna", "Anna") < 0, true, "lower case before upper on a tie")
+    eq(C("Un'Goro Crater", "Undercity") < 0, true, "apostrophe before letters")
+    eq(C("NPC 10", "NPC 9") < 0, true, "digits compared as text")
+    eq(C("Zed", "Zed"), 0, "equal")
+end
+
 return T

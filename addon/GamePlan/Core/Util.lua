@@ -122,3 +122,44 @@ function Util.Coalesce(seconds, fn)
         end)
     end
 end
+
+-- Sorts `list` in place keeping equal items in their order, as JavaScript's sort does (Lua's
+-- table.sort doesn't). `less(a, b)` is true when a goes first. A merge sort: lists here are short.
+function Util.StableSort(list, less)
+    local n = #list
+    if n < 2 then return list end
+    local from, to = list, {}
+    local width = 1
+    while width < n do
+        local i = 1
+        while i <= n do
+            local mid, hi = math.min(i + width, n + 1), math.min(i + 2 * width, n + 1)
+            local a, b, k = i, mid, i
+            while a < mid and b < hi do
+                if less(from[b], from[a]) then to[k] = from[b]; b = b + 1
+                else to[k] = from[a]; a = a + 1 end
+                k = k + 1
+            end
+            while a < mid do to[k] = from[a]; a = a + 1; k = k + 1 end
+            while b < hi do to[k] = from[b]; b = b + 1; k = k + 1 end
+            i = hi
+        end
+        from, to = to, from
+        width = width * 2
+    end
+    if from ~= list then for i = 1, n do list[i] = from[i] end end
+    return list
+end
+
+-- Orders two names as the website's localeCompare does for the names used here: letters ignoring
+-- case first, lower case before upper on a tie. Returns <0, 0 or >0.
+function Util.CompareText(a, b)
+    local la, lb = a:lower(), b:lower()
+    if la ~= lb then return la < lb and -1 or 1 end
+    if a == b then return 0 end
+    for i = 1, #a do
+        local x, y = a:sub(i, i), b:sub(i, i)
+        if x ~= y then return (x:lower() == x) and -1 or 1 end
+    end
+    return 0
+end

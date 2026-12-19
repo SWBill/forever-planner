@@ -1,6 +1,7 @@
 -- Game Plan -- Logic/Legacy.lua
--- Who has earned or planned which Legacy challenge. Ports of the website's allProfs, charStatus
--- and account, checked against them by the parity tests. Pure: plan in, plain tables out.
+-- Who has earned or planned which Legacy challenge. Ports of the website's allProfs, charStatus,
+-- account, contributions and legacySummary, checked against them by the parity tests. Pure: plan
+-- in, plain tables out.
 
 local _, ns = ...
 local Master = ns.Master
@@ -93,6 +94,67 @@ function Legacy.Account(chars)
         end
     end
     return { res = res, earned = earned, proj = projected, st = counted }
+end
+
+-- contributions(): what one character brings to the account. done and plan hold the challenges
+-- credited to them; dup the ones they also cover but someone else is credited with, as
+-- { id, by }. Listed in the master data's order (the website lists them in the order charStatus
+-- found them; the parity tests compare both in this order).
+function Legacy.Contributions(account, char)
+    local out, statuses = { done = {}, plan = {}, dup = {} }, {}
+    for _, entry in ipairs(account.st) do
+        if entry.c == char then statuses = entry.m end
+    end
+    for _, challenge in ipairs(Master.ALL) do
+        local id, status = challenge.id, statuses[challenge.id]
+        if status then
+            local result = account.res[id]
+            if result.credit == char then
+                local list = out[status]
+                list[#list + 1] = id
+            else
+                out.dup[#out.dup + 1] = { id = id, by = result.credit }
+            end
+        end
+    end
+    return out
+end
+
+-- legacySummary(): the Legacy page's numbers. cats: { key, name, total, earned, planned } per
+-- category; spend: points each character can spend now; rewards: { pts, state, n } per reward
+-- ("got"; "plan" with n still to earn; "short" with n more to plan); hc: the Hardcore pool's
+-- { earned, proj }, or nil without Hardcore characters.
+function Legacy.Summary(account, chars)
+    local cats = {}
+    for _, cat in ipairs(Master.CATS) do
+        local total, earned, planned = 0, 0, 0
+        for _, challenge in ipairs(Master.ALL) do
+            if challenge.cat == cat.key then
+                total = total + 1
+                local status = account.res[challenge.id].status
+                if status == "done" then earned = earned + 1
+                elseif status == "plan" then planned = planned + 1 end
+            end
+        end
+        cats[#cats + 1] = { key = cat.key, name = cat.name, total = total, earned = earned, planned = planned }
+    end
+    local rewards = {}
+    for _, reward in ipairs(Master.REWARDS) do
+        local pts = reward[1]
+        if account.earned >= pts then rewards[#rewards + 1] = { pts = pts, state = "got", n = 0 }
+        elseif account.proj >= pts then rewards[#rewards + 1] = { pts = pts, state = "plan", n = pts - account.earned }
+        else rewards[#rewards + 1] = { pts = pts, state = "short", n = pts - account.proj } end
+    end
+    local hardcore = {}
+    for _, char in ipairs(chars) do
+        if char.hc then hardcore[#hardcore + 1] = char end
+    end
+    local hc
+    if #hardcore > 0 then
+        local pool = Legacy.Account(hardcore)
+        hc = { earned = pool.earned, proj = pool.proj }
+    end
+    return { cats = cats, spend = math.min(account.earned, Master.SPEND_CAP), rewards = rewards, hc = hc }
 end
 
 -- Not from the website: the game's word on top of account(). A challenge the game says is done

@@ -2,7 +2,7 @@
 
 **Game Plan: Legacy and Alt Planner** is the World of Warcraft: Forever addon that goes with the planner website (`index.html` in this repo). This document is the reference for building it, and for the website changes that keep the two matched.
 
-Status: design 3, 19 December 2026. Build steps 1 to 5 done (client check, core, style and window, data, scans).
+Status: design 3, 19 December 2026. Build steps 1 to 6 done (client check, core, style and window, data, scans, logic).
 
 **History:** a first prototype was built to design 2 under the name Forever Legacy Planner. The design principles then changed: Blizzard UI frames, game data only, and a stricter quality bar. So the addon is being rebuilt from scratch to these rules rather than adapted. The prototype is removed from the repo when the rebuild starts.
 
@@ -518,6 +518,10 @@ When a vendor window opens, the shopping list can sit beside it, filtered to tha
 ## 11. Testing
 
 - **Logic parity:** a shared set of test plans (`tests/cases/*.json`) is run through the website's logic (Node) and the addon's Logic files (Lua 5.1). `tools/parity/website.js` copies the named functions straight out of `index.html`, so the test always checks the website's current code. Legacy totals, contributions, Advisor lists and tallies, shopping lists and cost totals must match exactly. Run on every change to either side.
+  - Functions that need the whole plan go through a pair of adapters (`tools/parity/adapters.js` and `adapters.lua`, kept in step) that run them on a case and give characters by ID.
+  - Most cases are generated from a fixed seed by `tools/parity/make_cases.py` (random but realistic plans, every source type, Hardcore and bank characters, ties), plus hand-written ones for edge cases. Rerun it after changing the master data.
+  - The tests are checked by breaking a port on purpose: each break that changes a result must fail a test. Done for step 6: 16 breaks, every one that can change a result caught.
+  - Matching JavaScript exactly means: a stable sort (`Util.StableSort`), `localeCompare` order for names (`Util.CompareText`), the same bracketing in float sums (the order changes the last digits and so ties), and treating an unknown effort tag as "never harder", as JavaScript's comparison with `undefined` does.
 - **Wowhead reader parity:** the same Sources exports, read on both sides, must give identical pieces.
 - **Codec:** codes made on one side decode on the other, including large plans and names with accents.
 - **Stand-in game:** `tools/stub/wow.lua` and `tools/stub/run.py`, a fake WoW API under real Lua 5.1. It is strict: an undefined game function, frame method or global is an error, so a misspelt API fails a test. Every test runs in a fresh Lua state and fails if any error reached the error handler or any global beyond those in section 0 was left behind. It loads the addon, opens every page, uses every control, tries every font and the extreme text and window sizes, and reports errors and unknown API calls. It also counts frames and memory before and after each page opens, and fails if a re-layout creates new frames. Run before every commit.
@@ -535,7 +539,13 @@ Built in sections, each tested by the owner before the next.
 3. **Style and window:** font objects, the window, tabs and sub-tabs, the page lifecycle, the minimap button, Settings (Appearance and Minimap). This proves the look and the font rule early. Done 18 Dec 2026: 58 tests in all, including one that fails if restyling or resizing creates any new frame. The other tabs show placeholder pages until built (`UI/Pages/Placeholders.lua`, deleted line by line as real pages arrive). The Settings class colour option waits for the character pages.
 4. **Data:** master data and its build script, State, Characters, Facts. Done 19 Dec 2026. The website now reads its tables from the generated block (checked page by page against the old version: identical) and keeps the `gp` field. Parity tests (`tools/parity/`) run the website's own `normState` against the addon's port on messy plans. 78 tests in all. Note for step 9: the JSON reader must turn a `null` inside an array into a placeholder rather than a gap, as the website treats `null` entries as blank characters.
 5. **Scans:** every scan in section 6, with the schedule and the "done is done" rule. Done 19 Dec 2026: 126 tests in all. The first in-game test of it found that logout reads come back empty, so the schedule now reads after login and on change instead (6.1). The read list was cut to what the website uses (section 6.1). `Logic/Legacy.lua` (allProfs, charStatus, account) came forward from step 6 because crediting needs it.
-6. **Logic:** Legacy, Professions, Advisor and Gear ports, with parity tests.
+6. **Logic:** Legacy, Professions, Advisor and Gear ports, with parity tests. Done 19 Dec 2026: 485 tests in all: 130 addon tests and 355 parity cases (the Advisor's run each plan for every Who, 321 runs in all).
+   - Logic the website kept inside its page code was first moved into named website functions, unchanged in behaviour: `legacySummary`, `profCoverage`, `advCounts` and `advView`. Checked page by page (13 pages) and view by view (97 Advisor, Legacy and Professions views, with and without Hardcore characters): identical.
+   - Ported: `contributions`, `legacySummary` (Logic/Legacy.lua); `profCoverage` (Logic/Professions.lua); `levelCost`, `effortLabel`, `advSuggestions`, `advPrereqs`, `advCounts`, `advView`, `applyAdvice` (Logic/Advisor.lua); `stopOf`, `shoppingList`, `sumCosts`, `profOf`, `craftStatus`, `wantedRecipes` (Logic/Gear.lua).
+   - Gear names (NPCs, factions, zones) come from a names source passed in. `Gear.Names(state)` works as the website does before it has any Wowhead names; step 8 adds names from the game and the location tables.
+   - `Legacy.Contributions` lists challenges in master-data order; the website's order is the order it happened to find them in. Same content, compared in that order.
+   - The Advisor's reasons go through the locale table with the website's wording, so they can be translated and are still checked word for word.
+   - The Wowhead Sources reader moves to step 8 with the rest of gear import.
 7. **Pages:** Roster, Character, Professions, Legacy Overview and Advisor, Account.
 8. **Gear:** the planner, shopping list, Wowhead import, manual entry, location tables (seeded from the pre-BiS lists) and the share code.
 9. **Sync:** export, codes, baseline, review list, and the website changes in section 10.

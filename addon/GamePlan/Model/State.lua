@@ -59,6 +59,7 @@ function State.NewId()
 end
 
 local function BlankAfter() return { p = "", skill = 0, goal = 300 } end
+State.BlankAfter = BlankAfter
 local function BlankProf() return { p = "", skill = 0, goal = 300, drop = false, after = BlankAfter() } end
 local function BlankGear() return { link = "", src = "", pieces = {} } end
 
