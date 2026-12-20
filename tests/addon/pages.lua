@@ -52,9 +52,9 @@ local function click(text, n)
     STUB.RunTimers()
 end
 
--- Opens a dropdown by its shown text and picks an entry by its text.
-local function pick(current, choice)
-    click(current)
+-- Opens a dropdown by its shown text (the n-th with that text) and picks an entry by its text.
+local function pick(current, choice, n)
+    click(current, n)
     local menu = STUB.menus[#STUB.menus]
     for _, item in ipairs(menu.items) do
         if item.text == choice then item.pick(item.data); STUB.RunTimers(); return menu end
@@ -550,6 +550,157 @@ function T.gear_pages_make_nothing_when_shown_again(ns)
         STUB.RunTimers()
     end
     eq(STUB.Count(), before, "objects created by showing the same gear again")
+end
+
+-- Adding gear by hand -------------------------------------------------------------------------------------------
+
+-- The form's item box: the visible one-line box under "Item (link or ID)".
+local function itemBox(ns)
+    for _, b in ipairs(STUB.EditBoxes(GamePlanFrame)) do
+        if not b.multiLine and b.maxLetters == 400 then return b end
+    end
+    error("no item box")
+end
+
+local function openPlanner(ns)
+    plan()
+    open(ns, "gear", "planner")
+end
+
+function T.add_a_shipped_item(ns)
+    openPlanner(ns)
+    STUB.names.equip[22150] = "INVTYPE_NECK"
+    STUB.Type(itemBox(ns), "22150")
+    STUB.RunTimers()
+    says("Quest", "the shipped source filled in")
+    click("Add piece")
+    local piece = char(ns, "b").gear.pieces[1]
+    eq(piece.id, 22150, "item")
+    eq(piece.slot, "Neck", "slot from the item")
+    eq(piece.src.t, "quest", "source from the shipped list")
+    eq(piece.src.quest, 8949, "the quest")
+    says("Added", "what was done")
+end
+
+function T.shift_click_a_link_into_the_box(ns)
+    openPlanner(ns)
+    STUB.names.equip[12936] = "INVTYPE_WRIST"
+    local box = itemBox(ns)
+    box:SetFocus()
+    ChatEdit_InsertLink("|cffa335ee|Hitem:12936::::::::60:::::|h[Battleborn Armbraces]|h|r")
+    STUB.RunTimers()
+    click("Add piece")
+    local piece = char(ns, "b").gear.pieces[1]
+    eq(piece.id, 12936, "item from the link")
+    eq(piece.slot, "Wrist", "slot")
+    eq(piece.src.npc, 10429, "source from the shipped list")
+end
+
+function T.link_ignored_without_focus(ns)
+    openPlanner(ns)
+    ChatEdit_InsertLink("|Hitem:12936|h[x]|h")
+    STUB.RunTimers()
+    eq(itemBox(ns):GetText(), "", "a link while typing in chat stays in chat")
+end
+
+function T.drop_an_item_from_the_bags(ns)
+    openPlanner(ns)
+    STUB.cursorItem = 13498
+    local box = itemBox(ns)
+    box.scripts.OnReceiveDrag(box)
+    STUB.RunTimers()
+    eq(STUB.cursorItem, nil, "cursor cleared")
+    eq(itemBox(ns):GetText(), "13498", "item in the box")
+end
+
+function T.a_new_vendor_is_remembered(ns)
+    openPlanner(ns)
+    STUB.names.equip[555] = "INVTYPE_CLOAK"
+    STUB.Type(itemBox(ns), "555")
+    STUB.RunTimers()
+    pick("Choose...", "Vendor")
+    pick("Choose...", "New location...")
+    for _, b in ipairs(STUB.EditBoxes(GamePlanFrame)) do
+        if b.maxLetters == 60 then STUB.Type(b, "A Vendor's Name") end
+    end
+    STUB.RunTimers()
+    local boxes = {}
+    for _, b in ipairs(STUB.EditBoxes(GamePlanFrame)) do if b.numeric and b:GetText() == "" then boxes[#boxes + 1] = b end end
+    STUB.Type(boxes[1], "777")            -- NPC ID
+    STUB.RunTimers()
+    says("A vendor needs a price.", "what's missing")
+    pick("None", "Gold", 2)           -- the first "None" is the Zone
+    for _, b in ipairs(STUB.EditBoxes(GamePlanFrame)) do if b.numeric and b:GetText() == "" then STUB.Type(b, "5"); break end end
+    STUB.RunTimers()
+    click("Add piece")
+    local piece = char(ns, "b").gear.pieces[1]
+    eq(piece.src.t, "vendor", "vendor")
+    eq(piece.src.npc, 777, "the new NPC")
+    eq(piece.src.cost.copper, 50000, "5 gold")
+    eq(GamePlanDB.locations.npcs[777], "A Vendor's Name", "the name remembered")
+    eq(GamePlanDB.locations.list[1].npc, 777, "the location remembered")
+    says("A Vendor's Name", "the name shown")
+end
+
+function T.what_is_missing_is_said(ns)
+    openPlanner(ns)
+    says("Put an item in the box first.")
+    STUB.Type(itemBox(ns), "4242")
+    STUB.RunTimers()
+    says("Pick a slot.")
+    click("Add piece")
+    eq(#char(ns, "b").gear.pieces, 0, "nothing added")
+end
+
+function T.right_click_edits_and_removes(ns)
+    plan()
+    importWarrior(ns)
+    local row
+    for _, b in ipairs(STUB.Clickables(GamePlanFrame)) do
+        if b.data and b.data.piece and b.data.piece.slot == "Neck" then row = b end
+    end
+    STUB.Click(row, "RightButton")
+    STUB.RunTimers()
+    says("Edit Neck", "the form edits the piece")
+    eq(char(ns, "b").gear.pieces[2].have, false, "a right click doesn't tick")
+    pick("Neck", "Back")
+    click("Save changes")
+    eq(char(ns, "b").gear.pieces[2].slot, "Back", "slot changed")
+    STUB.Click(row, "RightButton")
+    STUB.RunTimers()
+    local count = #char(ns, "b").gear.pieces
+    arm("Remove piece")
+    confirm("Click again to remove")
+    STUB.RunTimers()
+    eq(#char(ns, "b").gear.pieces, count - 1, "removed")
+end
+
+function T.editing_keeps_an_exact_price(ns)
+    plan()
+    importWarrior(ns)
+    local chest
+    for _, p in ipairs(char(ns, "b").gear.pieces) do if p.slot == "Chest" then chest = p end end
+    local row
+    for _, b in ipairs(STUB.Clickables(GamePlanFrame)) do if b.data and b.data.piece == chest then row = b end end
+    STUB.Click(row, "RightButton")
+    STUB.RunTimers()
+    click("Save changes")
+    eq(chest.src.cost.copper, 228529, "the price to the copper")
+    eq(chest.src.item, 227404, "the token")
+end
+
+function T.share_code_in_settings(ns)
+    plan()
+    open(ns, "settings")
+    says("can be shared from here", "nothing added yet")
+    GamePlanDB.locations.npcs[777] = "A Vendor's Name"
+    GamePlanDB.locations.list[1] = { kind = "npc", npc = 777, zone = 33 }
+    open(ns, "settings")
+    says("You've added 1 locations and 1 NPC names", "the count")
+    local code
+    for _, b in ipairs(STUB.EditBoxes(GamePlanFrame)) do if b:GetText():sub(1, 5) == "GPL1:" then code = b:GetText() end end
+    yes(code, "the code shown")
+    eq(ns.LocationLogic.ReadShareCode(code).npcs[777], "A Vendor's Name", "the code reads back")
 end
 
 return T

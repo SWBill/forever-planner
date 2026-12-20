@@ -24,6 +24,9 @@ local DEFAULTS = {
     -- the account's Legacy challenges (Scan/Legacy.lua): achievement ID -> our challenge ID (or
     -- false if unmatched), the game build they were found in, completed challenges, points
     legacy = { ids = {}, unmatched = {}, done = {} },
+    -- locations the player added by hand (Logic/Locations.lua): NPC names they typed, and
+    -- location templates, offered in the Add a piece form and exported by the share code
+    locations = { npcs = {}, list = {} },
     -- state, the plan, is set up by Model/State.lua once the saved data is loaded
 }
 

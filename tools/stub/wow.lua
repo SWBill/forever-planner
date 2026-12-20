@@ -198,7 +198,7 @@ function Button:Disable() self.enabled = false end
 function Button:IsEnabled() return self.enabled end
 function Button:LockHighlight() self.lit = true end
 function Button:UnlockHighlight() self.lit = false end
-function Button:RegisterForClicks() end
+function Button:RegisterForClicks(...) self.clicks = { ... } end
 function Button:SetChecked(on) self.checked = on and true or false end
 function Button:GetChecked() return self.checked end
 
@@ -297,6 +297,22 @@ C_Item = {
 }
 ITEM_QUALITY_COLORS = { [4] = { r = .64, g = .21, b = .93 } }
 C_Spell = { GetSpellName = function(id) return STUB.names.spell[id] end }
+C_Item.GetItemInfoInstant = function(id) return id, nil, nil, STUB.names.equip and STUB.names.equip[id] end
+STUB.names.equip = {}
+
+-- The cursor: STUB.cursor_item holds an item being dragged.
+function GetCursorInfo() if STUB.cursorItem then return "item", STUB.cursorItem end end
+function ClearCursor() STUB.cursorItem = nil end
+
+-- Shift-clicks go to the chat box; hooks run after it.
+STUB.hooks = {}
+function ChatEdit_InsertLink(link) for _, hook in ipairs(STUB.hooks.ChatEdit_InsertLink or {}) do hook(link) end; return false end
+function hooksecurefunc(target, name, hook)
+    if type(target) == "string" then target, name, hook = nil, target, name end
+    if target then error("stub: only global hooks are stood in for", 2) end
+    STUB.hooks[name] = STUB.hooks[name] or {}
+    table.insert(STUB.hooks[name], hook)
+end
 C_QuestLog = { GetTitleForQuestID = function(id) return STUB.names.quest[id] end }
 UISpecialFrames = {}
 SlashCmdList = {}
@@ -485,7 +501,16 @@ function STUB.Slash(text) SlashCmdList.GAMEPLAN(text) end
 
 function STUB.Listening(event) return next(STUB.events[event] or {}) ~= nil end
 
+-- A button only takes the clicks it registered for (left only, unless it says otherwise).
 function STUB.Click(button, mouseButton)
+    mouseButton = mouseButton or "LeftButton"
+    if mouseButton ~= "LeftButton" then
+        local takes = false
+        for _, click in ipairs(button.clicks or {}) do
+            if click == mouseButton .. "Up" or click == mouseButton .. "Down" or click == "AnyUp" then takes = true end
+        end
+        if not takes then error("stub: this button doesn't take " .. mouseButton .. " clicks", 2) end
+    end
     if button.kind == "CheckButton" then button.checked = not button.checked end
     button.scripts.OnClick(button, mouseButton or "LeftButton")
 end

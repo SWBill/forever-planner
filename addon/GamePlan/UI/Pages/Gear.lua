@@ -163,7 +163,12 @@ local function DoImport()
     Changed()
 end
 
-local function TogglePiece(data)
+-- A left click toggles Have; a right click edits the piece in the Add a piece form.
+local function TogglePiece(data, button)
+    if button == "RightButton" then
+        ns.GearForm.Edit(planner.form, data.piece)
+        return
+    end
     data.piece.have = not data.piece.have
     Changed()
 end
@@ -215,6 +220,7 @@ function planner.Build(frame)
     planner.clickNote = W.Text(frame, "note")
     planner.clickNote:SetText(L.CLICK_TO_TICK)
 
+    planner.form = ns.GearForm.New(frame)
     planner.shopCard = Kit.Card(frame, L.SHOPPING_LIST)
     planner.shopNote = W.Text(frame, "note")
     planner.best = W.Text(frame, "body")
@@ -287,6 +293,7 @@ function planner.Refresh()
     planner.gearTable:SetRows(PieceRows(gear, names))
     planner.enchTable:SetRows(PieceRows(ench, names))
     planner.nEnch = #ench
+    ns.GearForm.Refresh(planner.form)
     ShoppingSummary(Gear.ShoppingList({ char }, names), false, names)
 end
 
@@ -301,6 +308,7 @@ function planner.Layout(frame, width)
     for _, key in ipairs(REGIONS) do planner[key]:Hide() end
     for _, t in ipairs({ planner.gearTable, planner.enchTable, planner.shopTable }) do t.frame:Hide() end
     planner.link.label:Hide(); planner.link.control:Hide()
+    ns.GearForm.Hide(planner.form)
     planner.bar:Layout(column, inner)
     if planner.mode == "none" then
         column:Add(planner.empty, W.Wrap(planner.empty, inner), 12)
@@ -345,6 +353,7 @@ function planner.Layout(frame, width)
     end
     if planner.msg:GetText() ~= "" then column:Add(planner.msg, W.Wrap(planner.msg, inside), 8) end
     column:EndCard(planner.planCard)
+    ns.GearForm.Layout(planner.form, column, inner)
     if not planner.hasGear then return column.y + 8 end
 
     inside = column:BeginCard(planner.gearCard, inner)
@@ -364,7 +373,8 @@ end
 
 local shop = {}
 
-local function Tick(data)
+local function Tick(data, button)
+    if button == "RightButton" then return end
     data.piece.have = true
     local label = (view.mode == "acct" and (data.char.name .. " · ") or "") .. data.piece.slot
         .. (data.piece.k == "e" and L.ENCHANT_SUFFIX or "")

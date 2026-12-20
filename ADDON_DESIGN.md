@@ -2,7 +2,7 @@
 
 **Game Plan: Legacy and Alt Planner** is the World of Warcraft: Forever addon that goes with the planner website (`index.html` in this repo). This document is the reference for building it, and for the website changes that keep the two matched.
 
-Status: design 3, 19 December 2026. Build steps 1 to 7 done (client check, core, style and window, data, scans, logic, pages), and step 8a (gear planner, shopping list, Wowhead import).
+Status: design 3, 19 December 2026. Build steps 1 to 8 done (client check, core, style and window, data, scans, logic, pages, gear).
 
 **History:** a first prototype was built to design 2 under the name Forever Legacy Planner. The design principles then changed: Blizzard UI frames, game data only, and a stricter quality bar. So the addon is being rebuilt from scratch to these rules rather than adapted. The prototype is removed from the repo when the rebuild starts.
 
@@ -565,7 +565,13 @@ Built in sections, each tested by the owner before the next.
      - Recipes wanted, on the Character's Professions tab. Opening a profession window settles Known and Not known for every recipe a plan wants from it.
      - Item names are in their quality colour, and pointing at a piece shows the game's own tooltip.
      - Left for later: the website's "Copy as text" (the game can't write the clipboard, so it needs a select-and-copy box) and its zone and currency namers (names typed on the website reach the addon with sync).
-   - **8b:** adding gear by hand (item, slot, source from the location list), player-added locations, and the share code.
+   - **8b, done 20 Dec 2026** (566 tests):
+     - The Add a piece card on the Gear planner: Item or Enchant; the item box takes a typed ID, a Wowhead address, a shift-clicked link (a hook after the game's `ChatFrameUtil.InsertLink` / `ChatEdit_InsertLink`, only while the box has focus) or an item dropped from the bags (`GetCursorInfo`). The slot is guessed from `C_Item.GetItemInfoInstant` (a second ring or trinket goes in slot 2). An item in the shipped list fills its source in.
+     - Otherwise: Comes from (boss or NPC drop, zone drop, world drop, quest, vendor, token at a vendor, crafted, reputation, other), then Where, from every known location of that kind (the shipped list, every piece in the plan, the player's own) with New location... at the end; then cost (gold or a currency), standing, or the recipe as needed. The form says what's still missing, and shows the piece as it will read.
+     - Right-click a piece in the planner to edit or remove it in the same form; a price read to the copper is kept unless changed.
+     - Sources stay in the website's shape (`Logic/Locations.lua`), so sync and the Gear logic read hand-added pieces as imported ones.
+     - A location the player adds is kept in `GamePlanDB.locations` (with an NPC name they type) and offered from then on. Settings has Share my added locations: a `GPL1:` code (an ordered text of the locations, in base64, so the same locations always give the same code) to copy and post. `ReadShareCode` reads one back, for checking codes before merging them into the shipped table.
+     - Not built: matching imported sources to existing locations by name. Sources are matched by ID (an NPC, quest, faction or zone ID is the same everywhere), which covers it without guessing.
 9. **Sync:** export, codes, baseline, review list, and the website changes in section 10.
 10. **Polish:** first-run help, `/gameplan help`, the in-game check list, a closed test with a few players, then the public beta.
 

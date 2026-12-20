@@ -2,7 +2,7 @@
 ## Title: Game Plan
 ## Notes: Legacy and alt planner: characters, professions, gear and Legacy Points.
 ## Author: SWBill
-## Version: 0.4.0
+## Version: 0.5.0
 ## X-License: All Rights Reserved
 ## IconTexture: Interface\Icons\inv_inscription_scroll_kings
 ## SavedVariables: GamePlanDB
@@ -28,6 +28,7 @@ Logic\Professions.lua
 Logic\Advisor.lua
 Logic\Gear.lua
 Logic\WowheadImport.lua
+Logic\Locations.lua
 Model\FromGame.lua
 Scan\Character.lua
 Scan\Items.lua
@@ -46,6 +47,7 @@ UI\Pages\Common.lua
 UI\Pages\GearText.lua
 UI\Pages\Roster.lua
 UI\Pages\Character.lua
+UI\Pages\GearForm.lua
 UI\Pages\Gear.lua
 UI\Pages\Professions.lua
 UI\Pages\Legacy.lua

@@ -77,8 +77,9 @@ function Names.Currency(id)
     return name ~= "" and name or nil
 end
 
+-- An NPC's name: the shipped table's, else one the player typed when adding a location.
 function Names.Npc(id)
-    return ns.Locations.NPCS[id]
+    return ns.Locations.NPCS[id] or (ns.db and ns.db.locations.npcs[id]) or nil
 end
 
 -- A zone's name by its Wowhead (area) id, from the game, if the client has the call.

@@ -147,6 +147,7 @@ function Kit.Table(parent, columns, onClick, onDrag)
             self.highlight:Hide()
             if self.tooltip then GameTooltip:Hide() end
         end)
+        if onClick then row:RegisterForClicks("LeftButtonUp", "RightButtonUp") end
         row:SetScript("OnClick", function(self, button)
             if tbl.dragged then return end      -- the end of a drag isn't a click
             if self.data and onClick then onClick(self.data, button) end
