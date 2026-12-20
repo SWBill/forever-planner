@@ -215,6 +215,7 @@ end
 -- Sub-tabs: a row of standard buttons, the current one held lit.
 function W.SelectSubTab(button, selected)
     if selected then button:LockHighlight() else button:UnlockHighlight() end
+    button:SetAlpha(selected and 1 or .55)     -- so the chosen one stands out from the rest
 end
 
 -- Text boxes ----------------------------------------------------------------------------------------

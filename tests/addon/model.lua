@@ -138,4 +138,40 @@ function T.plan_keeps_website_ids_as_strings(ns)
     eq(ns.State.Get().chars[1].recipes["14146"], true, "recipe keyed by string")
 end
 
+-- Surnames ---------------------------------------------------------------------------------------------
+
+function T.surname_from_the_second_return(ns)
+    STUB.game.player.surname = "Juice"
+    STUB.Login("GamePlan")
+    local char = ns.State.Get().chars[1]
+    eq(char.name, "Soul", "first name")
+    eq(char.surname, "Juice", "surname")
+    eq(ns.Facts.Peek(STUB.game.player.guid).surname, "Juice", "surname fact")
+end
+
+function T.surname_from_one_string(ns)
+    STUB.game.player.name = "Soul Juice"
+    STUB.Login("GamePlan")
+    local char = ns.State.Get().chars[1]
+    eq(char.name, "Soul", "first name")
+    eq(char.surname, "Juice", "surname")
+end
+
+function T.surname_links_the_right_plan_character(ns)
+    GamePlanDB = { version = 1, state = { chars = {
+        { id = "x", name = "Soul", surname = "Other", cls = "Mage" },
+        { id = "y", name = "Soul", surname = "Juice", cls = "Warlock" },
+    } } }
+    STUB.game.player.surname = "Juice"
+    STUB.Login("GamePlan")
+    eq(ns.State.CharById("y").gp.guid, STUB.game.player.guid, "linked by both names")
+    eq(ns.State.CharById("x").gp, nil, "the other Soul left alone")
+end
+
+function T.no_surname_keeps_the_plans(ns)
+    GamePlanDB = { version = 1, state = { chars = { { id = "y", name = "Soul", surname = "Juice", cls = "Warlock" } } } }
+    STUB.Login("GamePlan")
+    eq(ns.State.CharById("y").surname, "Juice", "surname kept")
+end
+
 return T

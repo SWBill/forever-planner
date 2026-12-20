@@ -408,4 +408,30 @@ function T.missing_saved_font_still_named(ns)
     eq((ns.Style.Font("body"):GetFont()), "Fonts\\FRIZQT__.TTF", "falls back to the game font")
 end
 
+-- Kit -------------------------------------------------------------------------------------------------
+
+function T.wrapped_label_pushes_its_row_down(ns)
+    login()
+    local frame = CreateFrame("Frame", nil, UIParent)
+    local long = ns.Kit.Field(frame, string.rep("from the game, just now ", 6), CreateFrame("Button", nil, frame))
+    local short = ns.Kit.Field(frame, "Goal", CreateFrame("Button", nil, frame))
+    local column = ns.Layout.Column(frame, 0, 0)
+    ns.Kit.FlowFields(column, { long, short }, 400, 150)
+    local longY, shortY = long.control.points[1][5], short.control.points[1][5]
+    eq(longY, shortY, "controls in a line level with each other")
+    yes(-longY > ns.Style.Line("label") * 2, "control below the wrapped label")
+end
+
+function T.cap_mark_sits_above_the_bar(ns)
+    login()
+    local frame = CreateFrame("Frame", nil, UIParent)
+    local track = ns.Kit.Track(frame)
+    track:Set(65, 11, 17, { { 16, "16 cap", true }, { 15, "15" } })
+    track:Layout(600)
+    yes(track.above > 0, "room kept above the bar")
+    local point = track.marks.items[1].text:GetPoint(1)
+    eq(point, "BOTTOM", "cap label anchored by its bottom, over the bar")
+    eq(track.marks.items[2].text:GetPoint(1), "TOP", "reward label under the bar")
+end
+
 return T

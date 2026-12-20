@@ -165,8 +165,18 @@ local function Refresh()
     parts.empty:SetText(#v.list > 0 and L.ALL_PLANNED or L.NOTHING_LEFT)
 end
 
+-- The width the effort buttons need: their longest label, "Moderate (default)" or so.
+local function EffortWidth(pool, count)
+    local widest = 0
+    for i = 1, count do
+        local text = pool.items[i].effort:GetFontString()
+        widest = math.max(widest, math.ceil(text:GetStringWidth()))
+    end
+    return math.max(100, widest + 28)
+end
+
 local function LayoutRows(column, pool, count, width)
-    local effortWidth = 120
+    local effortWidth = EffortWidth(pool, count)
     for i = 1, count do
         local row = pool.items[i]
         local planned = row.s.status == "plan"

@@ -84,6 +84,8 @@ function Region:IsVisible()
     while o do if not o.shown then return false end o = o.parent end
     return true
 end
+function Region:SetAlpha(a) self.alpha = a end
+function Region:GetAlpha() return self.alpha or 1 end
 function Region:GetParent() return self.parent end
 -- Screen edges: unknown (nil) unless a test places the region.
 function Region:GetTop() return self.top end
@@ -368,7 +370,11 @@ INVSLOT_FIRST_EQUIPPED, INVSLOT_LAST_EQUIPPED = 1, 19
 
 local function player() return STUB.game.player end
 function UnitGUID(unit) return unit == "player" and player().guid or nil end
-function UnitName(unit) return unit == "player" and player().name or nil end
+-- Forever's newer shape: the surname in the second return (STUB.game.player.surname).
+function UnitName(unit)
+    if unit ~= "player" then return nil end
+    return player().name, player().surname
+end
 function UnitLevel(unit) return unit == "player" and player().level or 0 end
 function UnitClass(unit) local p = player(); return p.class:sub(1, 1) .. p.class:sub(2):lower(), p.class end
 function UnitRace(unit) local p = player(); return p.race, p.raceToken end

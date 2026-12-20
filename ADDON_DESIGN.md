@@ -256,7 +256,7 @@ For entering gear sources by hand, and for tidying imported ones.
 
 | Data | When it's read |
 |---|---|
-| Name, class, race, faction | Login (straight away) |
+| Name, surname, class, race, faction | Login (straight away). Forever gives every character a surname: from client 1.60.1.70009 it's the second return of `UnitName("player")` (the old realm slot); earlier builds gave "First Surname" as one string (both measured by AltStable). Both shapes are read. A plan character is linked by first name and surname. |
 | Level | Login, window open. Also a level-up listener (it fires 59 times in a character's life), which turns itself off at max level or for characters marked as bank characters. |
 | Profession skills (main and secondary) | Login, window open, and after a skill-up (`SKILL_LINES_CHANGED`) |
 | Recipes known | While a profession window is open (the only time the game shows them), half a second after the list stops changing. Never from a linked, guild or NPC crafting window, nor while the window reports a profession name we don't know (it can be blank while filling in). |

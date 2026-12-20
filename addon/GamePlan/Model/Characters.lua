@@ -28,21 +28,31 @@ local function ByGuid(guid)
     end
 end
 
--- A plan character not yet linked to the game, with this name (any capitalisation).
-local function UnlinkedByName(name)
-    name = strlower(name)
+-- A plan character not yet linked to the game with this name (any capitalisation): first one
+-- with the same surname, then one with no surname yet, then one whose name field holds both.
+local function UnlinkedByName(name, surname)
+    local first, last = strlower(name), strlower(surname or "")
+    local full = last ~= "" and (first .. " " .. last) or first
+    local matches = { {}, {}, {} }
     for _, char in ipairs(State.Get().chars) do
-        if not Characters.Exists(char) and strlower(char.name) == name then return char end
+        if not Characters.Exists(char) then
+            local n, s = strlower(char.name), strlower(char.surname or "")
+            if n == first and s == last then table.insert(matches[1], char)
+            elseif n == first and s == "" then table.insert(matches[2], char)
+            elseif n == full and s == "" then table.insert(matches[3], char) end
+        end
     end
+    return matches[1][1] or matches[2][1] or matches[3][1]
 end
 
 -- Called with what the game says about the logged-in character:
--- info = { guid, name, cls, race, faction, level }, with class and race as the website names them.
+-- info = { guid, name, surname, cls, race, faction, level }, with class and race as the website
+-- names them. An empty surname (a client that doesn't give one) leaves the plan's alone.
 -- Links or adds the plan character, and lets the game's facts override the plan (4.3). Returns
 -- the character, and whether the plan changed (the caller announces it).
 function Characters.Arrive(info)
     local state = State.Get()
-    local char = ByGuid(info.guid) or UnlinkedByName(info.name)
+    local char = ByGuid(info.guid) or UnlinkedByName(info.name, info.surname)
     local changed = false
     if not char then
         char = State.BlankChar()      -- as the website adds a character: goals at their defaults
@@ -54,6 +64,10 @@ function Characters.Arrive(info)
     char.gp.lastSeen = time()
     for _, field in ipairs({ "name", "cls", "race", "faction" }) do
         if char[field] ~= info[field] then char[field], changed = info[field], true end
+    end
+    if info.surname and info.surname ~= "" then
+        if char.surname ~= info.surname then char.surname, changed = info.surname, true end
+        Facts.Set(info.guid, "surname", info.surname)
     end
     if char.gp.guid ~= info.guid then char.gp.guid, changed = info.guid, true end
     if info.level > char.level then char.level, changed = info.level, true end   -- raised only

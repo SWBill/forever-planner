@@ -113,11 +113,11 @@ function Pages.Facts(char)
 end
 
 -- True if the game has confirmed this field, so the plan can't change it. `field` is a plan field
--- (name, cls, race, faction, level) or a profession name for its skill.
+-- (name, surname, cls, race, faction, level) or a profession name for its skill.
 function Pages.Locked(char, field)
     local facts = Pages.Facts(char)
     if not facts then return false end
-    if field == "name" or field == "cls" or field == "race" or field == "level" then return facts[field] ~= nil end
+    if field == "name" or field == "surname" or field == "cls" or field == "race" or field == "level" then return facts[field] ~= nil end
     if field == "faction" then return facts.faction ~= nil end
     return facts.skills ~= nil and facts.skills[field] ~= nil
 end

@@ -70,7 +70,7 @@ local function Refresh()
     else
         parts.game:SetText("")
     end
-    local marks = { { SPEND_CAP, L.CAP_MARK:format(SPEND_CAP) } }
+    local marks = { { SPEND_CAP, L.CAP_MARK:format(SPEND_CAP), true } }
     for _, reward in ipairs(Master.REWARDS) do marks[#marks + 1] = { reward[1], tostring(reward[1]) } end
     parts.track:Set(TOTAL, account.earned, account.proj, marks)
     parts.legend:SetText(Kit.Color("done", L.EARNED) .. "   " .. Kit.Color("plan", L.PLANNED) .. "   "
@@ -154,7 +154,9 @@ local function LayoutPage(frame, width)
     parts.planned:SetPoint("TOPLEFT", parts.earned, "TOPLEFT", half + 24, 0)
     W.Wrap(parts.planned, half)
     if parts.game:GetText() ~= "" then column:Add(parts.game, W.Wrap(parts.game, inside), 4) else parts.game:Hide() end
-    column:Add(parts.track.frame, parts.track:Layout(inside), 12)
+    local trackHeight = parts.track:Layout(inside)
+    column:Skip(12 + parts.track.above)
+    column:Add(parts.track.frame, trackHeight - parts.track.above, 0)
     column:Add(parts.legend, W.Wrap(parts.legend, inside), 4)
 
     column:Add(parts.byCategory, Style.Line("label"), 14)

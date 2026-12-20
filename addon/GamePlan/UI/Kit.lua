@@ -333,7 +333,8 @@ function Kit.Track(parent)
         return mark
     end)
 
-    -- marks = { { at, text }, ... }
+    -- marks = { { at, text, above }, ... }; a mark with `above` has its label over the bar, so two
+    -- marks close together (the spending cap at 16, the first reward at 15) don't overlap.
     function track:Set(total, earnedValue, plannedValue, marks)
         self.total, self.earned, self.planned, self.markList = total, earnedValue, plannedValue, marks
         for i, spec in ipairs(marks) do
@@ -362,9 +363,18 @@ function Kit.Track(parent)
             mark.line:SetPoint("TOPLEFT", frame, "TOPLEFT", At(spec[1]), 2)
             mark.line:SetSize(1, barHeight + 4)
             mark.text:ClearAllPoints()
-            mark.text:SetPoint("TOP", mark.line, "BOTTOM", 0, -1)
+            if spec[3] then
+                mark.line:ClearAllPoints()
+                mark.line:SetPoint("BOTTOMLEFT", frame, "BOTTOMLEFT", At(spec[1]), -2)
+                mark.text:SetPoint("BOTTOM", mark.line, "TOP", 0, 1)
+            else
+                mark.text:SetPoint("TOP", mark.line, "BOTTOM", 0, -1)
+            end
         end
-        return barHeight + Style.Line("small") + 4
+        local above = false
+        for _, spec in ipairs(self.markList) do if spec[3] then above = true end end
+        self.above = above and (Style.Line("small") + 2) or 0
+        return barHeight + Style.Line("small") + 4 + self.above
     end
 
     return track
@@ -378,35 +388,38 @@ function Kit.Field(parent, label, control)
     return field
 end
 
--- Places fields left to right, wrapping to a new line, each `fieldWidth` wide. Returns the height.
+-- Places fields left to right, wrapping to a new line, each `fieldWidth` wide. A label may wrap
+-- (a "from the game" marker), so each line of fields is as tall as its tallest label.
 function Kit.FlowFields(column, fields, width, fieldWidth, indent)
     indent = indent or 0
     local perLine = math.max(1, math.floor((width + 12) / (fieldWidth + 12)))
-    local labelHeight, controlHeight = Style.Line("label"), Style.Line("button") + 8
-    local startY = column.y + (column.first and 0 or 10)
-    local shownIndex = 0
+    local controlHeight = Style.Line("button") + 8
+    local shown = {}
     for _, field in ipairs(fields) do
-        if field.shown ~= false then
-            local line, slot = math.floor(shownIndex / perLine), shownIndex % perLine
-            local x, y = indent + slot * (fieldWidth + 12), startY + line * (labelHeight + controlHeight + 12)
+        if field.shown ~= false then shown[#shown + 1] = field
+        else field.label:Hide(); field.control:Hide() end
+    end
+    local y = column.y + (column.first and 0 or 10)
+    for first = 1, #shown, perLine do
+        local labelHeight = Style.Line("label")
+        for i = first, math.min(first + perLine - 1, #shown) do
+            labelHeight = math.max(labelHeight, W.Wrap(shown[i].label, fieldWidth))
+        end
+        for i = first, math.min(first + perLine - 1, #shown) do
+            local field, x = shown[i], indent + (i - first) * (fieldWidth + 12)
             field.label:ClearAllPoints()
             field.label:SetPoint("TOPLEFT", column.parent, "TOPLEFT", column.left + x, -y)
-            field.label:SetWidth(fieldWidth)
             field.label:Show()
             local control = field.control
             control:ClearAllPoints()
             control:SetPoint("TOPLEFT", column.parent, "TOPLEFT", column.left + x + (control.inset or 0), -(y + labelHeight + 2))
             control:SetSize(fieldWidth - (control.inset or 0) * 2, controlHeight)
             control:Show()
-            shownIndex = shownIndex + 1
-        else
-            field.label:Hide()
-            field.control:Hide()
         end
+        y = y + labelHeight + 2 + controlHeight + 12
     end
-    local lines = math.ceil(shownIndex / perLine)
     column.first = false
-    column.y = startY + lines * (labelHeight + controlHeight + 12) - 12
+    column.y = #shown > 0 and (y - 12) or column.y
     return column.y
 end
 

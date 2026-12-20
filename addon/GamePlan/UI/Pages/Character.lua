@@ -226,7 +226,7 @@ local function DetailsPage()
         end
         p.fields = {
             Labelled(frame, L.F_NAME, Text("name", function(t) t = t:match("^%s*(.-)%s*$"); return t ~= "" and t or L.UNNAMED end), "name"),
-            Labelled(frame, L.F_SURNAME, Text("surname")),
+            Labelled(frame, L.F_SURNAME, Text("surname"), "surname"),
             Labelled(frame, L.F_CLASS, Choice("cls", ClassChoices), "cls"),
             Labelled(frame, L.F_RACE, Choice("race", RaceChoices), "race"),
             Labelled(frame, L.F_FACTION, Choice("faction", FactionChoices), "faction"),
