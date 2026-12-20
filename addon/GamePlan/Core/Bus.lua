@@ -12,6 +12,7 @@ ns.MSG = {
     SYNC_CHANGED = "SYNC_CHANGED",      -- sync was unlocked or hidden
     WINDOW_SHOWN = "WINDOW_SHOWN",      -- the main window opened (scans refresh what it shows)
     WINDOW_HIDDEN = "WINDOW_HIDDEN",    -- the main window closed
+    NAMES_CHANGED = "NAMES_CHANGED",    -- item or quest names the game was asked for have loaded
 }
 
 local registry = ns.Util.NewRegistry()

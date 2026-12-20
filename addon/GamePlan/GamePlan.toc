@@ -2,7 +2,7 @@
 ## Title: Game Plan
 ## Notes: Legacy and alt planner: characters, professions, gear and Legacy Points.
 ## Author: SWBill
-## Version: 0.3.3
+## Version: 0.4.0
 ## X-License: All Rights Reserved
 ## IconTexture: Interface\Icons\inv_inscription_scroll_kings
 ## SavedVariables: GamePlanDB
@@ -19,6 +19,7 @@ Core\Bus.lua
 Core\DB.lua
 Core\Slash.lua
 Data\Master.lua
+Data\Locations.lua
 Model\State.lua
 Model\Facts.lua
 Model\Characters.lua
@@ -31,6 +32,7 @@ Model\FromGame.lua
 Scan\Character.lua
 Scan\Items.lua
 Scan\Recipes.lua
+Scan\Names.lua
 Scan\Legacy.lua
 Scan\Schedule.lua
 UI\Style.lua
@@ -41,8 +43,10 @@ UI\Window.lua
 UI\Minimap.lua
 UI\Pages\Tabs.lua
 UI\Pages\Common.lua
+UI\Pages\GearText.lua
 UI\Pages\Roster.lua
 UI\Pages\Character.lua
+UI\Pages\Gear.lua
 UI\Pages\Professions.lua
 UI\Pages\Legacy.lua
 UI\Pages\Advisor.lua

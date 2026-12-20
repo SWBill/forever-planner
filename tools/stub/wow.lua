@@ -284,6 +284,20 @@ function GameTooltip:SetOwner(owner) self.owner = owner; self.lines = {} end
 function GameTooltip:SetText(text) self.lines = { text } end
 function GameTooltip:AddLine(text) self.lines[#self.lines + 1] = text end
 function GameTooltip_Hide() GameTooltip:Hide() end
+function GameTooltip:SetItemByID(id) self.lines = { "item " .. id } end
+function GameTooltip:SetSpellByID(id) self.lines = { "spell " .. id } end
+
+-- Names the game knows (STUB.names.item[id] etc.); an item not there yet is asked for.
+STUB.names = { item = {}, spell = {}, quest = {} }
+STUB.itemRequests = {}
+C_Item = {
+    GetItemNameByID = function(id) return STUB.names.item[id] end,
+    RequestLoadItemDataByID = function(id) STUB.itemRequests[#STUB.itemRequests + 1] = id end,
+    GetItemQualityByID = function(id) return STUB.names.item[id] and 4 or nil end,
+}
+ITEM_QUALITY_COLORS = { [4] = { r = .64, g = .21, b = .93 } }
+C_Spell = { GetSpellName = function(id) return STUB.names.spell[id] end }
+C_QuestLog = { GetTitleForQuestID = function(id) return STUB.names.quest[id] end }
 UISpecialFrames = {}
 SlashCmdList = {}
 

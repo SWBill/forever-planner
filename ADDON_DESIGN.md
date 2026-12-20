@@ -2,7 +2,7 @@
 
 **Game Plan: Legacy and Alt Planner** is the World of Warcraft: Forever addon that goes with the planner website (`index.html` in this repo). This document is the reference for building it, and for the website changes that keep the two matched.
 
-Status: design 3, 19 December 2026. Build steps 1 to 7 done (client check, core, style and window, data, scans, logic, pages).
+Status: design 3, 19 December 2026. Build steps 1 to 7 done (client check, core, style and window, data, scans, logic, pages), and step 8a (gear planner, shopping list, Wowhead import).
 
 **History:** a first prototype was built to design 2 under the name Forever Legacy Planner. The design principles then changed: Blizzard UI frames, game data only, and a stricter quality bar. So the addon is being rebuilt from scratch to these rules rather than adapted. The prototype is removed from the repo when the rebuild starts.
 
@@ -555,7 +555,17 @@ Built in sections, each tested by the owner before the next.
    - Values the game has confirmed (name, class, race, faction, level, profession and secondary skills) are locked, with "from the game, 3 hours ago" by the label.
    - Moved: the character's "recipes wanted" panel to step 8 (it belongs with gear); the sub-tab badges ("2 to check", Legacy counts) and the minimap tooltip to step 10.
    - Not built: the "Horde and Alliance breakdown" listed for the Overview in 8.5. The website has no such section; to discuss.
-8. **Gear:** the planner, shopping list, Wowhead import, manual entry, location tables (seeded from the pre-BiS lists) and the share code.
+8. **Gear:** the planner, shopping list, Wowhead import, manual entry, location tables (seeded from the pre-BiS lists) and the share code. In two parts:
+   - **8a, done 20 Dec 2026** (550 tests):
+     - The owner's nine pre-BiS lists are in `data/prebis/`. Read with the website's reader, they showed forms it didn't know (token items handed in at a vendor, class quests with a gold price, a bare Drop, Quest ([zone]) with no ID, cells with several source lines). The website's reader now reads them all, with two new source types, token and world drop. Existing plans show identically on every page.
+     - `Logic/WowheadImport.lua` ports the reader; 20 parity cases (the nine lists and edge cases) match the website exactly.
+     - `tools/build-locations.js` writes `Data/Locations.lua` from the lists and `data/npcs.json`: hand-checked NPC names, and the source of every item in the lists (137) for adding gear by hand in 8b. Names the game gives (items, spells, quests, factions, currencies, areas) come from the game (`Scan/Names.lua`), loaded on demand. NPC names can't, so only checked ones ship: 21 classic bosses. NPCs 8440, 227853, 250076 and 263569 show as "NPC <id>" until confirmed.
+     - The Gear planner: one character or the whole account, the plan card with the Wowhead link, the import (steps, the planner address to copy, a paste box), the Gear and Enchants tables (a click toggles Have; the game ticks what's in the bags, bank or worn, including straight after an import), and the shopping summary. The import sits inside the plan card, as on the website, rather than in a window of its own.
+     - The Shopping list: a card per category, stops with counts and costs, a click marks a piece Have with Undo, the total cost.
+     - Recipes wanted, on the Character's Professions tab. Opening a profession window settles Known and Not known for every recipe a plan wants from it.
+     - Item names are in their quality colour, and pointing at a piece shows the game's own tooltip.
+     - Left for later: the website's "Copy as text" (the game can't write the clipboard, so it needs a select-and-copy box) and its zone and currency namers (names typed on the website reach the addon with sync).
+   - **8b:** adding gear by hand (item, slot, source from the location list), player-added locations, and the share code.
 9. **Sync:** export, codes, baseline, review list, and the website changes in section 10.
 10. **Polish:** first-run help, `/gameplan help`, the in-game check list, a closed test with a few players, then the public beta.
 

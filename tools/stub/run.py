@@ -98,6 +98,10 @@ def main():
     problems = wording()
     if problems: failures.append("wording"); print("  FAIL wording: " + problems)
     else: print("  ok   every wording key is defined once")
+    count += 1
+    loc = subprocess.run(["node", os.path.join(ROOT, "tools", "build-locations.js"), "--check"], capture_output=True, text=True)
+    if loc.returncode: failures.append("location data"); print("  FAIL location data: " + loc.stderr.strip())
+    else: print("  ok   location data is up to date")
     check = subprocess.run(["node", os.path.join(ROOT, "tools", "build-data.js"), "--check"], capture_output=True, text=True)
     count += 1
     if check.returncode: failures.append("master data"); print("  FAIL master data: " + check.stderr.strip())

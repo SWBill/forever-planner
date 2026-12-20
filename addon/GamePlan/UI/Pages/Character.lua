@@ -306,6 +306,7 @@ end
 
 local function ProfessionsPage()
     local p = {}
+    local RefreshRecipes
     local function Slot(i) local c = Char(); return c and c.profs[i] end
 
     local function Build(frame)
@@ -361,6 +362,43 @@ local function ProfessionsPage()
         end
         p.lifetime = W.Text(frame, "note")
         p.same = W.Text(frame, "body")
+        p.recipesCard = Kit.Card(frame, L.RECIPES_WANTED)
+        p.recipesNone = W.Text(frame, "note")
+        p.recipesFoot = W.Text(frame, "note")
+        p.recipesFoot:SetText(L.RECIPES_FOOT)
+        p.recipes = Kit.Pool(function()
+            local row = { name = W.Text(frame, "body"), note = W.Text(frame, "small"), low = W.Text(frame, "body"),
+                reqLabel = W.Text(frame, "label"), line = frame:CreateTexture(nil, "BORDER") }
+            row.line:SetColorTexture(1, 1, 1, .07)
+            row.reqLabel:SetText(L.NEEDS_SKILL)
+            row.req = W.Edit(frame, { numeric = true, maxLetters = 3 },
+                function() local v = (State.Get().account.recipeSkill or {})[tostring(row.spell)]; return v and tostring(v) or "" end,
+                function(text)
+                    local account = State.Get().account
+                    account.recipeSkill = account.recipeSkill or {}
+                    local n = Pages.Num(text, 0, 300, 0)
+                    account.recipeSkill[tostring(row.spell)] = n > 0 and n or nil
+                    Changed()
+                end)
+            row.seg = W.Seg(frame, { { "", L.NOT_CHECKED }, { true, L.KNOWN }, { false, L.NOT_KNOWN } },
+                function()
+                    local c = Char()
+                    local v = c and c.recipes[tostring(row.spell)]
+                    if v == nil then return "" end
+                    return v
+                end,
+                function(value)
+                    local c = Char()
+                    if not c then return end
+                    if value == "" then c.recipes[tostring(row.spell)] = nil else c.recipes[tostring(row.spell)] = value end
+                    Changed()
+                end)
+            function row:Hide()
+                for _, r in ipairs({ self.name, self.note, self.low, self.reqLabel, self.line, self.req, self.seg }) do r:Hide() end
+            end
+            function row:Show() end
+            return row
+        end)
         p.secondaries = {}
         for i, secondary in ipairs(Master.SECONDARY) do
             local key = secondary[1]
@@ -369,6 +407,53 @@ local function ProfessionsPage()
                 if c then c[key] = value; Changed() end
             end), secondary[2])
         end
+    end
+
+    -- recipesHTML(): recipes the account's gear plans need from this character's crafts. Where
+    -- the game has read that profession window, known or not known is the game's word.
+    RefreshRecipes = function(char)
+        local state, names = State.Get(), ns.Scan.Names.Source(State.Get())
+        local mine = {}
+        for _, r in ipairs(ns.Gear.WantedRecipes(state)) do
+            if ns.Gear.ProfOf(char, r.skill) then mine[#mine + 1] = r end
+        end
+        local crafts = {}
+        for _, prof in ipairs(Legacy.AllProfs(char)) do
+            for _, name in ipairs(CRAFT_NAMES) do if prof.p == name and not prof.drop then crafts[#crafts + 1] = name end end
+        end
+        p.recipeCount = #mine
+        p.hasCrafts = #crafts > 0
+        p.recipesNone:SetText(#mine == 0 and L.RECIPES_NONE:format(table.concat(crafts, L.OR)) or "")
+        p.recipesCard:SetNote(#mine > 0 and L.RECIPES_NOTE:format(char.name) or "")
+        ns.Util.StableSort(mine, function(a, b)
+            local na, nb = Master.SKILLS[a.skill] or "", Master.SKILLS[b.skill] or ""
+            if na ~= nb then return ns.Util.CompareText(na, nb) < 0 end
+            return a.spell < b.spell
+        end)
+        local facts = Pages.Facts(char)
+        for i, r in ipairs(mine) do
+            local row = p.recipes:Get(i)
+            row.spell = r.spell
+            local prof = ns.Gear.ProfOf(char, r.skill)
+            local req = tonumber((state.account.recipeSkill or {})[tostring(r.spell)]) or 0
+            row.isLow = prof.skill < math.max(req, 1)
+            local made = ns.GearText.Name(r.makes.type, r.makes.id, names)
+            row.name:SetText(made .. (r.makes.type ~= "spell" and Kit.Color("muted", " · " .. names.Text("spell", r.spell)) or ""))
+            local wanted = {}
+            for _, w in ipairs(r.wanted) do
+                wanted[#wanted + 1] = Kit.ClassName(w.c.cls, w.c.name) .. " " .. w.p.slot .. (w.p.k == "e" and L.ENCHANT_SUFFIX or "")
+            end
+            local skillName = Master.SKILLS[r.skill] or ""
+            local read = facts and facts.recipes and facts.recipes[skillName]
+            row.fromGame = read ~= nil
+            row.note:SetText(Kit.Color("muted", L.WANTED_BY:format(skillName, table.concat(wanted, ", ")))
+                .. (row.fromGame and Pages.FromGame(char, "recipes") or ""))
+            row.low:SetText(Kit.Color("warn", L.SKILL_TOO_LOW:format(prof.skill .. (req > 0 and (" / " .. req) or ""))))
+            row.req:Update()
+            row.seg:Update()
+            for _, button in ipairs(row.seg.buttons) do W.SetLocked(button, row.fromGame) end
+        end
+        p.recipes:HideFrom(#mine + 1)
     end
 
     local function Refresh()
@@ -405,6 +490,7 @@ local function ProfessionsPage()
         end
         p.same:SetText(char.profs[1].p ~= "" and char.profs[1].p == char.profs[2].p and Kit.Color("warn", L.SAME_PROFESSION) or "")
         UpdateFields(p.secondaries, char)
+        RefreshRecipes(char)
     end
 
     local function LayoutPage(frame, width)
@@ -412,7 +498,10 @@ local function ProfessionsPage()
         local char = p.shell.char
         local all = { p.sectionNote, p.lifetime, p.same }
         for _, region in ipairs(all) do region:SetShown(char ~= nil) end
-        if not char then p.section:Hide(); p.secondaryCard:Hide() end
+        if not char then p.section:Hide(); p.secondaryCard:Hide(); p.recipesCard:Hide() end
+        p.recipes:HideFrom(1)
+        p.recipesNone:Hide()
+        p.recipesFoot:Hide()
         local fieldWidth = math.min(FIELD_WIDTH - 30, editorWidth)
         for _, slot in ipairs(p.slots) do
             slot.drop:SetShown(char ~= nil)
@@ -446,6 +535,55 @@ local function ProfessionsPage()
         inside = column:BeginCard(p.secondaryCard, editorWidth)
         Kit.FlowFields(column, p.secondaries, inside, fieldWidth)
         column:EndCard(p.secondaryCard)
+        if p.recipeCount > 0 or p.hasCrafts then
+            inside = column:BeginCard(p.recipesCard, editorWidth)
+            if p.recipeCount == 0 then
+                column:Add(p.recipesNone, W.Wrap(p.recipesNone, inside))
+            else
+                local reqWidth = 70
+                for i = 1, p.recipeCount do
+                    local row = p.recipes.items[i]
+                    if i > 1 then column:Add(row.line, 1, 8); row.line:SetSize(inside, 1) else row.line:Hide() end
+                    local rightWidth
+                    if row.isLow then
+                        row.seg:Hide()
+                        row.low:SetWidth(0)
+                        rightWidth = math.min(200, math.ceil(row.low:GetStringWidth()))
+                    else
+                        row.low:Hide()
+                        rightWidth = row.seg:Fit()
+                    end
+                    local textWidth = inside - rightWidth - reqWidth - 24
+                    local top = column.y + (i > 1 and 8 or 0)
+                    column.y, column.first = top, false
+                    row.name:ClearAllPoints()
+                    row.name:SetPoint("TOPLEFT", frame, "TOPLEFT", column.left, -top)
+                    local h = W.Wrap(row.name, textWidth)
+                    row.note:ClearAllPoints()
+                    row.note:SetPoint("TOPLEFT", row.name, "BOTTOMLEFT", 0, -2)
+                    h = h + 2 + W.Wrap(row.note, textWidth)
+                    row.name:Show(); row.note:Show()
+                    row.reqLabel:ClearAllPoints()
+                    row.reqLabel:SetPoint("TOPLEFT", frame, "TOPLEFT", column.left + textWidth + 12, -top)
+                    row.reqLabel:SetWidth(reqWidth)
+                    row.reqLabel:Show()
+                    row.req:ClearAllPoints()
+                    row.req:SetPoint("TOPLEFT", row.reqLabel, "BOTTOMLEFT", row.req.inset, -2)
+                    row.req:SetSize(reqWidth - row.req.inset * 2, Style.Line("button") + 8)
+                    row.req:Show()
+                    local right = row.isLow and row.low or row.seg
+                    right:ClearAllPoints()
+                    right:SetPoint("TOPRIGHT", frame, "TOPLEFT", column.left + inside, -top)
+                    if row.isLow then W.Wrap(row.low, rightWidth) end
+                    right:Show()
+                    column.y = top + math.max(h, Style.Line("label") + Style.Line("button") + 10)
+                end
+                column:Add(p.recipesFoot, W.Wrap(p.recipesFoot, inside), 10)
+            end
+            column:EndCard(p.recipesCard)
+        else
+            p.recipesCard:Hide()
+        end
         return math.max(column.y, p.shell.pickerBottom) + 8
     end
 

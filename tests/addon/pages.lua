@@ -365,4 +365,191 @@ function T.account_edits_and_start_fresh(ns)
     says("Start your account plan", "the empty roster")
 end
 
+-- Gear ---------------------------------------------------------------------------------------------------------
+
+local WARRIOR = [=[
+[tabs name=warrior-sources-s5f6]
+[tab name=Gear]
+[table class=grid width=900px]
+[tr=header background=c1][td]Slot[/td][td]Name[/td][td]Source[/td][/tr]
+[tr][td]Head[/td][td][item=272787][/td][td]Unknown[/td][/tr]
+[tr][td]Neck[/td][td][item=22150][/td][td][quest=8949] ([zone=2557])[/td][/tr]
+[tr][td]Back[/td][td][item=272415][/td][td][npc=227853] ([zone=33]): [money currency=3469,75][/td][/tr]
+[tr][td]Chest[/td][td][item=226862][/td][td][item=227404]
+Vendor: [money=228529][/td][/tr]
+[tr][td]Wrist[/td][td][item=12936][/td][td][npc=10429] ([zone=1583])[/td][/tr]
+[tr][td]Ring 2[/td][td][item=19325][/td][td][faction=730] ([zone=36]): Requires Exalted, [money=680000][/td][/tr]
+[/table]
+[/tab]
+[tab name=Enchants]
+[table class=grid width=900px]
+[tr=header background=c1][td]Slot[/td][td]Enchant[/td][td]Source[/td][/tr]
+[tr][td]Wrist[/td][td][spell=20011][/td][td][spell=20011] ([skill=333]): [item=16204] x15[/td][/tr]
+[tr][td]Hands[/td][td][spell=25080][/td][td][spell=25080] ([skill=333]): [item=20725] x3, [item=14344] x8, [item=7082] x4[/td][/tr]
+[/table]
+[/tab]
+[/tabs]
+]=]
+
+-- The paste box: the visible multi-line edit box.
+local function pasteBox()
+    for _, b in ipairs(STUB.EditBoxes(GamePlanFrame)) do if b.multiLine and b:GetText() == "" then return b end end
+    error("no empty paste box")
+end
+
+local function importWarrior(ns, text)
+    open(ns, "gear", "planner")
+    pasteBox():SetText(text or WARRIOR)
+    click("Import gear")
+end
+
+function T.gear_import_reads_the_list(ns)
+    plan()
+    importWarrior(ns)
+    eq(#char(ns, "b").gear.pieces, 8, "pieces")
+    says("Imported 6 items and 2 enchants.", "the import message")
+    says("Hand in", "a token piece")
+    says("Enchanting", "a crafted enchant")
+end
+
+function T.gear_import_error_is_shown(ns)
+    plan()
+    importWarrior(ns, "just some words")
+    eq(#char(ns, "b").gear.pieces, 0, "nothing imported")
+    says("doesn't look like Wowhead's Sources export")
+end
+
+function T.gear_reimport_keeps_have(ns)
+    plan()
+    importWarrior(ns)
+    char(ns, "b").gear.pieces[2].have = true      -- the neck
+    click("Re-import from Wowhead")
+    pasteBox():SetText(WARRIOR)
+    click("Import gear")
+    eq(char(ns, "b").gear.pieces[2].have, true, "still Have after importing again")
+end
+
+function T.gear_row_click_toggles_have(ns)
+    plan()
+    importWarrior(ns)
+    local row
+    for _, b in ipairs(STUB.Clickables(GamePlanFrame)) do
+        if b.data and b.data.piece and b.data.piece.slot == "Neck" then row = b end
+    end
+    yes(row, "a row for the neck")
+    STUB.Click(row)
+    STUB.RunTimers()
+    eq(char(ns, "b").gear.pieces[2].have, true, "ticked")
+    says("1 / 6 collected")
+end
+
+function T.gear_bags_tick_imported_pieces(ns)
+    G.bags = { [0] = { { 12936, 1 } } }
+    plan()
+    G.player.guid = G.player.guid      -- Soul is logged in: give the plan's warrior Soul's bags
+    ns.State.Get().sel = "a"
+    importWarrior(ns)
+    local wrist
+    for _, p in ipairs(char(ns, "a").gear.pieces) do if p.id == 12936 then wrist = p end end
+    eq(wrist.have, true, "a piece in the bags is Have as soon as it's imported")
+end
+
+function T.gear_names_from_the_game(ns)
+    plan()
+    STUB.names.item[22150] = "Choker of the Fire Lord"
+    importWarrior(ns)
+    says("Choker of the Fire Lord", "an item name from the game")
+    says("Warchief Rend Blackhand", "a boss name from the shipped table")
+end
+
+function T.gear_names_arriving_later_are_shown(ns)
+    plan()
+    importWarrior(ns)
+    yes(#STUB.itemRequests > 0, "missing names asked for")
+    yes(STUB.Listening("GET_ITEM_INFO_RECEIVED"), "waiting for them")
+    for _, id in ipairs(STUB.itemRequests) do STUB.names.item[id] = "Item named " .. id end
+    STUB.names.item[12936] = "Battleborn Armbraces"
+    STUB.Fire("GET_ITEM_INFO_RECEIVED", 12936)
+    STUB.RunTimers()
+    STUB.RunTimers()
+    says("Battleborn Armbraces", "a name that arrived later")
+    eq(STUB.Listening("GET_ITEM_INFO_RECEIVED"), false, "still waiting after the names came")
+end
+
+function T.shopping_tick_and_undo(ns)
+    plan()
+    importWarrior(ns)
+    open(ns, "gear", "shopping")
+    says("Udder's shopping list")
+    local row
+    for _, b in ipairs(STUB.Clickables(GamePlanFrame)) do
+        if b.data and b.data.piece and b.data.piece.slot == "Back" then row = b end
+    end
+    yes(row, "a row for the cloak")
+    STUB.Click(row)
+    STUB.RunTimers()
+    eq(char(ns, "b").gear.pieces[3].have, true, "ticked")
+    says("Back marked as Have.")
+    click("Undo")
+    eq(char(ns, "b").gear.pieces[3].have, false, "undone")
+end
+
+function T.shopping_for_the_whole_account(ns)
+    plan()
+    importWarrior(ns)
+    click("Whole account")
+    open(ns, "gear", "shopping")
+    says("Soul family shopping list")
+    says("Udder|r 1", "who needs a stop")
+end
+
+function T.gear_pages_every_control(ns)
+    plan()
+    importWarrior(ns)
+    for _, page in ipairs({ { "gear", "planner" }, { "gear", "shopping" } }) do
+        for _, mode in ipairs({ "One character", "Whole account" }) do
+            open(ns, page[1], page[2])
+            if buttons(mode)[1] then click(mode) end
+            for _, b in ipairs(STUB.Clickables(GamePlanFrame)) do
+                if b:IsVisible() then STUB.Click(b); STUB.RunTimers() end
+            end
+        end
+    end
+    eq(#STUB.errors, 0, "errors: " .. table.concat(STUB.errors, " | "))
+end
+
+function T.recipes_wanted_on_the_character(ns)
+    plan()
+    importWarrior(ns)
+    ns.State.Get().sel = "a"       -- Soul, an enchanter
+    open(ns, "character", "professions")
+    says("Recipes wanted")
+    says("Udder|r Wrist enchant", "who wants it")
+    click("Known")
+    eq(char(ns, "a").recipes["20011"], true, "marked known")
+end
+
+function T.profession_window_settles_wanted_recipes(ns)
+    plan()
+    importWarrior(ns)
+    G.trade = { profession = "Enchanting", recipes = { [25080] = true } }
+    STUB.Fire("TRADE_SKILL_SHOW")
+    STUB.RunTimers()
+    eq(char(ns, "a").recipes["25080"], true, "a known recipe")
+    eq(char(ns, "a").recipes["20011"], false, "a wanted recipe the window doesn't have")
+end
+
+function T.gear_pages_make_nothing_when_shown_again(ns)
+    plan()
+    importWarrior(ns)
+    for _, sub in ipairs({ "planner", "shopping" }) do open(ns, "gear", sub) end
+    local before = STUB.Count()
+    for _, sub in ipairs({ "planner", "shopping" }) do
+        open(ns, "gear", sub)
+        ns.State.Changed("test")
+        STUB.RunTimers()
+    end
+    eq(STUB.Count(), before, "objects created by showing the same gear again")
+end
+
 return T

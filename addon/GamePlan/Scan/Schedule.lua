@@ -141,7 +141,7 @@ local ReadRecipesSoon = Util.Coalesce(.5, function()
     facts.recipes = facts.recipes or {}
     facts.recipes[profession] = known
     facts.seen.recipes = time()
-    Announce(FromGame.Recipes(me, known))
+    Announce(FromGame.Recipes(me, known, profession))
 end)
 
 local function WatchProfessions()

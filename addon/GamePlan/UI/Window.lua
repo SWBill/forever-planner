@@ -333,6 +333,7 @@ end)
 
 ns.Bus.On("Window", ns.MSG.STATE_CHANGED, RefreshSoon)
 ns.Bus.On("Window", ns.MSG.FACTS_CHANGED, RefreshSoon)
+ns.Bus.On("Window", ns.MSG.NAMES_CHANGED, RefreshSoon)
 
 ns.Bus.On("Window", ns.MSG.READY, function()
     ns.Slash.SetDefault(Window.Toggle)

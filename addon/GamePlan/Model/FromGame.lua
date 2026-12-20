@@ -65,10 +65,19 @@ end
 
 -- known = { [recipe ID] = true } for one profession, read from its window. The website keys a
 -- character's recipes by the same ID, as a string.
-function FromGame.Recipes(char, known)
+-- known = { [recipe ID] = true } for the profession window just read. Those are known; any
+-- recipe a gear plan wants from that profession that isn't in it is not known (the game's word).
+function FromGame.Recipes(char, known, profession)
     local changed = false
     for id in pairs(known) do
         changed = Set(char.recipes, tostring(id), true) or changed
+    end
+    if profession then
+        for _, recipe in ipairs(ns.Gear.WantedRecipes(ns.State.Get())) do
+            if ns.Master.SKILLS[recipe.skill] == profession and not known[recipe.spell] then
+                changed = Set(char.recipes, tostring(recipe.spell), false) or changed
+            end
+        end
     end
     return changed
 end

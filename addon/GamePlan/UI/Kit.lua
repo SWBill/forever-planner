@@ -99,7 +99,9 @@ end
 -- A table of text cells with a header. columns = { { header, wrap = true, min = px }, ... }; a
 -- wrap column gives up width when the table is too wide and wraps its text instead.
 -- table:SetRows(rows) with rows = { { cells = { text, ... }, onClick, data, group = text }, ... };
--- a group row is a full-width label. table:Layout(width) returns the height used.
+-- a group row is a full-width label (with `sub`, a lighter one: a stop under a category);
+-- `tooltip(GameTooltip)` fills a tooltip when the row is pointed at. table:Layout(width) returns
+-- the height used.
 -- onDrag(from, to), if given, lets the player drag rows to reorder them.
 function Kit.Table(parent, columns, onClick, onDrag)
     local tbl = { columns = columns, rows = {} }
@@ -133,8 +135,18 @@ function Kit.Table(parent, columns, onClick, onDrag)
         row.highlight:Hide()
         row.selected = Kit.Atlas(row, "auctionhouse-ui-row-select", { 1, .82, 0, .12 })
         row.selected:Hide()
-        row:SetScript("OnEnter", function(self) if self.clickable then self.highlight:Show() end end)
-        row:SetScript("OnLeave", function(self) self.highlight:Hide() end)
+        row:SetScript("OnEnter", function(self)
+            if self.clickable then self.highlight:Show() end
+            if self.tooltip then
+                GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
+                self.tooltip(GameTooltip)
+                GameTooltip:Show()
+            end
+        end)
+        row:SetScript("OnLeave", function(self)
+            self.highlight:Hide()
+            if self.tooltip then GameTooltip:Hide() end
+        end)
         row:SetScript("OnClick", function(self, button)
             if tbl.dragged then return end      -- the end of a drag isn't a click
             if self.data and onClick then onClick(self.data, button) end
@@ -153,6 +165,9 @@ function Kit.Table(parent, columns, onClick, onDrag)
             local row = self.pool:Get(i)
             row.index = i
             row.data = spec.data
+            row.tooltip = spec.tooltip
+            row.group:SetFontObject(Style.Font(spec.sub and "body" or "label"))
+            row.groupBand:SetAlpha(spec.sub and .5 or 1)
             row.clickable = spec.data ~= nil and onClick ~= nil
             row.selected:SetShown(spec.selected == true)
             row.stripe:SetShown(i % 2 == 0 and not spec.group)
