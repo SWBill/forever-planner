@@ -1,7 +1,8 @@
 -- Game Plan -- Scan/Names.lua
--- Names for the ids in gear plans: items, spells, quests, factions and currencies from the game,
--- NPCs from the shipped table (the game can't tell an addon an NPC's name), zones from the plan,
--- the master data or the game. Reads only.
+-- Names for the ids in gear plans: items, spells, quests, factions and currencies from the game
+-- (factions and currencies fall back to the shipped English names), NPCs from the shipped table
+-- (the game can't tell an addon an NPC's name), zones from the plan, the master data or the game.
+-- Reads only.
 --
 -- Item and quest names may not be loaded yet. A miss asks the game to load it and listens for
 -- the answer; when names arrive, NAMES_CHANGED is announced once, and the listener goes.
@@ -68,18 +69,19 @@ function Names.Faction(id)
     local data = Call(C("C_Reputation"), "GetFactionDataByID", id)
     local name = type(data) == "table" and Plain(data.name) or nil
     if not name and C("GetFactionInfoByID") then name = Plain((C("GetFactionInfoByID")(id))) end
-    return name ~= "" and name or nil
+    if name and name ~= "" then return name end
+    return ns.Locations.FACTIONS[id]
 end
 
 function Names.Currency(id)
     local info = Call(C("C_CurrencyInfo"), "GetCurrencyInfo", id)
     local name = type(info) == "table" and Plain(info.name) or nil
-    return name ~= "" and name or nil
+    if name and name ~= "" then return name end
+    return ns.Locations.CURRENCIES[id]
 end
 
--- An NPC's name: the shipped table's, else one the player typed when adding a location.
 function Names.Npc(id)
-    return ns.Locations.NPCS[id] or (ns.db and ns.db.locations.npcs[id]) or nil
+    return ns.Locations.NPCS[id]
 end
 
 -- A zone's name by its Wowhead (area) id, from the game, if the client has the call.

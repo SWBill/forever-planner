@@ -1,11 +1,13 @@
 -- Game Plan -- Logic/Locations.lua
 -- Adding gear by hand (ADDON_DESIGN.md 8.7): reading what the player typed or shift-clicked, the
--- slot an item goes in, the places a piece can come from, and the source a form describes. Also
--- the share code for the player's own added locations. Pure: no game calls.
+-- slot an item goes in, the places a piece can come from, and the source a filled-in form
+-- describes. Pure: no game calls.
 --
--- A location is a source with the piece's own details taken off: a boss, a vendor, a zone, a quest,
--- a token, a faction, or a profession. Sources stay in the website's shape, so sync and the
--- Gear logic read hand-added pieces exactly as imported ones.
+-- Every place is picked from a list, never typed: the shipped dungeons and raids with their
+-- bosses, the quartermasters, the factions and currencies (Data/Locations.lua), plus any place a
+-- piece already in the plan names (an imported list may name a boss or vendor we don't ship).
+-- Sources stay in the website's shape, so sync and the Gear logic read hand-added pieces exactly
+-- as imported ones. A boss with no known NPC ID is a drop with a boss name instead of an npc.
 
 local _, ns = ...
 local Master = ns.Master
@@ -50,178 +52,156 @@ function Locations.SlotFor(equipLoc, taken)
     return slot
 end
 
--- Source types a player can choose, and which location kind each takes.
-Locations.TYPES = { "drop", "zonedrop", "worlddrop", "quest", "vendor", "token", "craft", "rep", "other" }
-local KIND = { drop = "npc", vendor = "npc", zonedrop = "zone", quest = "quest", token = "token", rep = "faction", craft = "craft" }
-function Locations.KindOf(t) return KIND[t] end
+-- Where a piece can come from, in the form's order. A token (hand in an item at a vendor) is
+-- only ever imported; the form keeps one as it is.
+Locations.TYPES = { "drop", "vendor", "rep", "quest", "craft", "zonedrop", "worlddrop", "other" }
 
--- A source's location: the source without the piece's own details (cost, spell, reagents,
--- standing, raw text).
-function Locations.Template(src)
-    local t = src.t
-    if t == "drop" or t == "vendor" then return { kind = "npc", npc = src.npc, zone = src.zone or 0 } end
-    if t == "zonedrop" then return { kind = "zone", zone = src.zone } end
-    if t == "quest" then return { kind = "quest", quest = src.quest, zone = src.zone or 0 } end
-    if t == "token" then return { kind = "token", item = src.item } end
-    if t == "rep" then return { kind = "faction", faction = src.faction } end
-    if t == "craft" then return { kind = "craft", skill = src.skill } end
-end
+-- A boss's key in its instance's list: "n:<npc>" or "b:<name>". TRASH is the instance itself
+-- (a drop from anything in it: the website's zone drop).
+Locations.TRASH = "trash"
+local function BossKey(src) return src.npc and src.npc ~= 0 and ("n:" .. src.npc) or ("b:" .. (src.boss or "")) end
+Locations.BossKey = BossKey
 
-function Locations.Key(template)
-    local k = template.kind
-    if k == "npc" then return "n:" .. template.npc .. ":" .. (template.zone or 0) end
-    if k == "zone" then return "z:" .. template.zone end
-    if k == "quest" then return "q:" .. template.quest .. ":" .. (template.zone or 0) end
-    if k == "token" then return "t:" .. template.item end
-    if k == "faction" then return "f:" .. template.faction end
-    if k == "craft" then return "s:" .. template.skill end
-end
+local function VendorKey(npc, zone) return npc .. ":" .. (zone or 0) end
+Locations.VendorKey = VendorKey
 
--- Every known location by kind: { npc = { key = template, ... }, ... }, from the shipped item
--- sources, every piece in the plan, and the player's own added list. Zones also include every
--- zone in the master data, and crafts every crafting profession.
-function Locations.Known(state, shipped, added)
-    local out = { npc = {}, zone = {}, quest = {}, token = {}, faction = {}, craft = {} }
-    local function Add(template)
-        if template and template.kind and out[template.kind] then out[template.kind][Locations.Key(template)] = template end
-    end
-    for _, src in pairs(shipped or {}) do Add(Locations.Template(src)) end
+-- Every piece in the plan, for the places they name.
+local function EachSource(state, fn)
     for _, char in ipairs(state.chars) do
-        for _, piece in ipairs(char.gear and char.gear.pieces or {}) do Add(Locations.Template(piece.src)) end
+        for _, piece in ipairs(char.gear and char.gear.pieces or {}) do fn(piece.src) end
     end
-    for _, template in ipairs(added or {}) do Add(template) end
-    for id in pairs(Master.ZONES) do Add({ kind = "zone", zone = id }) end
-    for line, name in pairs(Master.SKILLS) do
-        for _, craft in ipairs(Master.CRAFT) do
-            if craft[1] == name then Add({ kind = "craft", skill = line }) end
-        end
-    end
-    return out
 end
 
--- The source a filled-in form describes, or nil and what's missing. form = { t, location (a
--- template), spell, cost = { copper } or { cur, amt }, standing, note }.
+-- Dungeons and raids to pick from: the shipped ones, then any other dungeon or raid zone a drop
+-- in the plan names. Each is { zone, raid, bosses = { { key, npc or boss, wing }, ... } }, the
+-- shipped bosses in their order, then bosses only the plan names.
+function Locations.Instances(state, shipped)
+    local list, byZone = {}, {}
+    local function Instance(zone, raid)
+        local inst = byZone[zone]
+        if not inst then
+            inst = { zone = zone, raid = raid, bosses = {}, keys = {} }
+            byZone[zone] = inst
+            list[#list + 1] = inst
+        end
+        return inst
+    end
+    local function Boss(inst, boss)
+        local key = BossKey(boss)
+        if inst.keys[key] then return end
+        inst.keys[key] = true
+        inst.bosses[#inst.bosses + 1] = { key = key, npc = boss.npc, boss = boss.boss, wing = boss.wing }
+    end
+    for _, entry in ipairs(shipped or {}) do
+        local inst = Instance(entry.zone, entry.raid or false)
+        for _, boss in ipairs(entry.bosses) do Boss(inst, boss) end
+    end
+    EachSource(state, function(src)
+        if src.t ~= "drop" and src.t ~= "zonedrop" then return end
+        local zone = Master.ZONES[src.zone or 0]
+        if not zone or (zone[2] ~= "D" and zone[2] ~= "R") then return end
+        local inst = Instance(src.zone, zone[2] == "R")
+        if src.t == "drop" then Boss(inst, src) end
+    end)
+    for _, inst in ipairs(list) do inst.keys = nil end
+    return list
+end
+
+-- Vendors to pick from: the shipped quartermasters and currency vendor, then any other vendor a
+-- piece in the plan names. Each is { key, npc, zone, faction }.
+function Locations.Vendors(state, shipped)
+    local list, seen = {}, {}
+    local function Add(npc, zone, faction)
+        local key = VendorKey(npc, zone)
+        if seen[key] then return end
+        seen[key] = true
+        list[#list + 1] = { key = key, npc = npc, zone = zone or 0, faction = faction }
+    end
+    for _, v in ipairs(shipped or {}) do Add(v.npc, v.zone, v.faction) end
+    EachSource(state, function(src) if src.t == "vendor" then Add(src.npc, src.zone) end end)
+    return list
+end
+
+-- Faction IDs to pick from: the shipped ones and any a piece in the plan names, as a set.
+function Locations.Factions(state, shipped)
+    local set = {}
+    for id in pairs(shipped or {}) do set[id] = true end
+    EachSource(state, function(src) if src.t == "rep" then set[src.faction] = true end end)
+    return set
+end
+
+-- Currency IDs to pick from: the shipped ones, the account's named ones and any a price in the
+-- plan uses, as a set.
+function Locations.Currencies(state, shipped)
+    local set = {}
+    for id in pairs(shipped or {}) do set[id] = true end
+    for id in pairs(state.account.currencies or {}) do
+        if tonumber(id) then set[tonumber(id)] = true end
+    end
+    EachSource(state, function(src)
+        if src.cost and src.cost.cur and src.cost.cur ~= 0 then set[src.cost.cur] = true end
+    end)
+    return set
+end
+
+-- The form's fields for an existing source, for editing it or filling it in from the shipped
+-- list. Fields a type doesn't use are left out.
+function Locations.FormOf(src)
+    local t = src.t
+    local form = { t = t, standing = src.standing or "", note = "", cost = src.cost }
+    if t == "drop" then form.zone, form.boss = src.zone or 0, BossKey(src)
+    elseif t == "zonedrop" then
+        local zone = Master.ZONES[src.zone or 0]
+        if zone and (zone[2] == "D" or zone[2] == "R") then form.t, form.zone, form.boss = "drop", src.zone, Locations.TRASH
+        else form.zone = src.zone or 0 end
+    elseif t == "vendor" then form.vendor = VendorKey(src.npc, src.zone)
+    elseif t == "rep" then form.faction = src.faction
+    elseif t == "quest" then form.zone, form.quest = src.zone or 0, src.quest or 0
+    elseif t == "craft" then form.skill, form.spell = src.skill, src.spell or 0
+    elseif t == "token" then form.keep = src
+    elseif t == "other" then form.note = src.raw or "" end
+    return form
+end
+
+-- The source a filled-in form describes, or nil and what's missing ("place", "cost").
+-- form = { t, zone, boss (a key), bosses (the instance's list), vendor (a key), vendors,
+-- faction, quest, skill, spell, cost = { copper } or { cur, amt }, standing, note, keep }.
 function Locations.Source(form)
-    local t, at = form.t, form.location
-    local kind = KIND[t]
-    if kind and not (at and at.kind == kind) then return nil, "location" end
-    if t == "drop" then return { t = "drop", npc = at.npc, zone = at.zone or 0, raw = "" } end
+    local t = form.t
+    if t == "drop" then
+        if not form.zone or form.zone == 0 then return nil, "place" end
+        if form.boss == Locations.TRASH then return { t = "zonedrop", zone = form.zone, raw = "" } end
+        for _, boss in ipairs(form.bosses or {}) do
+            if boss.key == form.boss then
+                if boss.npc then return { t = "drop", npc = boss.npc, zone = form.zone, raw = "" } end
+                return { t = "drop", boss = boss.boss, zone = form.zone, raw = "" }
+            end
+        end
+        return nil, "place"
+    end
     if t == "vendor" then
-        if not form.cost then return nil, "cost" end
-        return { t = "vendor", npc = at.npc, zone = at.zone or 0, cost = form.cost, raw = "" }
+        for _, v in ipairs(form.vendors or {}) do
+            if v.key == form.vendor then
+                if not form.cost then return nil, "cost" end
+                return { t = "vendor", npc = v.npc, zone = v.zone, cost = form.cost, raw = "" }
+            end
+        end
+        return nil, "place"
     end
-    if t == "zonedrop" then return { t = "zonedrop", zone = at.zone, raw = "" } end
-    if t == "worlddrop" then return { t = "worlddrop", raw = "" } end
-    if t == "quest" then return { t = "quest", quest = at.quest, zone = at.zone or 0, cost = form.cost, raw = "" } end
-    if t == "token" then return { t = "token", item = at.item, cost = form.cost, raw = "" } end
-    if t == "rep" then return { t = "rep", faction = at.faction, standing = form.standing or "", cost = form.cost, raw = "" } end
+    if t == "rep" then
+        if (form.faction or 0) == 0 then return nil, "place" end
+        return { t = "rep", faction = form.faction, standing = form.standing or "", cost = form.cost, raw = "" }
+    end
+    if t == "quest" then return { t = "quest", quest = form.quest or 0, zone = form.zone or 0, cost = form.cost, raw = "" } end
     if t == "craft" then
-        if not form.spell then return nil, "spell" end
-        return { t = "craft", spell = form.spell, skill = at.skill, reag = {}, raw = "" }
+        if (form.skill or 0) == 0 then return nil, "place" end
+        return { t = "craft", spell = form.spell or 0, skill = form.skill, reag = {}, raw = "" }
     end
+    if t == "zonedrop" then
+        if not form.zone or form.zone == 0 then return nil, "place" end
+        return { t = "zonedrop", zone = form.zone, raw = "" }
+    end
+    if t == "worlddrop" then return { t = "worlddrop", raw = "" } end
+    if t == "token" and form.keep then return form.keep end
     return { t = "other", raw = form.note or "" }
-end
-
--- The share code ----------------------------------------------------------------------------------
-
--- Written as a small, ordered text of numbers, strings and tables, then base64, so a code is the
--- same for the same locations and survives being pasted anywhere.
-local function Write(value, out)
-    local kind = type(value)
-    if kind == "number" then out[#out + 1] = "n" .. value .. ";"
-    elseif kind == "string" then out[#out + 1] = "s" .. #value .. ":" .. value
-    elseif kind == "table" then
-        local keys = {}
-        for k in pairs(value) do keys[#keys + 1] = k end
-        table.sort(keys, function(a, b)
-            if type(a) == type(b) then return a < b end
-            return type(a) == "number"
-        end)
-        out[#out + 1] = "t" .. #keys .. ";"
-        for _, k in ipairs(keys) do Write(k, out); Write(value[k], out) end
-    else
-        out[#out + 1] = "b" .. (value and "1" or "0")
-    end
-end
-
-local function Read(text, at)
-    local tag = text:sub(at, at)
-    if tag == "n" then
-        local stop = text:find(";", at, true)
-        return tonumber(text:sub(at + 1, stop - 1)), stop + 1
-    elseif tag == "s" then
-        local colon = text:find(":", at, true)
-        local len = tonumber(text:sub(at + 1, colon - 1))
-        return text:sub(colon + 1, colon + len), colon + len + 1
-    elseif tag == "t" then
-        local stop = text:find(";", at, true)
-        local count = tonumber(text:sub(at + 1, stop - 1))
-        local t, pos = {}, stop + 1
-        for _ = 1, count do
-            local k, v
-            k, pos = Read(text, pos)
-            v, pos = Read(text, pos)
-            t[k] = v
-        end
-        return t, pos
-    elseif tag == "b" then
-        return text:sub(at + 1, at + 1) == "1", at + 2
-    end
-    error("not a share code")
-end
-
-local B64 = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/"
-
-local function Encode(data)
-    local out = {}
-    for i = 1, #data, 3 do
-        local a, b, c = data:byte(i, i + 2)
-        local n = a * 65536 + (b or 0) * 256 + (c or 0)
-        local chars = {}
-        for j = 4, 1, -1 do
-            local index = n % 64
-            n = (n - index) / 64
-            chars[j] = B64:sub(index + 1, index + 1)
-        end
-        if not b then chars[3], chars[4] = "=", "=" elseif not c then chars[4] = "=" end
-        out[#out + 1] = table.concat(chars)
-    end
-    return table.concat(out)
-end
-
-local function Decode(code)
-    code = code:gsub("[^%w%+/=]", "")
-    local out = {}
-    for i = 1, #code, 4 do
-        local n, pad = 0, 0
-        for j = 0, 3 do
-            local ch = code:sub(i + j, i + j)
-            local index = ch == "=" and 0 or (B64:find(ch, 1, true) or 1) - 1
-            if ch == "=" then pad = pad + 1 end
-            n = n * 64 + index
-        end
-        local a = math.floor(n / 65536)
-        local b = math.floor(n / 256) % 256
-        local c = n % 256
-        out[#out + 1] = string.char(a) .. (pad < 2 and string.char(b) or "") .. (pad < 1 and string.char(c) or "")
-    end
-    return table.concat(out)
-end
-
-Locations.SHARE_PREFIX = "GPL1:"
-
--- The code for the player's added locations ({ npcs = { [id] = name }, list = { templates } }).
-function Locations.ShareCode(added)
-    local out = {}
-    Write({ npcs = added.npcs or {}, list = added.list or {} }, out)
-    return Locations.SHARE_PREFIX .. Encode(table.concat(out))
-end
-
--- Reads a share code back, for checking codes before they're merged into the shipped table.
--- Returns the locations, or nil if it isn't one.
-function Locations.ReadShareCode(code)
-    code = tostring(code or ""):match("^%s*(.-)%s*$")
-    if code:sub(1, #Locations.SHARE_PREFIX) ~= Locations.SHARE_PREFIX then return nil end
-    local ok, value = pcall(function() return (Read(Decode(code:sub(#Locations.SHARE_PREFIX + 1)), 1)) end)
-    if ok and type(value) == "table" then return value end
 end

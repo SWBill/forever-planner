@@ -74,13 +74,6 @@ local function Build(frame)
     end)
     parts.minimapNote = Note(frame, L.MINIMAP_SHOW_NOTE)
     parts.minimapReset = W.Button(frame, L.MINIMAP_RESET, ns.MinimapButton.ResetPosition)
-
-    -- Sharing the locations the player added (ADDON_DESIGN.md 5.2): a code to copy and post.
-    parts.share = ns.Kit.Card(frame, L.SHARE_LOCATIONS)
-    parts.shareNote = Note(frame, "")
-    parts.shareCode = W.Edit(frame, { maxLetters = 0 }, function() return parts.code or "" end, function() end)
-    parts.shareCode:SetScript("OnEditFocusGained", function(self) self:SetText(parts.code or ""); self:HighlightText() end)
-    parts.shareCode:SetScript("OnTextChanged", function(self, user) if user then self:SetText(parts.code or ""); self:HighlightText() end end)
 end
 
 local function PlaceNote(column, note, width, gap)
@@ -140,16 +133,6 @@ local function LayoutPage(frame, width)
     column:Add(parts.minimapReset, parts.minimapReset:GetHeight(), 10)
     column:EndCard(parts.minimap)
 
-    inner = column:BeginCard(parts.share, width - 16)
-    PlaceNote(column, parts.shareNote, inner, 0)
-    if parts.code then
-        column:Add(parts.shareCode, ns.Style.Line("button") + 8, 8, parts.shareCode.inset)
-        parts.shareCode:SetWidth(inner - parts.shareCode.inset * 2)
-    else
-        parts.shareCode:Hide()
-    end
-    column:EndCard(parts.share)
-
     return column.y + 8
 end
 
@@ -159,17 +142,6 @@ local function Refresh()
         W.SelectSubTab(parts.presets[i], ns.db.ui.text == preset[1])
     end
     parts.minimapShow:SetChecked(not ns.db.minimap.hide)
-    local added = ns.db.locations
-    local names, places = 0, #added.list
-    for _ in pairs(added.npcs) do names = names + 1 end
-    if places + names > 0 then
-        parts.code = ns.LocationLogic.ShareCode(added)
-        parts.shareNote:SetText(L.SHARE_NOTE:format(places, names))
-    else
-        parts.code = nil
-        parts.shareNote:SetText(L.SHARE_NOTHING)
-    end
-    parts.shareCode:Update()
 end
 
 ns.Window.AddTab({ key = "settings", label = L.SETTINGS, hidden = true })

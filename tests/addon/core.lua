@@ -26,9 +26,17 @@ end
 function T.saved_data_created_with_defaults(ns)
     STUB.Login("GamePlan")
     eq(type(GamePlanDB), "table", "GamePlanDB")
-    eq(GamePlanDB.version, 1, "version")
+    eq(GamePlanDB.version, 2, "version")
     eq(GamePlanDB.sync.unlocked, false, "sync.unlocked")
     eq(ns.db, GamePlanDB, "ns.db")
+end
+
+function T.old_typed_locations_dropped(ns)
+    GamePlanDB = { version = 1, locations = { npcs = { [777] = "A Vendor" }, list = {} }, sync = { unlocked = true } }
+    STUB.Login("GamePlan")
+    eq(GamePlanDB.version, 2, "upgraded")
+    eq(GamePlanDB.locations, nil, "typed locations gone")
+    eq(GamePlanDB.sync.unlocked, true, "the rest kept")
 end
 
 function T.existing_settings_kept_and_gaps_filled(ns)

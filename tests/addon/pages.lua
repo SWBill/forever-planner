@@ -613,33 +613,97 @@ function T.drop_an_item_from_the_bags(ns)
     eq(itemBox(ns):GetText(), "13498", "item in the box")
 end
 
-function T.a_new_vendor_is_remembered(ns)
-    openPlanner(ns)
-    STUB.names.equip[555] = "INVTYPE_CLOAK"
-    STUB.Type(itemBox(ns), "555")
+-- Puts an item in the form's box (on a freshly opened planner unless `more`).
+local function startPiece(ns, id, equip, more)
+    if not more then openPlanner(ns) end
+    STUB.names.equip[id] = equip
+    STUB.Type(itemBox(ns), tostring(id))
     STUB.RunTimers()
-    pick("Choose...", "Vendor")
-    pick("Choose...", "New location...")
-    for _, b in ipairs(STUB.EditBoxes(GamePlanFrame)) do
-        if b.maxLetters == 60 then STUB.Type(b, "A Vendor's Name") end
-    end
-    STUB.RunTimers()
-    local boxes = {}
-    for _, b in ipairs(STUB.EditBoxes(GamePlanFrame)) do if b.numeric and b:GetText() == "" then boxes[#boxes + 1] = b end end
-    STUB.Type(boxes[1], "777")            -- NPC ID
-    STUB.RunTimers()
-    says("A vendor needs a price.", "what's missing")
-    pick("None", "Gold", 2)           -- the first "None" is the Zone
-    for _, b in ipairs(STUB.EditBoxes(GamePlanFrame)) do if b.numeric and b:GetText() == "" then STUB.Type(b, "5"); break end end
-    STUB.RunTimers()
+end
+
+function T.pick_a_raid_boss(ns)
+    startPiece(ns, 555, "INVTYPE_CLOAK")
+    pick("Choose...", "Dungeon or raid")
+    says("Pick the place from the list.", "what's missing")
+    local menu = pick("Choose...", "The Barrow Deeps")
+    eq(table.concat(menu.titles, ","), "Dungeons,Raids", "dungeons, then raids")
+    pick("Choose...", "Chillhowl")
     click("Add piece")
     local piece = char(ns, "b").gear.pieces[1]
-    eq(piece.src.t, "vendor", "vendor")
-    eq(piece.src.npc, 777, "the new NPC")
-    eq(piece.src.cost.copper, 50000, "5 gold")
-    eq(GamePlanDB.locations.npcs[777], "A Vendor's Name", "the name remembered")
-    eq(GamePlanDB.locations.list[1].npc, 777, "the location remembered")
-    says("A Vendor's Name", "the name shown")
+    eq(piece.src.t, "drop", "a drop")
+    eq(piece.src.boss, "Chillhowl", "the boss by name")
+    eq(piece.src.zone, 16871, "in the raid")
+    says("Chillhowl", "shown on the plan")
+end
+
+function T.pick_a_dungeon_boss_or_its_trash(ns)
+    startPiece(ns, 556, "INVTYPE_WRIST")
+    pick("Choose...", "Dungeon or raid")
+    pick("Choose...", "Scarlet Monastery")
+    local menu = pick("Choose...", "Bloodmage Thalnos")
+    eq(table.concat(menu.titles, ","), "Graveyard,Library,Armory,Cathedral", "bosses under their wing")
+    click("Add piece")
+    local piece = char(ns, "b").gear.pieces[1]
+    eq(piece.src.npc, 4543, "the boss's NPC")
+    eq(piece.src.zone, 796, "in the dungeon")
+    startPiece(ns, 557, "INVTYPE_FEET", true)
+    pick("Choose...", "Dungeon or raid")
+    pick("Choose...", "Stratholme")
+    pick("Choose...", "Anything in it (trash)")
+    click("Add piece")
+    local trash = char(ns, "b").gear.pieces[2]
+    eq(trash.src.t, "zonedrop", "trash is a zone drop")
+    eq(trash.src.zone, 2017, "in the dungeon")
+end
+
+function T.pick_the_currency_vendor(ns)
+    startPiece(ns, 600, "INVTYPE_WAIST")
+    pick("Choose...", "Vendor")
+    pick("Choose...", "Pix Xizzix · Stranglethorn Vale")
+    says("A vendor needs a price.", "what's missing")
+    pick("None", "A currency")
+    pick("Choose...", "Tarnished Undermine Real")
+    for _, b in ipairs(STUB.EditBoxes(GamePlanFrame)) do if b.numeric and b:GetText() == "" then STUB.Type(b, "100"); break end end
+    STUB.RunTimers()
+    click("Add piece")
+    local src = char(ns, "b").gear.pieces[1].src
+    eq(src.t, "vendor", "vendor")
+    eq(src.npc, 227853, "Pix Xizzix")
+    eq(src.zone, 33, "in Stranglethorn")
+    eq(src.cost.cur, 3469, "the currency")
+    eq(src.cost.amt, 100, "how many")
+end
+
+function T.pick_a_faction_and_a_quartermaster(ns)
+    startPiece(ns, 601, "INVTYPE_SHOULDER")
+    pick("Choose...", "Reputation")
+    pick("Choose...", "Theramore Expeditionary Force")
+    pick("—", "Exalted")
+    click("Add piece")
+    local src = char(ns, "b").gear.pieces[1].src
+    eq(src.faction, 2799, "the faction")
+    eq(src.standing, "Exalted", "the standing")
+    startPiece(ns, 602, "INVTYPE_HAND", true)
+    pick("Choose...", "Vendor")
+    pick("Choose...", "Bryanna Embreeze · Theramore Expeditionary Force")
+    pick("None", "Gold")
+    for _, b in ipairs(STUB.EditBoxes(GamePlanFrame)) do if b.numeric and b:GetText() == "" then STUB.Type(b, "19"); break end end
+    STUB.RunTimers()
+    click("Add piece")
+    local vendor = char(ns, "b").gear.pieces[2].src
+    eq(vendor.npc, 263569, "the quartermaster")
+    eq(vendor.cost.copper, 190000, "19 gold")
+end
+
+function T.crafted_without_a_recipe(ns)
+    startPiece(ns, 558, "INVTYPE_CHEST")
+    pick("Choose...", "Crafted")
+    pick("Choose...", "Tailoring")
+    click("Add piece")
+    local src = char(ns, "b").gear.pieces[1].src
+    eq(src.t, "craft", "crafted")
+    eq(src.skill, 197, "Tailoring")
+    eq(src.spell, 0, "no recipe")
 end
 
 function T.what_is_missing_is_said(ns)
@@ -687,20 +751,6 @@ function T.editing_keeps_an_exact_price(ns)
     click("Save changes")
     eq(chest.src.cost.copper, 228529, "the price to the copper")
     eq(chest.src.item, 227404, "the token")
-end
-
-function T.share_code_in_settings(ns)
-    plan()
-    open(ns, "settings")
-    says("can be shared from here", "nothing added yet")
-    GamePlanDB.locations.npcs[777] = "A Vendor's Name"
-    GamePlanDB.locations.list[1] = { kind = "npc", npc = 777, zone = 33 }
-    open(ns, "settings")
-    says("You've added 1 locations and 1 NPC names", "the count")
-    local code
-    for _, b in ipairs(STUB.EditBoxes(GamePlanFrame)) do if b:GetText():sub(1, 5) == "GPL1:" then code = b:GetText() end end
-    yes(code, "the code shown")
-    eq(ns.LocationLogic.ReadShareCode(code).npcs[777], "A Vendor's Name", "the code reads back")
 end
 
 return T

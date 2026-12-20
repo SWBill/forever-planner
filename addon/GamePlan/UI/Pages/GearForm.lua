@@ -1,11 +1,12 @@
 -- Game Plan -- UI/Pages/GearForm.lua
 -- The Add a piece form on the Gear planner (ADDON_DESIGN.md 8.7): an item (typed, shift-clicked
--- or dropped from the bags) or an enchant, its slot, and where it comes from. An item in the
--- shipped list fills its own source in. The same form edits or removes a piece.
+-- or dropped from the bags) or an enchant, its slot, and where it comes from, picked from lists:
+-- a dungeon or raid and its boss, a quartermaster, a faction, a zone or a profession. An item in
+-- the shipped list fills its own source in. The same form edits or removes a piece.
 
 local _, ns = ...
-local L, Master, Style, W, Kit, Pages, State = ns.L, ns.Master, ns.Style, ns.Widgets, ns.Kit, ns.Pages, ns.State
-local Logic, Text = ns.LocationLogic, ns.GearText
+local L, Master, W, Kit, Pages, State = ns.L, ns.Master, ns.Widgets, ns.Kit, ns.Pages, ns.State
+local Logic, Text, Util = ns.LocationLogic, ns.GearText, ns.Util
 
 local Form = {}
 ns.GearForm = Form
@@ -18,26 +19,70 @@ local TYPE_LABEL = { drop = L.T_DROP, zonedrop = L.T_ZONEDROP, worlddrop = L.T_W
 local PRICED = { vendor = true, quest = true, token = true, rep = true }
 
 local function Blank()
-    return { kind = "item", idText = "", id = nil, slot = "", t = "", loc = "", new = { npc = "", name = "", zone = 0, quest = "", item = "", faction = "", zoneId = "" },
-        spell = "", costType = "", gold = "", cur = "", amt = "", standing = "", note = "", editing = nil, msg = "" }
+    -- 0 and "" mean nothing picked (a menu choice can't carry nil).
+    return { kind = "item", idText = "", id = nil, slot = "", t = "", zone = 0, boss = "", vendor = "", faction = 0,
+        quest = 0, skill = 0, spellText = "", spell = 0, keep = nil, costType = "", gold = "", cur = 0, amt = "",
+        standing = "", note = "", editing = nil, msg = "" }
 end
 
 local function Names() return ns.Scan.Names.Source(State.Get()) end
+local function ByText(a, b) return Util.CompareText(a.text, b.text) < 0 end
 
--- Labels for a location, for the Location dropdown.
-local function LocationLabel(template, names)
-    local k = template.kind
-    local zone = template.zone and template.zone ~= 0 and (" · " .. names.Zone(template.zone).name) or ""
-    if k == "npc" then return names.Text("npc", template.npc) .. zone end
-    if k == "zone" then return names.Zone(template.zone).name end
-    if k == "quest" then return (template.quest ~= 0 and names.Text("quest", template.quest) or L.SRC_QUEST_ANY) .. zone end
-    if k == "token" then return names.Text("item", template.item) end
-    if k == "faction" then return names.Text("faction", template.faction) end
-    if k == "craft" then return Master.SKILLS[template.skill] or ("Skill " .. template.skill) end
+local function Instances() return Logic.Instances(State.Get(), ns.Locations.INSTANCES) end
+local function Vendors() return Logic.Vendors(State.Get(), ns.Locations.VENDORS) end
+
+local function BossesOf(zone)
+    for _, inst in ipairs(Instances()) do
+        if inst.zone == zone then return inst.bosses end
+    end
+    return {}
 end
 
-local function Known()
-    return Logic.Known(State.Get(), ns.Locations.ITEM_SOURCES, ns.db.locations.list)
+-- Choices ------------------------------------------------------------------------------------
+
+local function InstanceChoices()
+    local names, groups = Names(), { D = {}, R = {} }
+    for _, inst in ipairs(Instances()) do
+        table.insert(inst.raid and groups.R or groups.D, { value = inst.zone, text = names.Zone(inst.zone).name })
+    end
+    local list = { { value = 0, text = L.CHOOSE } }
+    for _, g in ipairs({ { "D", L.DUNGEONS }, { "R", L.RAIDS } }) do
+        Util.StableSort(groups[g[1]], ByText)
+        list[#list + 1] = { title = true, text = g[2] }
+        for _, item in ipairs(groups[g[1]]) do list[#list + 1] = item end
+    end
+    return list
+end
+
+-- An instance's bosses in the shipped order, under their wing's name where it has wings.
+local function BossChoices(zone)
+    local names, list, wing = Names(), { { value = "", text = L.CHOOSE } }, nil
+    for _, boss in ipairs(BossesOf(zone)) do
+        if boss.wing and boss.wing ~= wing then list[#list + 1] = { title = true, text = boss.wing } end
+        wing = boss.wing
+        list[#list + 1] = { value = boss.key, text = Text.Boss(boss, names) }
+    end
+    list[#list + 1] = { value = Logic.TRASH, text = L.BOSS_TRASH }
+    return list
+end
+
+local function VendorChoices()
+    local names, list = Names(), {}
+    for _, v in ipairs(Vendors()) do
+        local where = v.faction and names.Text("faction", v.faction) or (v.zone ~= 0 and names.Zone(v.zone).name or nil)
+        list[#list + 1] = { value = v.key, text = names.Text("npc", v.npc) .. (where and (" · " .. where) or "") }
+    end
+    Util.StableSort(list, ByText)
+    table.insert(list, 1, { value = "", text = L.CHOOSE })
+    return list
+end
+
+local function SetChoices(set, kind, first)
+    local names, list = Names(), {}
+    for id in pairs(set) do list[#list + 1] = { value = id, text = names.Text(kind, id) } end
+    Util.StableSort(list, ByText)
+    table.insert(list, 1, first)
+    return list
 end
 
 -- Zones to pick from: dungeons, raids, then the rest, each by name.
@@ -47,16 +92,29 @@ local function ZoneChoices(noneText)
     local list = { { value = 0, text = noneText } }
     for _, g in ipairs({ { "D", L.DUNGEONS }, { "R", L.RAIDS }, { "W", L.ZONES_OUTDOORS } }) do
         local items = groups[g[1]]
-        ns.Util.StableSort(items, function(a, b) return ns.Util.CompareText(a.text, b.text) < 0 end)
+        Util.StableSort(items, ByText)
         list[#list + 1] = { title = true, text = g[2] }
         for _, item in ipairs(items) do list[#list + 1] = item end
     end
     return list
 end
 
+local function ProfessionChoices()
+    local list = {}
+    for line, name in pairs(Master.SKILLS) do
+        for _, craft in ipairs(Master.CRAFT) do
+            if craft[1] == name then list[#list + 1] = { value = line, text = name } end
+        end
+    end
+    Util.StableSort(list, ByText)
+    table.insert(list, 1, { value = 0, text = L.CHOOSE })
+    return list
+end
+
+-- The form -----------------------------------------------------------------------------------
+
 function Form.New(frame)
     local f = { v = Blank() }
-    local v = function() return f.v end
     local function Changed() Pages.Changed("gearform") end
 
     f.card = Kit.Card(frame, L.ADD_PIECE)
@@ -68,7 +126,7 @@ function Form.New(frame)
 
     -- Fills the source in from the shipped list when it knows the item, and guesses the slot.
     local function Read(text)
-        local fv = v()
+        local fv = f.v
         fv.idText = text
         local id, kind = Logic.ParseId(text)
         fv.id = id
@@ -89,27 +147,32 @@ function Form.New(frame)
         Changed()
     end
 
-    local function Edit(key, opts, transform)
+    local function ReadRecipe(text)
+        f.v.spellText = text
+        f.v.spell = Logic.ParseId(text) or 0
+        Changed()
+    end
+
+    local function Edit(key, opts)
         return W.Edit(frame, opts or { maxLetters = 12, numeric = true },
             function() return f.v[key] end,
-            function(text) f.v[key] = transform and transform(text) or text; Changed() end)
+            function(text) f.v[key] = text; Changed() end)
     end
-    local function NewEdit(key, opts)
-        return W.Edit(frame, opts or { maxLetters = 12, numeric = true },
-            function() return f.v.new[key] end,
-            function(text) f.v.new[key] = text; Changed() end)
+    local function Pick(key, choices, after)
+        return W.Dropdown(frame, choices, function() return f.v[key] end,
+            function(value) f.v[key] = value; if after then after(value) end; Changed() end)
     end
 
     f.idBox = W.Edit(frame, { maxLetters = 400 }, function() return f.v.idText end, Read)
-    f.idBox:SetScript("OnReceiveDrag", function(self)
+    local function Dropped()
         local what, id = GetCursorInfo()
         if what == "item" and id then ClearCursor(); Read(tostring(id)) end
-    end)
-    f.idBox:SetScript("OnMouseUp", function(self)
-        local what, id = GetCursorInfo()
-        if what == "item" and id then ClearCursor(); Read(tostring(id)) end
-    end)
-    Form.WatchLinks(f)
+    end
+    f.idBox:SetScript("OnReceiveDrag", Dropped)
+    f.idBox:SetScript("OnMouseUp", Dropped)
+    f.recipeBox = W.Edit(frame, { maxLetters = 400 }, function() return f.v.spellText end, ReadRecipe)
+    Form.WatchLinks(f.idBox)
+    Form.WatchLinks(f.recipeBox)
 
     local slots = {}
     for _, slot in ipairs(Master.GEAR_SLOTS) do slots[#slots + 1] = { value = slot, text = slot } end
@@ -117,55 +180,42 @@ function Form.New(frame)
     slots[#slots + 1] = { value = "Ammo", text = "Ammo" }
 
     f.fields = {}
-    local function Field(key, label, control) local field = Kit.Field(frame, label, control); f.fields[key] = field; return field end
+    local function Field(key, label, control) f.fields[key] = Kit.Field(frame, label, control) end
     Field("id", L.F_ITEM_ID, f.idBox)
-    Field("slot", L.F_SLOT, W.Dropdown(frame, function() return slots end, function() return f.v.slot end,
-        function(slot) f.v.slot = slot; Changed() end))
-    Field("t", L.F_SOURCE_TYPE, W.Dropdown(frame,
+    Field("slot", L.F_SLOT, Pick("slot", function() return slots end))
+    Field("t", L.F_SOURCE_TYPE, Pick("t",
         function()
             local list = { { value = "", text = L.CHOOSE } }
             for _, t in ipairs(Logic.TYPES) do list[#list + 1] = { value = t, text = TYPE_LABEL[t] } end
+            if f.v.keep then list[#list + 1] = { value = f.v.keep.t, text = TYPE_LABEL[f.v.keep.t] } end
             return list
         end,
-        function() return f.v.t end,
-        function(t) f.v.t, f.v.loc = t, ""; Changed() end))
-    Field("loc", L.F_LOCATION, W.Dropdown(frame,
-        function()
-            local kind = Logic.KindOf(f.v.t)
-            local names, list = Names(), {}
-            for key, template in pairs(kind and Known()[kind] or {}) do list[#list + 1] = { value = key, text = LocationLabel(template, names) } end
-            ns.Util.StableSort(list, function(a, b) return ns.Util.CompareText(a.text, b.text) < 0 end)
-            table.insert(list, 1, { value = "", text = L.CHOOSE })
-            if kind ~= "craft" then list[#list + 1] = { value = "new", text = L.NEW_LOCATION } end
-            return list
-        end,
-        function() return f.v.loc end,
-        function(key) f.v.loc = key; Changed() end))
-    Field("newNpc", L.F_NPC_ID, NewEdit("npc"))
-    Field("newName", L.F_NPC_NAME, NewEdit("name", { maxLetters = 60 }))
-    Field("newZone", L.F_ZONE, W.Dropdown(frame, function() return ZoneChoices(L.NONE) end,
-        function() return f.v.new.zone end, function(zone) f.v.new.zone = zone; Changed() end))
-    Field("newQuest", L.F_QUEST_ID, NewEdit("quest"))
-    Field("newItem", L.F_TOKEN_ID, NewEdit("item"))
-    Field("newFaction", L.F_FACTION_ID, NewEdit("faction"))
-    Field("newZoneId", L.F_ZONE_ID, NewEdit("zoneId"))
-    Field("spell", L.F_RECIPE_ID, Edit("spell"))
-    Field("costType", L.F_COST, W.Dropdown(frame,
-        function() return { { value = "", text = L.COST_NONE }, { value = "gold", text = L.COST_GOLD }, { value = "cur", text = L.COST_CURRENCY } } end,
-        function() return f.v.costType end, function(c) f.v.costType = c; Changed() end))
+        function() f.v.zone, f.v.boss = 0, "" end))
+    Field("instance", L.F_INSTANCE, Pick("zone", InstanceChoices, function() f.v.boss = "" end))
+    Field("boss", L.F_BOSS, Pick("boss", function() return BossChoices(f.v.zone) end))
+    Field("vendor", L.F_VENDOR, Pick("vendor", VendorChoices))
+    Field("faction", L.F_REP_FACTION, Pick("faction", function()
+        return SetChoices(Logic.Factions(State.Get(), ns.Locations.FACTIONS), "faction", { value = 0, text = L.CHOOSE })
+    end))
+    Field("zone", L.F_ZONE, Pick("zone", function() return ZoneChoices(f.v.t == "quest" and L.ZONE_ANY or L.CHOOSE) end))
+    Field("skill", L.F_PROFESSION, Pick("skill", ProfessionChoices))
+    Field("recipe", L.F_RECIPE, f.recipeBox)
+    Field("costType", L.F_COST, Pick("costType", function()
+        return { { value = "", text = L.COST_NONE }, { value = "gold", text = L.COST_GOLD }, { value = "cur", text = L.COST_CURRENCY } }
+    end))
     Field("gold", L.F_GOLD, Edit("gold"))
-    Field("cur", L.F_CURRENCY_ID, Edit("cur"))
+    Field("cur", L.F_CURRENCY, Pick("cur", function()
+        return SetChoices(Logic.Currencies(State.Get(), ns.Locations.CURRENCIES), "currency", { value = 0, text = L.CHOOSE })
+    end))
     Field("amt", L.F_AMOUNT, Edit("amt"))
-    Field("standing", L.F_STANDING, W.Dropdown(frame,
-        function()
-            local list = { { value = "", text = "—" } }
-            for _, s in ipairs(STANDINGS) do list[#list + 1] = { value = s, text = s } end
-            return list
-        end,
-        function() return f.v.standing end, function(s) f.v.standing = s; Changed() end))
+    Field("standing", L.F_STANDING, Pick("standing", function()
+        local list = { { value = "", text = "—" } }
+        for _, s in ipairs(STANDINGS) do list[#list + 1] = { value = s, text = s } end
+        return list
+    end))
     Field("note", L.F_WHERE_NOTE, Edit("note", { maxLetters = 120 }))
-    f.order = { "id", "slot", "t", "loc", "newNpc", "newName", "newZone", "newQuest", "newItem", "newFaction", "newZoneId",
-        "spell", "costType", "gold", "cur", "amt", "standing", "note" }
+    f.order = { "id", "slot", "t", "instance", "boss", "vendor", "faction", "zone", "skill", "recipe",
+        "costType", "gold", "cur", "amt", "standing", "note" }
 
     f.preview = W.Text(frame, "body")
     f.msg = W.Text(frame, "body")
@@ -177,22 +227,21 @@ end
 
 -- Fills the form's source from an existing source (the shipped list's, or a piece being edited).
 function Form.FillSource(f, src)
-    local fv = f.v
-    fv.t = src.t
-    local template = Logic.Template(src)
-    fv.loc = template and Logic.Key(template) or ""
-    fv.spell = src.spell and tostring(src.spell) or ""
-    fv.standing = src.standing or ""
-    fv.note = src.t == "other" and (src.raw or "") or ""
-    local cost = src.cost
+    local fv, form = f.v, Logic.FormOf(src)
+    fv.t, fv.zone, fv.boss, fv.vendor, fv.faction = form.t, form.zone or 0, form.boss or "", form.vendor or "", form.faction or 0
+    fv.quest, fv.skill, fv.spell, fv.keep = form.quest or 0, form.skill or 0, form.spell or 0, form.keep
+    fv.spellText = fv.spell ~= 0 and tostring(fv.spell) or ""
+    fv.standing, fv.note = form.standing, form.note
+    local cost = form.cost
+    fv.exactCopper = nil
     if cost and cost.cur and cost.cur ~= 0 then
-        fv.costType, fv.cur, fv.amt, fv.gold = "cur", tostring(cost.cur), tostring(cost.amt), ""
+        fv.costType, fv.cur, fv.amt, fv.gold = "cur", cost.cur, tostring(cost.amt), ""
     elseif cost then
         -- The box takes whole gold; the exact price is kept unless the player changes the number.
-        fv.costType, fv.gold, fv.cur, fv.amt = "gold", tostring(math.floor(cost.copper / 10000 + .5)), "", ""
+        fv.costType, fv.gold, fv.cur, fv.amt = "gold", tostring(math.floor(cost.copper / 10000 + .5)), 0, ""
         fv.exactCopper = cost.copper
     else
-        fv.costType, fv.gold, fv.cur, fv.amt = "", "", "", ""
+        fv.costType, fv.gold, fv.cur, fv.amt = "", "", 0, ""
     end
 end
 
@@ -206,40 +255,22 @@ function Form.Edit(f, piece)
     Pages.Changed("gearform")
 end
 
--- The location the form points at: a known one, or one being added.
-local function Location(fv)
-    if fv.loc == "" then return nil end
-    if fv.loc ~= "new" then
-        local kind = Logic.KindOf(fv.t)
-        return kind and Known()[kind][fv.loc] or nil, false
-    end
-    local n, kind = fv.new, Logic.KindOf(fv.t)
-    local function num(s) return tonumber(s) end
-    if kind == "npc" and num(n.npc) then return { kind = "npc", npc = num(n.npc), zone = n.zone or 0 }, true end
-    if kind == "quest" and num(n.quest) then return { kind = "quest", quest = num(n.quest), zone = n.zone or 0 }, true end
-    if kind == "token" and num(n.item) then return { kind = "token", item = num(n.item) }, true end
-    if kind == "faction" and num(n.faction) then return { kind = "faction", faction = num(n.faction) }, true end
-    if kind == "zone" and num(n.zoneId) then return { kind = "zone", zone = num(n.zoneId) }, true end
-end
-
 -- The source and piece the form describes, or nil and why not.
 function Form.Piece(f)
     local fv = f.v
     if not fv.id then return nil, L.NEED_ITEM end
     if fv.slot == "" then return nil, L.NEED_SLOT end
     if fv.t == "" then return nil, L.NEED_TYPE end
-    local location = Location(fv)
     local cost
     if fv.costType == "gold" and tonumber(fv.gold) then
         local gold = tonumber(fv.gold)
         local exact = fv.exactCopper
         cost = { copper = (exact and math.floor(exact / 10000 + .5) == gold) and exact or gold * 10000 }
-    elseif fv.costType == "cur" and tonumber(fv.cur) and tonumber(fv.amt) then cost = { cur = tonumber(fv.cur), amt = tonumber(fv.amt) } end
-    local src, missing = Logic.Source({ t = fv.t, location = location, spell = tonumber(fv.spell), cost = cost,
-        standing = fv.standing, note = fv.note })
-    if not src then
-        return nil, missing == "cost" and L.NEED_COST or missing == "spell" and L.NEED_RECIPE or L.NEED_LOCATION
-    end
+    elseif fv.costType == "cur" and fv.cur ~= 0 and tonumber(fv.amt) then cost = { cur = fv.cur, amt = tonumber(fv.amt) } end
+    local src, missing = Logic.Source({ t = fv.t, zone = fv.zone, boss = fv.boss, bosses = fv.t == "drop" and BossesOf(fv.zone) or nil,
+        vendor = fv.vendor, vendors = fv.t == "vendor" and Vendors() or nil, faction = fv.faction, quest = fv.quest,
+        skill = fv.skill, spell = fv.spell, cost = PRICED[fv.t] and cost or nil, standing = fv.standing, note = fv.note, keep = fv.keep })
+    if not src then return nil, missing == "cost" and L.NEED_COST or L.NEED_PLACE end
     return { k = fv.kind == "spell" and "e" or "g", slot = fv.slot, idType = fv.kind, id = fv.id, src = src, have = false }
 end
 
@@ -248,17 +279,7 @@ function Form.Save(f)
     if not char then return end
     local piece, why = Form.Piece(f)
     if not piece then fv.msg = why; Pages.Changed("gearform"); return end
-    -- A location the player added is remembered, and its NPC name with it.
-    local location, isNew = Location(fv)
-    if isNew then
-        local list, key = ns.db.locations.list, Logic.Key(location)
-        local found = false
-        for _, template in ipairs(list) do if Logic.Key(template) == key then found = true end end
-        if not found then list[#list + 1] = location end
-        local name = fv.new.name:match("^%s*(.-)%s*$")
-        if location.kind == "npc" and name ~= "" then ns.db.locations.npcs[location.npc] = name end
-    end
-    local label = ns.GearText.Name(piece.idType, piece.id, Names())
+    local label = Text.Name(piece.idType, piece.id, Names())
     if fv.editing then
         local target = fv.editing
         target.k, target.slot, target.idType, target.id, target.src = piece.k, piece.slot, piece.idType, piece.id, piece.src
@@ -285,18 +306,22 @@ function Form.Remove(f)
     Pages.Changed("gear")
 end
 
--- Shift-clicking an item or spell link while the item box has focus puts it there. The game
--- sends shift-clicks to the chat box; a hook after it (not a replacement) sees them too.
-local watched
-function Form.WatchLinks(f)
-    watched = f
+-- Shift-clicking an item or spell link while one of the form's link boxes has focus puts it
+-- there. The game sends shift-clicks to the chat box; a hook after it (not a replacement) sees
+-- them too.
+local watched = {}
+function Form.WatchLinks(box)
+    watched[#watched + 1] = box
     if Form.hooked then return end
     Form.hooked = true
     local function Take(link)
-        local form = watched
-        if form and form.idBox:HasFocus() and type(link) == "string" then
-            form.idBox:SetText(link)
-            form.idBox:ClearFocus()
+        if type(link) ~= "string" then return end
+        for _, each in ipairs(watched) do
+            if each:HasFocus() then
+                each:SetText(link)
+                each:ClearFocus()
+                return
+            end
         end
     end
     local util = rawget(_G, "ChatFrameUtil")
@@ -313,20 +338,19 @@ function Form.Refresh(f)
         local control = f.fields[key].control
         if control.Update then control:Update() end
     end
-    local kind, new = Logic.KindOf(fv.t), fv.loc == "new"
+    local t, priced = fv.t, PRICED[fv.t] or false
     local shown = {
         id = true, slot = true, t = true,
-        loc = kind ~= nil,
-        newNpc = new and kind == "npc", newName = new and kind == "npc", newZone = new and (kind == "npc" or kind == "quest"),
-        newQuest = new and kind == "quest", newItem = new and kind == "token", newFaction = new and kind == "faction",
-        newZoneId = new and kind == "zone",
-        spell = fv.t == "craft",
-        costType = PRICED[fv.t] or false,
-        gold = PRICED[fv.t] and fv.costType == "gold" or false,
-        cur = PRICED[fv.t] and fv.costType == "cur" or false,
-        amt = PRICED[fv.t] and fv.costType == "cur" or false,
-        standing = fv.t == "rep",
-        note = fv.t == "other",
+        instance = t == "drop", boss = t == "drop" and fv.zone ~= 0,
+        vendor = t == "vendor", faction = t == "rep",
+        zone = t == "quest" or t == "zonedrop",
+        skill = t == "craft", recipe = t == "craft",
+        costType = priced,
+        gold = priced and fv.costType == "gold",
+        cur = priced and fv.costType == "cur",
+        amt = priced and fv.costType == "cur",
+        standing = t == "rep",
+        note = t == "other",
     }
     for key, field in pairs(f.fields) do field.shown = shown[key] or false end
 
@@ -346,7 +370,7 @@ end
 function Form.Layout(f, column, width)
     local inside = column:BeginCard(f.card, width)
     column:Add(f.intro, W.Wrap(f.intro, inside))
-    local segWidth, segHeight = f.kind:Fit()
+    local _, segHeight = f.kind:Fit()
     column:Add(f.kind, segHeight, 8)
     local fields = {}
     for _, key in ipairs(f.order) do fields[#fields + 1] = f.fields[key] end

@@ -52,12 +52,21 @@ local function Strip(raw)
     return text ~= "" and text or L.SRC_UNKNOWN
 end
 
+-- bossHTML(): a drop's boss, by NPC or, where it has no known NPC ID, by name.
+function Text.Boss(src, names)
+    if src.npc and src.npc ~= 0 then return names.Text("npc", src.npc) end
+    return src.boss or L.SRC_UNKNOWN_BOSS
+end
+
 -- srcHTML(): where a piece comes from, in full.
 function Text.Where(src, names)
     local t = src.t
-    if t == "drop" then return names.Text("npc", src.npc) .. Zone(src, names) end
+    if t == "drop" then return Text.Boss(src, names) .. Zone(src, names) end
     if t == "vendor" then return L.SRC_VENDOR:format(names.Text("npc", src.npc)) .. Zone(src, names) .. " · " .. Text.Money(src.cost, names) end
-    if t == "craft" then return (Master.SKILLS[src.skill] or ("Skill " .. src.skill)) .. " · " .. Text.Name("spell", src.spell, names) end
+    if t == "craft" then
+        return (Master.SKILLS[src.skill] or ("Skill " .. src.skill))
+            .. ((src.spell or 0) ~= 0 and (" · " .. Text.Name("spell", src.spell, names)) or "")
+    end
     if t == "zonedrop" then return L.SRC_ZONE_DROP:format(src.zone and src.zone ~= 0 and names.Zone(src.zone).name or "") end
     if t == "quest" then
         return (src.quest ~= 0 and L.SRC_QUEST:format(names.Text("quest", src.quest)) or L.SRC_QUEST_ANY) .. Zone(src, names)
@@ -75,7 +84,7 @@ end
 -- srcBrief(): the short form, under a stop that already says where.
 function Text.Brief(src, names)
     local t = src.t
-    if t == "drop" then return names.Text("npc", src.npc) end
+    if t == "drop" then return Text.Boss(src, names) end
     if t == "vendor" then return Text.Money(src.cost, names) end
     if t == "zonedrop" then return L.SRC_ZONE_DROP_SHORT end
     if t == "quest" then return src.quest ~= 0 and L.SRC_QUEST_SHORT:format(names.Text("quest", src.quest)) or L.SRC_QUEST_SHORT_ANY end

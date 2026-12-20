@@ -4,7 +4,7 @@
 
 local addonName, ns = ...
 
-local DB_VERSION = 1
+local DB_VERSION = 2
 
 ns.DEFAULT_MINIMAP_ANGLE = 225
 
@@ -24,14 +24,14 @@ local DEFAULTS = {
     -- the account's Legacy challenges (Scan/Legacy.lua): achievement ID -> our challenge ID (or
     -- false if unmatched), the game build they were found in, completed challenges, points
     legacy = { ids = {}, unmatched = {}, done = {} },
-    -- locations the player added by hand (Logic/Locations.lua): NPC names they typed, and
-    -- location templates, offered in the Add a piece form and exported by the share code
-    locations = { npcs = {}, list = {} },
     -- state, the plan, is set up by Model/State.lua once the saved data is loaded
 }
 
--- UPGRADES[n] turns version n-1 data into version n. None yet: version 1 is the first.
-local UPGRADES = {}
+-- UPGRADES[n] turns version n-1 data into version n.
+local UPGRADES = {
+    -- 2: places are picked from the shipped lists now, so typed-in locations aren't kept.
+    [2] = function(db) db.locations = nil end,
+}
 
 local function Load()
     local db = GamePlanDB

@@ -1,6 +1,7 @@
 {
  "_note": "NPC names for the shipped location table: addons can't ask the game for an NPC's name. Only names checked by hand go here; any other NPC shows as 'NPC <id>' until it's added.",
  "1853": "Darkmaster Gandling",
+ "8440": "Shade of Hakkar",
  "8983": "Golem Lord Argelmach",
  "9018": "High Interrogator Gerstahn",
  "9019": "Emperor Dagran Thaurissan",

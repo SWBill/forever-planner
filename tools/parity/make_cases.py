@@ -3,7 +3,7 @@ the files are the same every run. Rerun after changing the master data or this s
 
     python3 tools/parity/make_cases.py
 
-Plans cover every source type, Hardcore and bank characters, dropped professions and their
+Plans cover every source type (bosses by name and crafts with no recipe too), Hardcore and bank characters, dropped professions and their
 replacements, ignored challenges, effort ratings (one malformed), shared stops so the shopping list
 has ties to sort, and plans with no characters at all."""
 import json, os, random
@@ -46,11 +46,14 @@ def source(spells, npcs, zones):
     if maybe(0.5):
         cost = {"copper": rng.randint(1, 500000)} if maybe(0.6) else {"cur": pick([1, 2, 3]), "amt": rng.randint(1, 200)}
     if kind == "craft":
-        return {"t": "craft", "spell": pick(spells), "skill": pick(SKILL_LINES + [999]),
+        # spell 0: crafted with no recipe given (the addon's form allows it)
+        return {"t": "craft", "spell": 0 if maybe(0.1) else pick(spells), "skill": pick(SKILL_LINES + [999]),
                 "reag": [[pick([2589, 2592, 4306, 14047]), rng.randint(1, 8)] for _ in range(rng.randint(0, 3))]}
     if kind == "vendor":
         return {"t": "vendor", "npc": pick(npcs), "zone": pick(zones + [0]), "cost": cost or {"copper": 100}}
     if kind == "drop":
+        # a boss with no known NPC ID is named instead (the addon's raid bosses)
+        if maybe(0.15): return {"t": "drop", "boss": pick(["Chillhowl", "Bandalar"]), "zone": pick(zones + [0])}
         return {"t": "drop", "npc": pick(npcs), "zone": pick(zones + [0])}
     if kind == "zonedrop":
         return {"t": "zonedrop", "zone": pick(zones)}

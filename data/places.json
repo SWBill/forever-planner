@@ -1,0 +1,1765 @@
+{
+ "_note": "Compiled facts (names and IDs) for Game Plan's Add a piece form. Dungeon bosses: the Forever Dungeon Journal's boss lists, each NPC ID checked against forever-db's NPC names (client build 1.60.1.71346). Raid bosses: Hyjal Summit and The Barrow Deeps by name (no NPC IDs published yet), Onyxia by ID. Zone IDs (new ones added to data/master.json ZONES): Wowhead's (classic), forever-db quest zone areas (new dungeons), Wowhead zone pages (16597 Hyjal Summit, 16871 The Barrow Deeps). Factions: AltStable's measured Forever IDs; classic IDs also match quest rewards. Quartermasters: Icy Veins and Kovarel faction lists, NPC IDs by name in forever-db, zones from the same guides (0 where the zone has no known ID).",
+ "instances": [
+  {
+   "zone": 16919,
+   "bosses": [
+    {
+     "npc": 261306
+    },
+    {
+     "npc": 261316
+    },
+    {
+     "npc": 261311
+    },
+    {
+     "npc": 261319
+    }
+   ]
+  },
+  {
+   "zone": 2437,
+   "bosses": [
+    {
+     "npc": 11517
+    },
+    {
+     "npc": 11520
+    },
+    {
+     "npc": 11518
+    },
+    {
+     "npc": 11519
+    }
+   ]
+  },
+  {
+   "zone": 16611,
+   "bosses": [
+    {
+     "npc": 250660
+    },
+    {
+     "npc": 250483
+    },
+    {
+     "npc": 256035
+    },
+    {
+     "npc": 250631
+    },
+    {
+     "npc": 256097
+    },
+    {
+     "npc": 250657
+    },
+    {
+     "npc": 255699
+    }
+   ]
+  },
+  {
+   "zone": 1581,
+   "bosses": [
+    {
+     "npc": 644
+    },
+    {
+     "npc": 3586
+    },
+    {
+     "npc": 642
+    },
+    {
+     "npc": 643
+    },
+    {
+     "npc": 1763
+    },
+    {
+     "npc": 646
+    },
+    {
+     "npc": 647
+    },
+    {
+     "npc": 639
+    },
+    {
+     "npc": 645
+    }
+   ]
+  },
+  {
+   "zone": 718,
+   "bosses": [
+    {
+     "npc": 3669
+    },
+    {
+     "npc": 3671
+    },
+    {
+     "npc": 3653
+    },
+    {
+     "npc": 3670
+    },
+    {
+     "npc": 3674
+    },
+    {
+     "npc": 3673
+    },
+    {
+     "npc": 5775
+    },
+    {
+     "npc": 3654
+    },
+    {
+     "npc": 5912
+    }
+   ]
+  },
+  {
+   "zone": 209,
+   "bosses": [
+    {
+     "npc": 3914
+    },
+    {
+     "npc": 3864
+    },
+    {
+     "npc": 3886
+    },
+    {
+     "npc": 3887
+    },
+    {
+     "npc": 4278
+    },
+    {
+     "npc": 4279
+    },
+    {
+     "npc": 3872
+    },
+    {
+     "npc": 4627
+    },
+    {
+     "npc": 4274
+    },
+    {
+     "npc": 3927
+    },
+    {
+     "npc": 4275
+    }
+   ]
+  },
+  {
+   "zone": 719,
+   "bosses": [
+    {
+     "npc": 4887
+    },
+    {
+     "npc": 4831
+    },
+    {
+     "npc": 6243
+    },
+    {
+     "npc": 12902
+    },
+    {
+     "npc": 4830
+    },
+    {
+     "npc": 4832
+    },
+    {
+     "npc": 4829
+    }
+   ]
+  },
+  {
+   "zone": 717,
+   "bosses": [
+    {
+     "npc": 1696
+    },
+    {
+     "npc": 1666
+    },
+    {
+     "npc": 1717
+    },
+    {
+     "npc": 1663
+    },
+    {
+     "npc": 1716
+    },
+    {
+     "npc": 1720
+    }
+   ]
+  },
+  {
+   "zone": 16732,
+   "bosses": [
+    {
+     "npc": 260322
+    },
+    {
+     "npc": 260325
+    },
+    {
+     "npc": 260326
+    }
+   ]
+  },
+  {
+   "zone": 16544,
+   "bosses": [
+    {
+     "npc": 247126
+    },
+    {
+     "npc": 245999
+    },
+    {
+     "npc": 246003
+    },
+    {
+     "npc": 246017
+    },
+    {
+     "npc": 246008
+    },
+    {
+     "npc": 246016
+    },
+    {
+     "npc": 247032
+    },
+    {
+     "npc": 246020
+    }
+   ]
+  },
+  {
+   "zone": 721,
+   "bosses": [
+    {
+     "npc": 7361
+    },
+    {
+     "npc": 7079
+    },
+    {
+     "npc": 6235
+    },
+    {
+     "npc": 6229
+    },
+    {
+     "npc": 7800
+    },
+    {
+     "npc": 6228
+    }
+   ]
+  },
+  {
+   "zone": 491,
+   "bosses": [
+    {
+     "npc": 6168
+    },
+    {
+     "npc": 4424
+    },
+    {
+     "npc": 4428
+    },
+    {
+     "npc": 4420
+    },
+    {
+     "npc": 4422
+    },
+    {
+     "npc": 4421
+    },
+    {
+     "npc": 4425
+    },
+    {
+     "npc": 4842
+    }
+   ]
+  },
+  {
+   "zone": 796,
+   "bosses": [
+    {
+     "npc": 3983,
+     "wing": "Graveyard"
+    },
+    {
+     "npc": 6490,
+     "wing": "Graveyard"
+    },
+    {
+     "npc": 6488,
+     "wing": "Graveyard"
+    },
+    {
+     "npc": 6489,
+     "wing": "Graveyard"
+    },
+    {
+     "npc": 4543,
+     "wing": "Graveyard"
+    },
+    {
+     "npc": 3974,
+     "wing": "Library"
+    },
+    {
+     "npc": 6487,
+     "wing": "Library"
+    },
+    {
+     "npc": 3975,
+     "wing": "Armory"
+    },
+    {
+     "npc": 4542,
+     "wing": "Cathedral"
+    },
+    {
+     "npc": 3976,
+     "wing": "Cathedral"
+    },
+    {
+     "npc": 3977,
+     "wing": "Cathedral"
+    }
+   ]
+  },
+  {
+   "zone": 16550,
+   "bosses": [
+    {
+     "npc": 258905
+    },
+    {
+     "npc": 258924
+    },
+    {
+     "npc": 260042
+    },
+    {
+     "npc": 260202
+    },
+    {
+     "npc": 264177
+    },
+    {
+     "npc": 264172
+    },
+    {
+     "npc": 260468
+    },
+    {
+     "npc": 260274
+    }
+   ]
+  },
+  {
+   "zone": 722,
+   "bosses": [
+    {
+     "npc": 7355
+    },
+    {
+     "npc": 7356
+    },
+    {
+     "npc": 7357
+    },
+    {
+     "npc": 8567
+    },
+    {
+     "npc": 7354
+    },
+    {
+     "npc": 7358
+    }
+   ]
+  },
+  {
+   "zone": 16842,
+   "bosses": [
+    {
+     "npc": 258966
+    },
+    {
+     "npc": 258972
+    },
+    {
+     "npc": 259281
+    },
+    {
+     "npc": 258964
+    },
+    {
+     "npc": 264773
+    },
+    {
+     "npc": 262716
+    },
+    {
+     "npc": 258968
+    }
+   ]
+  },
+  {
+   "zone": 1337,
+   "bosses": [
+    {
+     "npc": 6910
+    },
+    {
+     "npc": 6906
+    },
+    {
+     "npc": 7228
+    },
+    {
+     "npc": 7023
+    },
+    {
+     "npc": 7206
+    },
+    {
+     "npc": 7291
+    },
+    {
+     "npc": 4854
+    },
+    {
+     "npc": 2748
+    }
+   ]
+  },
+  {
+   "zone": 1176,
+   "bosses": [
+    {
+     "npc": 7272
+    },
+    {
+     "npc": 8127
+    },
+    {
+     "npc": 7271
+    },
+    {
+     "npc": 7796
+    },
+    {
+     "npc": 7275
+    },
+    {
+     "npc": 7604
+    },
+    {
+     "npc": 7795
+    },
+    {
+     "npc": 7273
+    },
+    {
+     "npc": 10082
+    },
+    {
+     "npc": 10080
+    },
+    {
+     "npc": 10081
+    },
+    {
+     "npc": 7797
+    },
+    {
+     "npc": 7267
+    }
+   ]
+  },
+  {
+   "zone": 2100,
+   "bosses": [
+    {
+     "npc": 13282
+    },
+    {
+     "npc": 12258
+    },
+    {
+     "npc": 12236
+    },
+    {
+     "npc": 12237
+    },
+    {
+     "npc": 12225
+    },
+    {
+     "npc": 12203
+    },
+    {
+     "npc": 13601
+    },
+    {
+     "npc": 13596
+    },
+    {
+     "npc": 12201
+    }
+   ]
+  },
+  {
+   "zone": 16620,
+   "bosses": [
+    {
+     "npc": 255391
+    },
+    {
+     "npc": 256236
+    },
+    {
+     "npc": 255997
+    },
+    {
+     "npc": 257016
+    },
+    {
+     "npc": 255702
+    }
+   ]
+  },
+  {
+   "zone": 1477,
+   "bosses": [
+    {
+     "npc": 5713
+    },
+    {
+     "npc": 5715
+    },
+    {
+     "npc": 5714
+    },
+    {
+     "npc": 5717
+    },
+    {
+     "npc": 5712
+    },
+    {
+     "npc": 5716
+    },
+    {
+     "npc": 8580
+    },
+    {
+     "npc": 5719
+    },
+    {
+     "npc": 5710
+    },
+    {
+     "npc": 5711
+    },
+    {
+     "npc": 5721
+    },
+    {
+     "npc": 5709
+    },
+    {
+     "npc": 8443
+    }
+   ]
+  },
+  {
+   "zone": 1584,
+   "bosses": [
+    {
+     "npc": 9018
+    },
+    {
+     "npc": 9025
+    },
+    {
+     "npc": 9319
+    },
+    {
+     "npc": 9027
+    },
+    {
+     "npc": 9028
+    },
+    {
+     "npc": 9029
+    },
+    {
+     "npc": 9030
+    },
+    {
+     "npc": 9031
+    },
+    {
+     "npc": 9032
+    },
+    {
+     "npc": 16059
+    },
+    {
+     "npc": 9024
+    },
+    {
+     "npc": 9056
+    },
+    {
+     "npc": 9041
+    },
+    {
+     "npc": 9017
+    },
+    {
+     "npc": 9016
+    },
+    {
+     "npc": 9033
+    },
+    {
+     "npc": 8983
+    },
+    {
+     "npc": 9537
+    },
+    {
+     "npc": 9502
+    },
+    {
+     "npc": 9543
+    },
+    {
+     "npc": 9499
+    },
+    {
+     "npc": 9156
+    },
+    {
+     "npc": 8923
+    },
+    {
+     "npc": 9039
+    },
+    {
+     "npc": 9938
+    },
+    {
+     "npc": 8929
+    },
+    {
+     "npc": 9019
+    }
+   ]
+  },
+  {
+   "zone": 1583,
+   "bosses": [
+    {
+     "npc": 9219,
+     "wing": "Lower"
+    },
+    {
+     "npc": 9218,
+     "wing": "Lower"
+    },
+    {
+     "npc": 9217,
+     "wing": "Lower"
+    },
+    {
+     "npc": 9196,
+     "wing": "Lower"
+    },
+    {
+     "npc": 9236,
+     "wing": "Lower"
+    },
+    {
+     "npc": 9237,
+     "wing": "Lower"
+    },
+    {
+     "npc": 16080,
+     "wing": "Lower"
+    },
+    {
+     "npc": 10596,
+     "wing": "Lower"
+    },
+    {
+     "npc": 10376,
+     "wing": "Lower"
+    },
+    {
+     "npc": 10584,
+     "wing": "Lower"
+    },
+    {
+     "npc": 9596,
+     "wing": "Lower"
+    },
+    {
+     "npc": 10263,
+     "wing": "Lower"
+    },
+    {
+     "npc": 9736,
+     "wing": "Lower"
+    },
+    {
+     "npc": 10220,
+     "wing": "Lower"
+    },
+    {
+     "npc": 10268,
+     "wing": "Lower"
+    },
+    {
+     "npc": 9718,
+     "wing": "Lower"
+    },
+    {
+     "npc": 9568,
+     "wing": "Lower"
+    },
+    {
+     "npc": 9816,
+     "wing": "Upper"
+    },
+    {
+     "npc": 10264,
+     "wing": "Upper"
+    },
+    {
+     "npc": 10509,
+     "wing": "Upper"
+    },
+    {
+     "npc": 10899,
+     "wing": "Upper"
+    },
+    {
+     "npc": 10339,
+     "wing": "Upper"
+    },
+    {
+     "npc": 10429,
+     "wing": "Upper"
+    },
+    {
+     "npc": 10430,
+     "wing": "Upper"
+    },
+    {
+     "npc": 16042,
+     "wing": "Upper"
+    },
+    {
+     "npc": 10363,
+     "wing": "Upper"
+    }
+   ]
+  },
+  {
+   "zone": 2557,
+   "bosses": [
+    {
+     "npc": 14354,
+     "wing": "East"
+    },
+    {
+     "npc": 11490,
+     "wing": "East"
+    },
+    {
+     "npc": 13280,
+     "wing": "East"
+    },
+    {
+     "npc": 14327,
+     "wing": "East"
+    },
+    {
+     "npc": 11492,
+     "wing": "East"
+    },
+    {
+     "npc": 16097,
+     "wing": "East"
+    },
+    {
+     "npc": 11489,
+     "wing": "West"
+    },
+    {
+     "npc": 11467,
+     "wing": "West"
+    },
+    {
+     "npc": 11487,
+     "wing": "West"
+    },
+    {
+     "npc": 11488,
+     "wing": "West"
+    },
+    {
+     "npc": 11496,
+     "wing": "West"
+    },
+    {
+     "npc": 14506,
+     "wing": "West"
+    },
+    {
+     "npc": 11486,
+     "wing": "West"
+    },
+    {
+     "npc": 14326,
+     "wing": "North"
+    },
+    {
+     "npc": 14322,
+     "wing": "North"
+    },
+    {
+     "npc": 14321,
+     "wing": "North"
+    },
+    {
+     "npc": 14323,
+     "wing": "North"
+    },
+    {
+     "npc": 14325,
+     "wing": "North"
+    },
+    {
+     "npc": 14324,
+     "wing": "North"
+    },
+    {
+     "npc": 11501,
+     "wing": "North"
+    }
+   ]
+  },
+  {
+   "zone": 16554,
+   "bosses": [
+    {
+     "npc": 247206
+    },
+    {
+     "npc": 247198
+    },
+    {
+     "npc": 269104
+    },
+    {
+     "npc": 269111
+    },
+    {
+     "npc": 250034
+    },
+    {
+     "npc": 269151
+    },
+    {
+     "npc": 247412
+    },
+    {
+     "npc": 247195
+    },
+    {
+     "npc": 247209
+    },
+    {
+     "npc": 247207
+    },
+    {
+     "npc": 247231
+    },
+    {
+     "npc": 247234
+    }
+   ]
+  },
+  {
+   "zone": 2017,
+   "bosses": [
+    {
+     "npc": 10393,
+     "wing": "Living"
+    },
+    {
+     "npc": 10558,
+     "wing": "Living"
+    },
+    {
+     "npc": 11058,
+     "wing": "Living"
+    },
+    {
+     "npc": 10516,
+     "wing": "Living"
+    },
+    {
+     "npc": 10808,
+     "wing": "Living"
+    },
+    {
+     "npc": 11032,
+     "wing": "Living"
+    },
+    {
+     "npc": 11143,
+     "wing": "Living"
+    },
+    {
+     "npc": 11120,
+     "wing": "Living"
+    },
+    {
+     "npc": 10997,
+     "wing": "Living"
+    },
+    {
+     "npc": 10811,
+     "wing": "Living"
+    },
+    {
+     "npc": 10813,
+     "wing": "Living"
+    },
+    {
+     "npc": 16101,
+     "wing": "Living"
+    },
+    {
+     "npc": 10809,
+     "wing": "Undead"
+    },
+    {
+     "npc": 10437,
+     "wing": "Undead"
+    },
+    {
+     "npc": 10436,
+     "wing": "Undead"
+    },
+    {
+     "npc": 11121,
+     "wing": "Undead"
+    },
+    {
+     "npc": 10438,
+     "wing": "Undead"
+    },
+    {
+     "npc": 10435,
+     "wing": "Undead"
+    },
+    {
+     "npc": 10439,
+     "wing": "Undead"
+    },
+    {
+     "npc": 10440,
+     "wing": "Undead"
+    }
+   ]
+  },
+  {
+   "zone": 2057,
+   "bosses": [
+    {
+     "npc": 10506
+    },
+    {
+     "npc": 10503
+    },
+    {
+     "npc": 11622
+    },
+    {
+     "npc": 10433
+    },
+    {
+     "npc": 10432
+    },
+    {
+     "npc": 10508
+    },
+    {
+     "npc": 10505
+    },
+    {
+     "npc": 11261
+    },
+    {
+     "npc": 10901
+    },
+    {
+     "npc": 10507
+    },
+    {
+     "npc": 10504
+    },
+    {
+     "npc": 10502
+    },
+    {
+     "npc": 1853
+    },
+    {
+     "npc": 14516
+    },
+    {
+     "npc": 16118
+    }
+   ]
+  },
+  {
+   "zone": 16985,
+   "bosses": [
+    {
+     "npc": 253201
+    },
+    {
+     "npc": 261813
+    },
+    {
+     "npc": 261812
+    },
+    {
+     "npc": 262127
+    },
+    {
+     "npc": 261974
+    },
+    {
+     "npc": 262081
+    },
+    {
+     "npc": 262297
+    },
+    {
+     "npc": 272561
+    },
+    {
+     "npc": 253218
+    },
+    {
+     "npc": 261809
+    },
+    {
+     "npc": 261993
+    }
+   ]
+  },
+  {
+   "zone": 2159,
+   "raid": true,
+   "bosses": [
+    {
+     "npc": 10184
+    }
+   ]
+  },
+  {
+   "zone": 16871,
+   "raid": true,
+   "bosses": [
+    {
+     "boss": "Chillhowl"
+    },
+    {
+     "boss": "Elder Tangleclaw"
+    },
+    {
+     "boss": "Khalith the Dreadspinner"
+    },
+    {
+     "boss": "Well of Sorrow"
+    },
+    {
+     "boss": "Amethrax"
+    },
+    {
+     "boss": "Del'lynar Songwood"
+    },
+    {
+     "boss": "Ravus and Darlissa"
+    },
+    {
+     "boss": "Sonya Darkhallow"
+    },
+    {
+     "boss": "Umbrinoth"
+    }
+   ]
+  },
+  {
+   "zone": 16597,
+   "raid": true,
+   "bosses": [
+    {
+     "boss": "Bandalar"
+    },
+    {
+     "boss": "Ancient of Decay"
+    },
+    {
+     "boss": "Time-Lost Battalion"
+    },
+    {
+     "boss": "Sylvestris Dusksong"
+    },
+    {
+     "boss": "Old Gloomlurker"
+    },
+    {
+     "boss": "Gharalis the Abyssal"
+    },
+    {
+     "boss": "Kathris the Haunted"
+    },
+    {
+     "boss": "Anara Chillwind"
+    },
+    {
+     "boss": "Elder Minderel"
+    },
+    {
+     "boss": "Tracker Stillwind"
+    },
+    {
+     "boss": "Council of Thorns"
+    },
+    {
+     "boss": "Nythus the Dreambound"
+    },
+    {
+     "boss": "The Wild King"
+    }
+   ]
+  }
+ ],
+ "factions": {
+  "21": "Booty Bay",
+  "47": "Ironforge",
+  "54": "Gnomeregan Exiles",
+  "59": "Thorium Brotherhood",
+  "68": "Undercity",
+  "69": "Darnassus",
+  "72": "Stormwind",
+  "76": "Orgrimmar",
+  "81": "Thunder Bluff",
+  "92": "Gelkis Clan Centaur",
+  "93": "Magram Clan Centaur",
+  "369": "Gadgetzan",
+  "470": "Ratchet",
+  "509": "League of Arathor",
+  "510": "The Defilers",
+  "529": "Argent Dawn",
+  "530": "Darkspear Trolls",
+  "576": "Timbermaw Hold",
+  "577": "Everlook",
+  "589": "Wintersaber Trainers",
+  "609": "Cenarion Circle",
+  "729": "Frostwolf Clan",
+  "730": "Stormpike Guard",
+  "889": "Warsong Outriders",
+  "890": "Silverwing Sentinels",
+  "2740": "Kirin Tor",
+  "2747": "Barkskin Burrow",
+  "2758": "Nightclaw Druids",
+  "2765": "Guardians of Hyjal",
+  "2787": "Earthen Ring",
+  "2798": "Darkspear Raiders",
+  "2799": "Theramore Expeditionary Force",
+  "2819": "The Watchers",
+  "2827": "Powderfuse"
+ },
+ "vendors": [
+  {
+   "npc": 227853,
+   "zone": 33
+  },
+  {
+   "npc": 266861,
+   "faction": 2819
+  },
+  {
+   "npc": 255151,
+   "faction": 2765
+  },
+  {
+   "npc": 264797,
+   "faction": 2765
+  },
+  {
+   "npc": 256629,
+   "faction": 2747
+  },
+  {
+   "npc": 13217,
+   "zone": 36,
+   "faction": 730
+  },
+  {
+   "npc": 13219,
+   "zone": 36,
+   "faction": 729
+  },
+  {
+   "npc": 14753,
+   "zone": 331,
+   "faction": 890
+  },
+  {
+   "npc": 14754,
+   "zone": 17,
+   "faction": 889
+  },
+  {
+   "npc": 15127,
+   "zone": 45,
+   "faction": 509
+  },
+  {
+   "npc": 15126,
+   "zone": 45,
+   "faction": 510
+  },
+  {
+   "npc": 263569,
+   "zone": 17,
+   "faction": 2799
+  },
+  {
+   "npc": 263570,
+   "zone": 17,
+   "faction": 2798
+  },
+  {
+   "npc": 11536,
+   "zone": 139,
+   "faction": 529
+  },
+  {
+   "npc": 10857,
+   "zone": 28,
+   "faction": 529
+  },
+  {
+   "npc": 10856,
+   "zone": 85,
+   "faction": 529
+  },
+  {
+   "npc": 15179,
+   "zone": 1377,
+   "faction": 609
+  },
+  {
+   "npc": 15293,
+   "zone": 1377,
+   "faction": 609
+  },
+  {
+   "npc": 15176,
+   "zone": 1377,
+   "faction": 609
+  },
+  {
+   "npc": 264078,
+   "zone": 215,
+   "faction": 2787
+  },
+  {
+   "npc": 253140,
+   "zone": 405,
+   "faction": 92
+  },
+  {
+   "npc": 253139,
+   "zone": 405,
+   "faction": 93
+  },
+  {
+   "npc": 32287,
+   "faction": 2740
+  },
+  {
+   "npc": 11557,
+   "zone": 361,
+   "faction": 576
+  },
+  {
+   "npc": 11555,
+   "zone": 361,
+   "faction": 576
+  },
+  {
+   "npc": 255897,
+   "zone": 16591,
+   "faction": 2827
+  },
+  {
+   "npc": 265574,
+   "zone": 17,
+   "faction": 470
+  },
+  {
+   "npc": 265575,
+   "zone": 33,
+   "faction": 21
+  },
+  {
+   "npc": 265576,
+   "zone": 440,
+   "faction": 369
+  },
+  {
+   "npc": 265577,
+   "zone": 618,
+   "faction": 577
+  },
+  {
+   "npc": 254151,
+   "zone": 16593,
+   "faction": 2758
+  },
+  {
+   "npc": 4730,
+   "zone": 1657,
+   "faction": 69
+  },
+  {
+   "npc": 7955,
+   "zone": 1,
+   "faction": 54
+  },
+  {
+   "npc": 1261,
+   "zone": 1,
+   "faction": 47
+  },
+  {
+   "npc": 384,
+   "zone": 12,
+   "faction": 72
+  },
+  {
+   "npc": 7952,
+   "zone": 14,
+   "faction": 530
+  },
+  {
+   "npc": 3362,
+   "zone": 1637,
+   "faction": 76
+  },
+  {
+   "npc": 3685,
+   "zone": 215,
+   "faction": 81
+  },
+  {
+   "npc": 4731,
+   "zone": 85,
+   "faction": 68
+  },
+  {
+   "npc": 10618,
+   "zone": 618,
+   "faction": 589
+  },
+  {
+   "npc": 12944,
+   "zone": 1584,
+   "faction": 59
+  }
+ ],
+ "npcs": {
+  "384": "Katie Hunter",
+  "639": "Edwin VanCleef",
+  "642": "Sneed's Shredder",
+  "643": "Sneed",
+  "644": "Rhahk'Zor",
+  "645": "Cookie",
+  "646": "Mr. Smite",
+  "647": "Captain Greenskin",
+  "1261": "Veron Amberstill",
+  "1663": "Dextren Ward",
+  "1666": "Kam Deepfury",
+  "1696": "Targorr the Dread",
+  "1716": "Bazil Thredd",
+  "1717": "Hamhock",
+  "1720": "Bruegal Ironknuckle",
+  "1763": "Gilnid",
+  "1853": "Darkmaster Gandling",
+  "2748": "Archaedas",
+  "3362": "Ogunaro Wolfrunner",
+  "3586": "Miner Johnson",
+  "3653": "Kresh",
+  "3654": "Mutanus the Devourer",
+  "3669": "Lord Cobrahn",
+  "3670": "Lord Pythas",
+  "3671": "Lady Anacondra",
+  "3673": "Lord Serpentis",
+  "3674": "Skum",
+  "3685": "Harb Clawhoof",
+  "3864": "Fel Steed",
+  "3872": "Deathsworn Captain",
+  "3886": "Razorclaw the Butcher",
+  "3887": "Baron Silverlaine",
+  "3914": "Rethilgore",
+  "3927": "Wolf Master Nandos",
+  "3974": "Houndmaster Loksey",
+  "3975": "Herod",
+  "3976": "Scarlet Commander Mograine",
+  "3977": "High Inquisitor Whitemane",
+  "3983": "Interrogator Vishas",
+  "4274": "Fenrus the Devourer",
+  "4275": "Archmage Arugal",
+  "4278": "Commander Springvale",
+  "4279": "Odo the Blindwatcher",
+  "4420": "Overlord Ramtusk",
+  "4421": "Charlga Razorflank",
+  "4422": "Agathelos the Raging",
+  "4424": "Aggem Thorncurse",
+  "4425": "Blind Hunter",
+  "4428": "Death Speaker Jargba",
+  "4542": "High Inquisitor Fairbanks",
+  "4543": "Bloodmage Thalnos",
+  "4627": "Arugal's Voidwalker",
+  "4730": "Lelanai",
+  "4731": "Zachariah Post",
+  "4829": "Aku'mai",
+  "4830": "Old Serra'kis",
+  "4831": "Lady Sarevess",
+  "4832": "Twilight Lord Kelris",
+  "4842": "Earthcaller Halmgar",
+  "4854": "Grimlok",
+  "4887": "Ghamoo-ra",
+  "5709": "Shade of Eranikus",
+  "5710": "Jammal'an the Prophet",
+  "5711": "Ogom the Wretched",
+  "5712": "Zolo",
+  "5713": "Gasher",
+  "5714": "Loro",
+  "5715": "Hukku",
+  "5716": "Zul'Lor",
+  "5717": "Mijan",
+  "5719": "Morphaz",
+  "5721": "Dreamscythe",
+  "5775": "Verdan the Everliving",
+  "5912": "Deviate Faerie Dragon",
+  "6168": "Roogug",
+  "6228": "Dark Iron Ambassador",
+  "6229": "Crowd Pummeler 9-60",
+  "6235": "Electrocutioner 6000",
+  "6243": "Gelihast",
+  "6487": "Arcanist Doan",
+  "6488": "Fallen Champion",
+  "6489": "Ironspine",
+  "6490": "Azshir the Sleepless",
+  "6906": "Baelog",
+  "6910": "Revelosh",
+  "7023": "Obsidian Sentinel",
+  "7079": "Viscous Fallout",
+  "7206": "Ancient Stone Keeper",
+  "7228": "Ironaya",
+  "7267": "Chief Ukorz Sandscalp",
+  "7271": "Witch Doctor Zum'rah",
+  "7272": "Theka the Martyr",
+  "7273": "Gahz'rilla",
+  "7275": "Shadowpriest Sezz'ziz",
+  "7291": "Galgann Firehammer",
+  "7354": "Ragglesnout",
+  "7355": "Tuten'kash",
+  "7356": "Plaguemaw the Rotting",
+  "7357": "Mordresh Fire Eye",
+  "7358": "Amnennar the Coldbringer",
+  "7361": "Grubbis",
+  "7604": "Sergeant Bly",
+  "7795": "Hydromancer Velratha",
+  "7796": "Nekrum Gutchewer",
+  "7797": "Ruuzlu",
+  "7800": "Mekgineer Thermaplugg",
+  "7952": "Zjolnir",
+  "7955": "Milli Featherwhistle",
+  "8127": "Antu'sul",
+  "8443": "Avatar of Hakkar",
+  "8567": "Glutton",
+  "8580": "Atal'alarion",
+  "8923": "Panzor the Invincible",
+  "8929": "Princess Moira Bronzebeard",
+  "8983": "Golem Lord Argelmach",
+  "9016": "Bael'Gar",
+  "9017": "Lord Incendius",
+  "9018": "High Interrogator Gerstahn",
+  "9019": "Emperor Dagran Thaurissan",
+  "9024": "Pyromancer Loregrain",
+  "9025": "Lord Roccor",
+  "9027": "Gorosh the Dervish",
+  "9028": "Grizzle",
+  "9029": "Eviscerator",
+  "9030": "Ok'thor the Breaker",
+  "9031": "Anub'shiah",
+  "9032": "Hedrum the Creeper",
+  "9033": "General Angerforge",
+  "9039": "Doom'rel",
+  "9041": "Warder Stilgiss",
+  "9056": "Fineous Darkvire",
+  "9156": "Ambassador Flamelash",
+  "9196": "Highlord Omokk",
+  "9217": "Spirestone Lord Magus",
+  "9218": "Spirestone Battle Lord",
+  "9219": "Spirestone Butcher",
+  "9236": "Shadow Hunter Vosh'gajin",
+  "9237": "War Master Voone",
+  "9319": "Houndmaster Grebmar",
+  "9499": "Plugger Spazzring",
+  "9502": "Phalanx",
+  "9537": "Hurley Blackbreath",
+  "9543": "Ribbly Screwspigot",
+  "9568": "Overlord Wyrmthalak",
+  "9596": "Bannok Grimaxe",
+  "9718": "Ghok Bashguud",
+  "9736": "Quartermaster Zigris",
+  "9816": "Pyroguard Emberseer",
+  "9938": "Magmus",
+  "10080": "Sandarr Dunereaver",
+  "10081": "Dustwraith",
+  "10082": "Zerillis",
+  "10184": "Onyxia",
+  "10220": "Halycon",
+  "10263": "Burning Felguard",
+  "10264": "Solakar Flamewreath",
+  "10268": "Gizrul the Slavener",
+  "10339": "Gyth",
+  "10363": "General Drakkisath",
+  "10376": "Crystal Fang",
+  "10393": "Skul",
+  "10429": "Warchief Rend Blackhand",
+  "10430": "The Beast",
+  "10432": "Vectus",
+  "10433": "Marduk Blackpool",
+  "10435": "Magistrate Barthilas",
+  "10436": "Baroness Anastari",
+  "10437": "Nerub'enkan",
+  "10438": "Maleki the Pallid",
+  "10439": "Ramstein the Gorger",
+  "10440": "Baron Rivendare",
+  "10502": "Lady Illucia Barov",
+  "10503": "Jandice Barov",
+  "10504": "Lord Alexei Barov",
+  "10505": "Instructor Malicia",
+  "10506": "Kirtonos the Herald",
+  "10507": "The Ravenian",
+  "10508": "Ras Frostwhisper",
+  "10509": "Jed Runewatcher",
+  "10516": "The Unforgiven",
+  "10558": "Hearthsinger Forresten",
+  "10584": "Urok Doomhowl",
+  "10596": "Mother Smolderweb",
+  "10618": "Rivern Frostwind",
+  "10808": "Timmy the Cruel",
+  "10809": "Stonespine",
+  "10811": "Archivist Galford",
+  "10813": "Balnazzar",
+  "10856": "Argent Quartermaster Hasana",
+  "10857": "Argent Quartermaster Lightspark",
+  "10899": "Goraluk Anvilcrack",
+  "10901": "Lorekeeper Polkelt",
+  "10997": "Cannon Master Willey",
+  "11032": "Malor the Zealous",
+  "11058": "Ezra Grimm",
+  "11120": "Crimson Hammersmith",
+  "11121": "Black Guard Swordsmith",
+  "11143": "Postmaster Malown",
+  "11261": "Doctor Theolen Krastinov",
+  "11467": "Tsu'zee",
+  "11486": "Prince Tortheldrin",
+  "11487": "Magister Kalendris",
+  "11488": "Illyanna Ravenoak",
+  "11489": "Tendris Warpwood",
+  "11490": "Zevrim Thornhoof",
+  "11492": "Alzzin the Wildshaper",
+  "11496": "Immol'thar",
+  "11501": "King Gordok",
+  "11517": "Oggleflint",
+  "11518": "Jergosh the Invoker",
+  "11519": "Bazzalan",
+  "11520": "Taragaman the Hungerer",
+  "11536": "Quartermaster Miranda Breechlock",
+  "11555": "Gorn One Eye",
+  "11557": "Meilosh",
+  "11622": "Rattlegore",
+  "12201": "Princess Theradras",
+  "12203": "Landslide",
+  "12225": "Celebras the Cursed",
+  "12236": "Lord Vyletongue",
+  "12237": "Meshlok the Harvester",
+  "12258": "Razorlash",
+  "12902": "Lorgus Jett",
+  "12944": "Lokhtos Darkbargainer",
+  "13217": "Thanthaldis Snowgleam",
+  "13219": "Jekyll Flandring",
+  "13280": "Hydrospawn",
+  "13282": "Noxxion",
+  "13596": "Rotgrip",
+  "13601": "Tinkerer Gizlock",
+  "14321": "Guard Fengus",
+  "14322": "Stomper Kreeg",
+  "14323": "Guard Slip'kik",
+  "14324": "Cho'Rush the Observer",
+  "14325": "Captain Kromcrush",
+  "14326": "Guard Mol'dar",
+  "14327": "Lethtendris",
+  "14354": "Pusillin",
+  "14506": "Lord Hel'nurath",
+  "14516": "Death Knight Darkreaver",
+  "14753": "Illiyana Moonblaze",
+  "14754": "Kelm Hargunth",
+  "15126": "Rutherford Twing",
+  "15127": "Samuel Hawke",
+  "15176": "Vargus",
+  "15179": "Mishta",
+  "15293": "Aendel Windspear",
+  "16042": "Lord Valthalak",
+  "16059": "Theldren",
+  "16080": "Mor Grayhoof",
+  "16097": "Isalien",
+  "16101": "Jarien",
+  "16118": "Kormok",
+  "32287": "Archmage Alvareaux",
+  "227853": "Pix Xizzix",
+  "245999": "Arcane Anomaly",
+  "246003": "Fel Ancient",
+  "246008": "Mana Devourer",
+  "246016": "Arcanic Enigma",
+  "246017": "Unstable Sentinel",
+  "246020": "Shade of the Archmage",
+  "247032": "Lyn the Ignored",
+  "247126": "Atrexis the Grave Knight",
+  "247195": "Withermaw",
+  "247198": "Bonesnout the Unbroken",
+  "247206": "Impaan the Imprisoner",
+  "247207": "Blackmaw Behemoth",
+  "247209": "Elder Shaman Bloodmane",
+  "247231": "Unbound Spirit",
+  "247234": "Varrox Bleakhoof",
+  "247412": "Mopes",
+  "250034": "Tunnelweb Matriarch",
+  "250483": "Witherfang",
+  "250631": "The Abandoned",
+  "250657": "Rath'mael",
+  "250660": "The Baron",
+  "253139": "Gorhak",
+  "253140": "Molkar",
+  "253201": "Titanosaur",
+  "253218": "Izha'Rel",
+  "254151": "Vayn Moongaze",
+  "255151": "Rhylin Stonethorn",
+  "255391": "Overseer Wrex",
+  "255699": "Lordaeron Captain",
+  "255702": "Blazeroar",
+  "255897": "Friz Frazzlespark",
+  "255997": "Tidemistress Ca'zass",
+  "256035": "Viktor the Vile",
+  "256097": "Bjork",
+  "256236": "The Questioner",
+  "256629": "Dala Fairmaw",
+  "257016": "Katerina the Cleaner",
+  "258905": "Zul'Alai",
+  "258924": "Var'Taka",
+  "258964": "Nar'gurk",
+  "258966": "Slavecrusher Grox",
+  "258968": "Overlord Mugg",
+  "258972": "Twilight Commander Zarmok",
+  "259281": "War Handler Ashka",
+  "260042": "Captain Dreadrise",
+  "260202": "Deathless Marrow",
+  "260274": "Min'loth the Serpent",
+  "260322": "Saltspine",
+  "260325": "Shadetooth",
+  "260326": "Relic Guardian",
+  "260468": "\"Pyromancer\" Braxton",
+  "261306": "Faldrim Anvilmar",
+  "261311": "Plunder",
+  "261316": "Magmatus",
+  "261319": "Durgen Dirgehammer",
+  "261809": "Nanaya",
+  "261812": "Thunderhoof",
+  "261813": "Venomridge",
+  "261974": "Cinder",
+  "261993": "King Op",
+  "262081": "Bolt",
+  "262127": "Direhorn Matriarch",
+  "262297": "Snowtalon",
+  "262716": "Kroog",
+  "263569": "Bryanna Embreeze",
+  "263570": "Creeg Bothunk",
+  "264078": "Sutara Plainstalker",
+  "264172": "Umbra",
+  "264177": "Gill",
+  "264773": "Bossman Toof",
+  "264797": "Aisarra Nightmeadow",
+  "265574": "Winklespark",
+  "265575": "Gezzy Gunkgear",
+  "265576": "Rettrick",
+  "265577": "Zippie Fizzbolt",
+  "266861": "Nelanna Keeneye",
+  "269104": "Moontouched Wanderer",
+  "269111": "Gortek the Apprentice",
+  "269151": "Sabella No-Eyes",
+  "272561": "Vitrix"
+ },
+ "currencies": {
+  "3469": "Tarnished Undermine Real"
+ }
+}

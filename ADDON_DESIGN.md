@@ -94,13 +94,11 @@ GamePlan/
   Core/Codec.lua           GP1 codes: JSON -> deflate -> base64url + checksum
 
   Data/Master.lua          GENERATED from data/master.json (section 5.1)
-  Data/Locations.lua       GENERATED: shipped location table (section 5.2)
-  Data/ItemSources.lua     GENERATED: shipped item -> source table (section 5.2)
+  Data/Locations.lua       GENERATED: places to pick from and item sources (section 5.2)
 
   Model/State.lua          the plan, same shape as the website (section 4.1); normalising
   Model/Facts.lua          snapshots per character (section 4.3)
   Model/Characters.lua     which characters exist, matching, the "logged in once" rule
-  Model/Locations.lua      shipped + player-added locations, lookups, share codes
 
   Scan/Character.lua       level, class, race, faction, professions, honour, reputations
   Scan/Items.lua           bags, equipped, bank, gold, currencies
@@ -239,12 +237,15 @@ The challenge list, classes, races, professions, rank names, rewards, zones, gea
 
 For entering gear sources by hand, and for tidying imported ones.
 
-- **The shipped location table:** dungeons and raids with their bosses, zones, reputation factions with standings, vendors with their currencies, and quests. Each entry has a stable ID, a type, a display name and a parent where it has one (boss → dungeon).
-- **The shipped item source table:** item ID → location ID and source type, for the items in the seed lists.
-- **Seeded from the owner's pre-BiS lists:** one Wowhead Sources export per class or spec. `tools/build-locations.js` reads them with the same reader the website uses and writes `Data/Locations.lua` and `Data/ItemSources.lua`. These are game facts compiled from the owner's own lists, so there are no licence issues.
-- **Player-added locations:** any location met in a Wowhead import, or typed in by hand, that the shipped table doesn't have is added to the player's own list (`GamePlanDB.locations`) and offered in dropdowns from then on.
-- **Sharing:** Settings has "Share my added locations", which shows a copyable code (`GPL1:` prefix) of the player's added locations. Players post it where the CurseForge page asks. At each update, codes are checked by hand and merged into the shipped table.
-- **Matching:** imported sources are matched to existing locations by type and name, ignoring case and punctuation, so the same boss or vendor always appears under one name.
+- **Nothing is typed but the item.** Every place is picked from a list, so there are no NPC, quest, faction or zone IDs to know.
+- **The shipped places** (`data/places.json`, compiled once from factual sources and committed):
+  - every Forever dungeon (wings kept as headings) and the three open raids, with their bosses: 316 in all. Dungeon bosses come from the Forever Dungeon Journal's lists, each NPC ID checked against forever-db's NPC names. Hyjal Summit and The Barrow Deeps bosses ship by name, because no NPC IDs are published yet; a drop from one is stored with a boss name in place of an NPC (the website shows it as written).
+  - the reputation factions with their IDs (AltStable's measured Forever list; the classic ones also match quest rewards), and every quartermaster that sells for reputation, with its faction and zone.
+  - no other vendors, as there are too many, except Pix Xizzix in Stranglethorn Vale, who sells for the Tarnished Undermine Real (currency 3469).
+  - new zones (the nine Forever dungeons, the two raids, Riverglades, Zephras Isle, Shen'dralas) are in the master data's ZONES, so the website names them too.
+- **The shipped item sources:** the source of every item in the owner's pre-BiS lists (Wowhead Sources exports, in `data/prebis/`), read with the website's own reader.
+- **`tools/build-locations.js`** writes `Data/Locations.lua` from the lists, `data/npcs.json` (hand-checked NPC names) and `data/places.json`.
+- **Places a plan already names** (an imported list may name a boss or vendor we don't ship) are offered in the lists too, so editing an imported piece never loses its place.
 
 ---
 
@@ -451,7 +452,7 @@ Each page mirrors the website section by section. Sections that fold on the webs
 - **Account & data:** account name, faction, ruleset, notes, and Start fresh (with confirmation).
 - **Sync** (hidden): status, last sync, paste code and Review, show export code, the review list.
 - **Settings:**
-  - Sections: General, Appearance (fonts, text size, window size, class colour), Minimap, Locations (share code), Sync (hidden).
+  - Sections: General, Appearance (fonts, text size, window size, class colour), Minimap, Sync (hidden).
   - Each option has a short grey line under it.
   - Destructive buttons need a second click within 4 seconds.
 
@@ -467,7 +468,7 @@ The game can't open web pages, so this is copy and paste.
 
    The steps sit beside a copyable box holding `https://www.wowhead.com/forever/gear-planner`.
 2. **Reading it:** the same reader as the website (`Logic/WowheadImport.lua`), so both read it identically.
-3. **Sources** are matched to existing locations (section 5.2). New ones are added to the player's list.
+3. **Sources** are kept as read; the places they name are offered when adding or editing pieces by hand (section 5.2).
 4. **Errors:** a plain message, such as "This doesn't look like Wowhead's Sources export", or a list of lines that couldn't be read. Everything else still imports.
 
 **Possible later addition:** Wowhead's Forever planner links are scrambled today. If Wowhead moves Forever to the readable link format its Classic planner uses, pasting a link could be added. It would bring items only, with sources filled from the location tables.
@@ -477,9 +478,9 @@ The game can't open web pages, so this is copy and paste.
 1. **Item:** shift-click an item link into the box, type an item ID, or drop an item from the bags. For an enchant, pick the spell instead.
 2. **Slot:** guessed from the item, and changeable.
 3. **Source:** filled in automatically if the item is in the shipped item source table. Otherwise choose:
-   - **type:** Dungeon drop, Raid drop, World drop, Quest, Vendor, Crafted, Reputation, PvP, Other;
-   - **location:** from the location table, narrowed by type (e.g. dungeon, then boss), with "New location…" at the end;
-   - **optional details:** cost (amount and currency), faction and standing.
+   - **type:** Dungeon or raid, Vendor, Reputation, Quest, Crafted, Drops in a zone, World drop, Other;
+   - **place,** picked from a list for the type: the dungeon or raid, then its boss or "Anything in it (trash)"; the vendor; the faction; the zone; the profession (the recipe is optional);
+   - **optional details:** cost (gold, or an amount of a currency picked from a list) and standing.
 4. Pieces can be edited and removed, as on the website.
 
 ### 8.8 Website-only features
@@ -555,11 +556,11 @@ Built in sections, each tested by the owner before the next.
    - Values the game has confirmed (name, class, race, faction, level, profession and secondary skills) are locked, with "from the game, 3 hours ago" by the label.
    - Moved: the character's "recipes wanted" panel to step 8 (it belongs with gear); the sub-tab badges ("2 to check", Legacy counts) and the minimap tooltip to step 10.
    - Not built: the "Horde and Alliance breakdown" listed for the Overview in 8.5. The website has no such section; to discuss.
-8. **Gear:** the planner, shopping list, Wowhead import, manual entry, location tables (seeded from the pre-BiS lists) and the share code. In two parts:
+8. **Gear:** the planner, shopping list, Wowhead import, manual entry and the place tables. In parts:
    - **8a, done 20 Dec 2026** (550 tests):
      - The owner's nine pre-BiS lists are in `data/prebis/`. Read with the website's reader, they showed forms it didn't know (token items handed in at a vendor, class quests with a gold price, a bare Drop, Quest ([zone]) with no ID, cells with several source lines). The website's reader now reads them all, with two new source types, token and world drop. Existing plans show identically on every page.
      - `Logic/WowheadImport.lua` ports the reader; 20 parity cases (the nine lists and edge cases) match the website exactly.
-     - `tools/build-locations.js` writes `Data/Locations.lua` from the lists and `data/npcs.json`: hand-checked NPC names, and the source of every item in the lists (137) for adding gear by hand in 8b. Names the game gives (items, spells, quests, factions, currencies, areas) come from the game (`Scan/Names.lua`), loaded on demand. NPC names can't, so only checked ones ship: 21 classic bosses. NPCs 8440, 227853, 250076 and 263569 show as "NPC <id>" until confirmed.
+     - `tools/build-locations.js` writes `Data/Locations.lua` from the lists and `data/npcs.json`: hand-checked NPC names, and the source of every item in the lists (137) for adding gear by hand in 8b. Names the game gives (items, spells, quests, factions, currencies, areas) come from the game (`Scan/Names.lua`), loaded on demand. NPC names can't, so only checked ones ship (8c adds every boss and quartermaster). NPC 250076 (a Hyjal Summit boss in the warrior list) shows as "NPC 250076" until confirmed.
      - The Gear planner: one character or the whole account, the plan card with the Wowhead link, the import (steps, the planner address to copy, a paste box), the Gear and Enchants tables (a click toggles Have; the game ticks what's in the bags, bank or worn, including straight after an import), and the shopping summary. The import sits inside the plan card, as on the website, rather than in a window of its own.
      - The Shopping list: a card per category, stops with counts and costs, a click marks a piece Have with Undo, the total cost.
      - Recipes wanted, on the Character's Professions tab. Opening a profession window settles Known and Not known for every recipe a plan wants from it.
@@ -572,7 +573,13 @@ Built in sections, each tested by the owner before the next.
      - Sources stay in the website's shape (`Logic/Locations.lua`), so sync and the Gear logic read hand-added pieces as imported ones.
      - A location the player adds is kept in `GamePlanDB.locations` (with an NPC name they type) and offered from then on. Settings has Share my added locations: a `GPL1:` code (an ordered text of the locations, in base64, so the same locations always give the same code) to copy and post. `ReadShareCode` reads one back, for checking codes before merging them into the shipped table.
      - Not built: matching imported sources to existing locations by name. Sources are matched by ID (an NPC, quest, faction or zone ID is the same everywhere), which covers it without guessing.
-9. **Sync:** export, codes, baseline, review list, and the website changes in section 10.
+     - Replaced in 8c: typed-in locations, `GamePlanDB.locations` and the share code.
+   - **8c, done 20 Dec 2026** (572 tests): the owner found the form too complex, so every place is now picked from a list (section 5.2), and nothing is typed but the item.
+     - Comes from → Dungeon or raid (dungeons, then raids, by name) → Boss (in the journal's order, under wing headings, with "Anything in it (trash)" last, which is a zone drop); Vendor (quartermasters labelled with their faction); Reputation (factions by name); Quest (an optional zone; no quest ID); Crafted (the profession; the recipe is optional and takes a shift-clicked link); Drops in a zone; World drop; Other (a note). Costs pick their currency from a list (shipped, named on the account, or used in the plan).
+     - Faction and currency names come from the game, falling back to the shipped English names.
+     - The website: a drop may name its boss instead of an NPC; a crafted piece may have no recipe (spell 0), which wants no recipe on the Professions page. The parity cases include both. Existing plans show identically on every page.
+     - Saved data version 2 drops the old `GamePlanDB.locations`.
+     - A piece imported as a token at a vendor keeps its source when edited; tokens aren't offered for new pieces, as one needs the token's item ID.9. **Sync:** export, codes, baseline, review list, and the website changes in section 10.
 10. **Polish:** first-run help, `/gameplan help`, the in-game check list, a closed test with a few players, then the public beta.
 
 ---
@@ -582,7 +589,6 @@ Built in sections, each tested by the owner before the next.
 - **Developed privately in sections;** the first public release is the full feature set, marked beta.
 - **A closed test first,** with a few guildmates or friends, to catch what one tester can't.
 - **The CurseForge page and patch notes are written by the owner.** Claude provides a plain list of facts for each release (what's new, what's fixed, known issues, client version tested) and proofreads.
-- **The CurseForge page** asks players to share their added locations (section 5.2).
 - **Disclosure,** where asked: "Designed and tested by me; Lua written with Claude."
 
 ---

@@ -177,11 +177,12 @@ end
 
 -- wantedRecipes(): every recipe a still-needed piece is crafted with, in spell ID order (as the
 -- website's object keys come out): { spell, skill, makes = { type, id }, wanted = { c, p } }.
+-- A crafted piece with no recipe given (spell 0) wants none.
 function Gear.WantedRecipes(state)
     local map, list = {}, {}
     for _, char in ipairs(state.chars) do
         for _, piece in ipairs(char.gear.pieces or {}) do
-            if not piece.have and piece.src.t == "craft" then
+            if not piece.have and piece.src.t == "craft" and (piece.src.spell or 0) ~= 0 then
                 local spell = piece.src.spell
                 local recipe = map[spell]
                 if not recipe then

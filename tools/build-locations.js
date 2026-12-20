@@ -1,7 +1,9 @@
 // Builds the addon's location data (addon/GamePlan/Data/Locations.lua) from the owner's pre-BiS
-// lists (data/prebis/*.txt, Wowhead Sources exports) and the hand-checked NPC names
-// (data/npcs.json). The lists are read with the website's own reader, copied out of index.html,
-// so the addon's table holds exactly what the website would read.
+// lists (data/prebis/*.txt, Wowhead Sources exports), the hand-checked NPC names (data/npcs.json)
+// and the compiled places (data/places.json: every dungeon and raid with its bosses, the
+// reputation factions, the quartermasters and the currency vendor). The lists are read with the
+// website's own reader, copied out of index.html, so the addon's table holds exactly what the
+// website would read.
 //
 //   node tools/build-locations.js           write the file
 //   node tools/build-locations.js --check   only report whether it's up to date
@@ -42,6 +44,11 @@ for (const file of lists) {
 }
 const npcs = JSON.parse(fs.readFileSync(path.join(ROOT, "data", "npcs.json"), "utf8"));
 delete npcs._note;
+const places = JSON.parse(fs.readFileSync(path.join(ROOT, "data", "places.json"), "utf8"));
+for (const id of Object.keys(places.npcs)) {
+    if (npcs[id] && npcs[id] !== places.npcs[id]) throw new Error("NPC " + id + " is named twice: " + npcs[id] + " / " + places.npcs[id]);
+    npcs[id] = places.npcs[id];
+}
 
 function lua(value, indent) {
     indent = indent || "";
@@ -56,9 +63,13 @@ function lua(value, indent) {
 
 const lines = [
     "-- Game Plan -- Data/Locations.lua",
-    "-- Written by tools/build-locations.js from data/prebis/*.txt and data/npcs.json. Do not edit by hand.",
-    "-- NPCS: names checked by hand (the game can't tell an addon an NPC's name).",
+    "-- Written by tools/build-locations.js from data/prebis/*.txt, data/npcs.json and data/places.json.",
+    "-- Do not edit by hand.",
+    "-- NPCS: NPC names (the game can't tell an addon an NPC's name).",
     "-- ITEM_SOURCES: where each item in the owner's pre-BiS lists comes from, as the website reads it.",
+    "-- INSTANCES: every dungeon and raid with its bosses, by NPC (or by name where no ID is known).",
+    "-- VENDORS: the reputation quartermasters and the currency vendor; FACTIONS and CURRENCIES:",
+    "-- English names, used until the game gives its own.",
     "",
     "local _, ns = ...",
     "ns.Locations = {",
@@ -67,6 +78,14 @@ const lines = [
 for (const id of Object.keys(npcs).sort((a, b) => a - b)) lines.push("        [" + id + "] = " + JSON.stringify(npcs[id]) + ",");
 lines.push("    },", "    ITEM_SOURCES = {");
 for (const id of Object.keys(sources).sort((a, b) => a - b)) lines.push("        [" + id + "] = " + lua(sources[id]) + ",");
+lines.push("    },", "    INSTANCES = {");
+for (const inst of places.instances) lines.push("        " + lua(inst) + ",");
+lines.push("    },", "    VENDORS = {");
+for (const v of places.vendors) lines.push("        " + lua(v) + ",");
+lines.push("    },", "    FACTIONS = {");
+for (const id of Object.keys(places.factions).sort((a, b) => a - b)) lines.push("        [" + id + "] = " + JSON.stringify(places.factions[id]) + ",");
+lines.push("    },", "    CURRENCIES = {");
+for (const id of Object.keys(places.currencies).sort((a, b) => a - b)) lines.push("        [" + id + "] = " + JSON.stringify(places.currencies[id]) + ",");
 lines.push("    },", "}", "");
 const text = lines.join("\n");
 
@@ -76,5 +95,6 @@ if (process.argv.includes("--check")) {
     console.log("Location data is up to date.");
 } else {
     fs.writeFileSync(OUT, text);
-    console.log("Wrote Data/Locations.lua: " + Object.keys(npcs).length + " NPC names, " + Object.keys(sources).length + " item sources.");
+    console.log("Wrote Data/Locations.lua: " + Object.keys(npcs).length + " NPC names, " + Object.keys(sources).length + " item sources, " +
+        places.instances.length + " instances, " + places.vendors.length + " vendors.");
 }
