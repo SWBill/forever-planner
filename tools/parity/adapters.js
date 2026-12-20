@@ -87,3 +87,8 @@ function t_crafting(i) {
         }),
     };
 }
+
+// The reader returns pieces, or throws a message for the player.
+function t_parseSources(i) {
+    try { return { pieces: parseSources(i.text) }; } catch (e) { return { error: e.message }; }
+}

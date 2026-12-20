@@ -26,6 +26,7 @@ Logic\Legacy.lua
 Logic\Professions.lua
 Logic\Advisor.lua
 Logic\Gear.lua
+Logic\WowheadImport.lua
 Model\FromGame.lua
 Scan\Character.lua
 Scan\Items.lua

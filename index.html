@@ -598,10 +598,18 @@ function parseSources(text){
   if(!pieces.length)throw new Error("No gear rows were found in that text. Check that you copied the whole Sources export.");
   return pieces;
 }
+/* One source cell. A cell can hold several lines: further sources, a "Vendor: [money=…]" price,
+   or a note such as "Black Market". The first source line with its own price is read (else the
+   first), with a separate price line as its cost. */
 function parseSource(s){
-  var raw=s,m,cost=null;
-  var mc=/\[money currency=(\d+),(\d+)\]/i.exec(s);if(mc)cost={cur:+mc[1],amt:+mc[2]};
-  var mg=/\[money=(\d+)\]/i.exec(s);if(!cost&&mg)cost={copper:+mg[1]};
+  var raw=s,m;
+  var lines=String(s).split(/\r?\n/).map(function(l){return l.trim()}).filter(Boolean);
+  var priced=lines.filter(function(l){return /^vendor:/i.test(l)})[0]||"";
+  var sources=lines.filter(function(l){return !/^vendor:/i.test(l)});
+  s=sources.filter(function(l){return /\[money/i.test(l)})[0]||sources[0]||"";
+  function costOf(t){var mc=/\[money currency=(\d+),(\d+)\]/i.exec(t);if(mc)return {cur:+mc[1],amt:+mc[2]};
+    var mg=/\[money=(\d+)\]/i.exec(t);return mg?{copper:+mg[1]}:null}
+  var cost=costOf(s)||costOf(priced);
   if((m=/^\[npc=(\d+)\]\s*(?:\(\[zone=(\d+)\]\))?/i.exec(s)))return {t:cost?"vendor":"drop",npc:+m[1],zone:m[2]?+m[2]:0,cost:cost,raw:raw};
   if((m=/^\[spell=(\d+)\]\s*\(\[skill=(\d+)\]\)/i.exec(s))){
     var reag=[],rr=/\[item=(\d+)\](?:\s*x(\d+))?/gi,r;
@@ -610,8 +618,12 @@ function parseSource(s){
     return {t:"craft",spell:+m[1],skill:+m[2],reag:reag,raw:raw};
   }
   if((m=/zone drop\s*\(\[zone=(\d+)\]\)/i.exec(s)))return {t:"zonedrop",zone:+m[1],raw:raw};
-  if((m=/^\[quest=(\d+)\]\s*(?:\(\[zone=(\d+)\]\))?/i.exec(s)))return {t:"quest",quest:+m[1],zone:m[2]?+m[2]:0,raw:raw};
+  if((m=/^\[quest=(\d+)\]\s*(?:\(\[zone=(\d+)\]\))?/i.exec(s)))return {t:"quest",quest:+m[1],zone:m[2]?+m[2]:0,cost:cost,raw:raw};
+  /* A token: an item handed in at a vendor, usually with a gold price on the next line */
+  if((m=/^\[item=(\d+)\]/i.exec(s)))return {t:"token",item:+m[1],cost:cost,raw:raw};
   if((m=/\[faction=(\d+)\]/i.exec(s))){var st=/(Friendly|Honored|Revered|Exalted)/i.exec(s);return {t:"rep",faction:+m[1],standing:st?st[1]:"",cost:cost,raw:raw}}
+  if((m=/^quest\b\s*(?:\(\[zone=(\d+)\]\))?/i.exec(s)))return {t:"quest",quest:0,zone:m[1]?+m[1]:0,cost:cost,raw:raw};
+  if(/^(world\s+)?drop$/i.test(s))return {t:"worlddrop",raw:raw};
   if((m=/\[zone=(\d+)\]/i.exec(s)))return {t:"zonedrop",zone:+m[1],raw:raw};
   return {t:"other",raw:raw};
 }
@@ -664,7 +676,9 @@ function srcHTML(src){
     case "vendor":return 'Vendor '+whLink("npc",src.npc)+(z?' <span class="muted">· '+z+'</span>':'')+' · '+moneyHTML(src.cost);
     case "craft":return esc(SKILLS[src.skill]||("Skill "+src.skill))+' · '+whLink("spell",src.spell);
     case "zonedrop":return 'Drops anywhere in '+z;
-    case "quest":return 'Quest '+whLink("quest",src.quest)+(z?' <span class="muted">· '+z+'</span>':'');
+    case "quest":return (src.quest?'Quest '+whLink("quest",src.quest):'Quest')+(z?' <span class="muted">· '+z+'</span>':'')+(src.cost?' · '+moneyHTML(src.cost):'');
+    case "token":return 'Hand in '+whLink("item",src.item)+' at a vendor'+(src.cost?' · '+moneyHTML(src.cost):'');
+    case "worlddrop":return 'World drop';
     case "rep":return whLink("faction",src.faction)+(src.standing?' · '+esc(src.standing):'')+(src.cost?' · '+moneyHTML(src.cost):'');
     default:return esc(String(src.raw||"Unknown source").replace(/\[\/?[a-z]+(=[^\]]*)?\]/gi,"").trim()||"Unknown source");
   }
@@ -676,7 +690,9 @@ function srcText(src){
     case "vendor":return "Vendor "+textName("npc",src.npc)+" · "+moneyText(src.cost);
     case "craft":return (SKILLS[src.skill]||("Skill "+src.skill))+" · "+textName("spell",src.spell);
     case "zonedrop":return "Zone drop";
-    case "quest":return "Quest: "+textName("quest",src.quest);
+    case "quest":return src.quest?"Quest: "+textName("quest",src.quest):"Quest";
+    case "token":return "Hand in "+textName("item",src.item)+(src.cost?" · "+moneyText(src.cost):"");
+    case "worlddrop":return "World drop";
     case "rep":return textName("faction",src.faction)+(src.standing?" ("+src.standing+")":"");
     default:return String(src.raw||"").replace(/\[\/?[a-z]+(=[^\]]*)?\]/gi,"").trim()||"Unknown source";
   }
@@ -688,6 +704,8 @@ function stopOf(p){
   if(s.t==="craft"){var sk=SKILLS[s.skill]||("Skill "+s.skill);return {cat:"craft",key:"s:"+s.skill,name:sk,skill:s.skill}}
   if(s.t==="vendor"){var vz=s.zone?zoneInfo(s.zone).name:"";return {cat:"vendor",key:"v:"+s.npc,name:textName("npc",s.npc)+(vz?" ("+vz+")":""),npc:s.npc,zone:s.zone}}
   if(s.t==="rep")return {cat:"rep",key:"f:"+s.faction,name:textName("faction",s.faction),faction:s.faction};
+  if(s.t==="token")return {cat:"vendor",key:"t:"+s.item,name:textName("item",s.item),item:s.item};
+  if(s.t==="worlddrop")return {cat:"world",key:"w",name:"World drops"};
   if(s.zone){
     var zi=zoneInfo(s.zone);
     var cat=zi.type==="D"?"dng":zi.type==="R"?"raid":(s.t==="quest"?"quest":"world");
@@ -1140,7 +1158,9 @@ function srcBrief(src){
     case "drop":return whLink("npc",src.npc);
     case "vendor":return moneyHTML(src.cost);
     case "zonedrop":return 'zone drop';
-    case "quest":return 'quest '+whLink("quest",src.quest);
+    case "quest":return src.quest?'quest '+whLink("quest",src.quest):'quest';
+    case "token":return whLink("item",src.item)+(src.cost?' · '+moneyHTML(src.cost):'');
+    case "worlddrop":return 'world drop';
     case "rep":return (src.standing?esc(src.standing):'')+(src.cost?' · '+moneyHTML(src.cost):'');
     default:return srcHTML(src);
   }
@@ -1229,7 +1249,7 @@ function shoppingText(L,acct,title){
       var who=acct?" · "+Object.keys(g.chars).map(function(id){var c=charById(id);return c?c.name+" "+g.chars[id]:""}).join(", "):"";
       out.push((gi+1)+". "+g.stop.name+" — "+countText(g)+who);
       g.entries.forEach(function(e){var p=e.p;
-        var where=g.stop.cat==="craft"?" — "+craftLabelText(p.src):" — "+(p.src.t==="drop"?textName("npc",p.src.npc):p.src.t==="vendor"?moneyText(p.src.cost):p.src.t==="zonedrop"?"zone drop":p.src.t==="quest"?"quest: "+textName("quest",p.src.quest):srcText(p.src));
+        var where=g.stop.cat==="craft"?" — "+craftLabelText(p.src):" — "+(p.src.t==="drop"?textName("npc",p.src.npc):p.src.t==="vendor"?moneyText(p.src.cost):p.src.t==="zonedrop"?"zone drop":p.src.t==="quest"&&p.src.quest?"quest: "+textName("quest",p.src.quest):srcText(p.src));
         out.push("   "+(acct?e.c.name+" · ":"")+p.slot+(p.k==="e"?" enchant":"")+": "+textName(p.idType,p.id)+where);
       });
       if(g.stop.cat==="craft"){

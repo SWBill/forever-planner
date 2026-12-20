@@ -308,3 +308,7 @@ L.START_FRESH = "Start fresh"
 L.START_FRESH_CONFIRM = "Click again to clear the plan"
 L.START_FRESH_NOTE = "Clear every character and account note from the plan. Characters you log in with come back, with what the game knows about them."
 L.SECONDARY_PROFESSIONS = "Secondary professions"
+
+-- Wowhead import (the website's wording).
+L.WH_NOT_EXPORT = "That doesn't look like Wowhead's Sources export. In Wowhead's Gear Planner, open the Sources panel and copy its export, which starts with [tabs or [table."
+L.WH_NO_ROWS = "No gear rows were found in that text. Check that you copied the whole Sources export."

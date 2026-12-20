@@ -32,6 +32,7 @@ SUITES = [
     ("t_applyAdvice", ADVISOR + ",applyAdvice", "PARITY.applyAdvice", "tests/cases/advisor/apply.json", same),
     ("t_shoppingList", GEAR, "PARITY.shoppingList", "tests/cases/plans.json", same),
     ("t_crafting", GEAR, "PARITY.crafting", "tests/cases/gear/crafting.json", same),
+    ("t_parseSources", "parseSources,parseSource", "PARITY.parseSources", "tests/cases/gear/sources.json", same),
 ]
 ADAPTERS = os.path.join(ROOT, "tools", "parity", "adapters.lua")
 

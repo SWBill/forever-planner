@@ -113,3 +113,9 @@ function P.crafting(case)
         end),
     }
 end
+
+function P.parseSources(case)
+    local pieces, err = NS.WowheadImport.Read(case.text)
+    if pieces then return { pieces = pieces } end
+    return { error = err }
+end
