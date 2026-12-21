@@ -94,17 +94,6 @@ function Text.Brief(src, names)
     return Text.Where(src, names)
 end
 
--- craftLabelHTML(): who can make a crafted piece.
-function Text.Crafter(state, src)
-    if src.t ~= "craft" then return "" end
-    local status = ns.Gear.CraftStatus(state, src.spell, src.skill)
-    local list = {}
-    for _, char in ipairs(status.who) do list[#list + 1] = Kit.ClassName(char.cls, char.name) end
-    if status.state == "known" then return Kit.Color("done", L.CRAFT_KNOWN:format(table.concat(list, ", "))) end
-    if status.state == "could" then return Kit.Color("plan", L.CRAFT_COULD:format(table.concat(list, ", "))) end
-    return Kit.Color("warn", L.CRAFT_NONE)
-end
-
 -- countText(): "3 items + 2 enchants".
 function Text.Count(group)
     local parts = {}

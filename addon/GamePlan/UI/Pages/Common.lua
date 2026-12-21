@@ -105,6 +105,66 @@ function Pages.Selected()
     return state.sel and State.CharById(state.sel) or nil
 end
 
+-- A page's own tabs (the card tabs, 8.0): the one picked last, remembered per page. subs is a
+-- list of { key, ... }; returns the picked entry.
+function Pages.Sub(page, subs)
+    local key = ns.db.ui.sub[page]
+    for _, sub in ipairs(subs) do if sub.key == key then return sub end end
+    return subs[1]
+end
+
+function Pages.SetSub(page, key)
+    ns.db.ui.sub[page] = key
+    Pages.Changed("tab")
+end
+
+-- How many pieces a character still has to get.
+function Pages.ToGet(char)
+    local n = 0
+    for _, piece in ipairs(char.gear.pieces or {}) do if not piece.have then n = n + 1 end end
+    return n
+end
+
+-- The logged-in character's plan entry, if it's in the plan.
+function Pages.Me()
+    local guid = UnitGUID("player")
+    for _, char in ipairs(State.Get().chars) do
+        if char.gp and char.gp.guid == guid then return char end
+    end
+end
+
+-- The class icon as a texture and its coordinates, for a header's ring.
+function Pages.ClassTexture(cls)
+    local coords = rawget(_G, "CLASS_ICON_TCOORDS")
+    local t = coords and coords[(cls or ""):upper()]
+    if not t then return ns.ICON, nil end
+    return "Interface\\TargetingFrame\\UI-Classes-Circles", { t[1], t[2], t[3], t[4] }
+end
+
+-- A character's header (ADDON_DESIGN.md 8.0, 2): class icon, name in class colour, and the
+-- line under it. chips and button are the page's own.
+function Pages.CharHeader(char, line, chips, button)
+    local icon, coords = Pages.ClassTexture(char.cls)
+    local r, g, b = Kit.ClassRGB(char.cls)
+    return { icon = icon, coords = coords, color = { r, g, b }, name = Pages.FullName(char),
+        line = Kit.ClassName(char.cls, line), chips = chips, button = button }
+end
+
+-- The side list's entries for the characters (8.0, 1): value(char) gives the number on the right
+-- and sub(char) the second line. `all` = { title, sub, value } adds the whole-account entry.
+function Pages.CharEntries(value, sub, all)
+    local entries = {}
+    if all then
+        entries[1] = { key = "all", title = all.title, color = "ffd100", sub = all.sub, value = all.value, edge = "ffd100", all = true }
+    end
+    for _, char in ipairs(State.Get().chars) do
+        local r, g, b = Kit.ClassRGB(char.cls)
+        entries[#entries + 1] = { key = char.id, title = Pages.FullName(char), color = { r, g, b }, edge = { r, g, b },
+            sub = sub and sub(char) or (char.cls .. " · " .. L.LVL_N:format(Pages.Level(char))), value = value and value(char) or nil }
+    end
+    return entries
+end
+
 -- Game-confirmed values -----------------------------------------------------------------------------
 
 -- The game's snapshot for a character, if it has logged in with the addon.

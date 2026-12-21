@@ -1171,6 +1171,7 @@ function srcBrief(src){
 }
 /* ---- Shopping list (Gear sub-tab): concise cards, one per category ---- */
 function recipesHTML(c){
+  if(c.noProfs)return "";
   var mine=wantedRecipes().filter(function(r){return profOf(c,r.skill)});
   var profs=allProfs(c).filter(function(x){return !x.drop&&CRAFT_NAMES.indexOf(x.p)>=0});
   if(!mine.length){

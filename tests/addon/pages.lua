@@ -10,6 +10,7 @@ end
 local function yes(value, what) if not value then error(what, 2) end end
 
 local G = STUB.game
+local typeOf = type      -- the file's own type() below types into a box
 
 -- A plan with a bit of everything: the logged-in warlock, a levelling warrior with a dropped
 -- profession, a planned Hardcore mage, a bank character and a Skyborne with no faction yet.
@@ -90,7 +91,9 @@ local function arm(text)
 end
 
 local PAGES = { { "roster" }, { "character", "details" }, { "character", "professions" }, { "character", "legacy" },
-    { "professions" }, { "legacy", "overview" }, { "legacy", "advisor" }, { "account" }, { "settings" } }
+    { "gear", "planner" }, { "gear", "shopping" }, { "professions" }, { "legacy", "progress" }, { "legacy", "advisor" },
+    { "account", "details" }, { "account", "data" }, { "settings", "general" }, { "settings", "appearance" },
+    { "settings", "minimap" } }
 
 -- Every page, every control -------------------------------------------------------------------------
 
@@ -166,7 +169,7 @@ function T.roster_icons_follow_the_logged_in_character(ns)
     open(ns, "roster")
     eq(UnitFactionGroup("player"), "Horde", "stand-in faction")
     yes(STUB.texturesUsed["Interface\\Icons\\INV_BannerPVP_01"], "Horde banner")
-    yes(STUB.texturesUsed["Interface\\Icons\\ClassIcon_Warlock"], "class icon")
+    says("Shopping list · 0 pieces", "This character's shopping list button")
     yes(not shown():find("→", 1, true), "an arrow the game's font can't draw")
 end
 
@@ -183,6 +186,26 @@ function T.roster_row_opens_the_character(ns)
     eq(ns.State.Get().sel, "c", "selected")
     eq(GamePlanDB.ui.tab, "character", "tab")
     says("Spark")
+end
+
+function T.roster_scrolls_past_five(ns)
+    plan()
+    local chars = ns.State.Get().chars
+    for _, id in ipairs({ "f", "g" }) do
+        local c = ns.State.BlankChar()
+        c.id, c.name, c.cls = id, "Extra" .. id, "Priest"
+        chars[#chars + 1] = c
+    end
+    open(ns, "roster")
+    says("Scroll for 2 more")
+    local rows = {}
+    for _, b in ipairs(STUB.Clickables(GamePlanFrame)) do if b.index then rows[b.data] = b end end
+    yes(not shown():find("Extrag", 1, true), "the seventh row out of sight")
+    local tableFrame = rows.b:GetParent()
+    for _ = 1, 3 do tableFrame.scripts.OnMouseWheel(tableFrame, -1) end
+    STUB.RunTimers()
+    says("Extrag", "scrolled to the end")
+    yes(not shown():find("Udder", 1, true), "the first rows scrolled away")
 end
 
 function T.roster_drag_reorders(ns)
@@ -209,11 +232,37 @@ function T.details_edit_the_plan(ns)
     open(ns, "character", "details")
     type("Udder", "  Moo  ")
     eq(char(ns, "b").name, "Moo", "name trimmed")
-    type("10", "75")
-    eq(char(ns, "b").level, 60, "level kept to 60")
-    eq(char(ns, "b").levelGoal, 60, "goal raised to the level")
-    type("Moo", "   ")
+    type("Moo", "Moo Juice the Brave")
+    eq(char(ns, "b").name, "Moo", "name up to the first space")
+    eq(char(ns, "b").surname, "Juice the Brave", "the rest is the surname")
+    type("60", "75")
+    eq(char(ns, "b").levelGoal, 60, "goal kept to 60")
+    type("Moo Juice the Brave", "   ")
     eq(char(ns, "b").name, "Unnamed", "empty name")
+end
+
+function T.ignore_professions_on_details(ns)
+    plan()
+    ns.State.Get().sel = "a"
+    open(ns, "character", "details")
+    for _, b in ipairs(STUB.Clickables(GamePlanFrame)) do
+        if rawget(b, "Text") and b.Text:GetText() == "Ignore professions" and b:IsVisible() then STUB.Click(b) end
+    end
+    STUB.RunTimers()
+    eq(char(ns, "a").noProfs, true, "ticked")
+    open(ns, "professions")
+    yes(not shown():find("Soul|r", 1, true), "Soul left out of coverage")
+end
+
+function T.character_header_and_gear_button(ns)
+    plan()
+    open(ns, "character", "details")
+    says("Tauren Warrior · Horde · #2 in levelling order", "the coloured line")
+    says("Level 10", "a current value chip")
+    says("Blacksmithing 150")
+    click("Gear planner · 0 to get " .. ns.Kit.ARROW)
+    eq(GamePlanDB.ui.tab, "gear", "opens the gear tab")
+    eq(GamePlanDB.ui.sub.gear, "planner", "on the planner")
 end
 
 function T.game_values_are_locked(ns)
@@ -221,7 +270,6 @@ function T.game_values_are_locked(ns)
     ns.State.Get().sel = "a"
     open(ns, "character", "details")
     eq(box("Soul"):IsEnabled(), false, "name locked")
-    eq(box("60"):IsEnabled(), false, "level locked")
     says("from the game", "the game marker")
 end
 
@@ -269,11 +317,8 @@ function T.legacy_ticks(ns)
     says("Legacy Points Udder adds")
 end
 
-function T.legacy_for_hardcore_and_bank(ns)
+function T.legacy_for_a_bank_character(ns)
     plan()
-    ns.State.Get().sel = "c"
-    open(ns, "character", "legacy")
-    says("can't be completed on Hardcore")
     ns.State.Get().sel = "d"
     open(ns, "character", "legacy")
     says("Vault is set to Ignore for Legacy Points")
@@ -293,22 +338,35 @@ end
 
 -- Professions, Legacy and the Advisor ----------------------------------------------------------------------------------
 
-function T.coverage_table(ns)
+function T.coverage_cards(ns)
     plan()
     open(ns, "professions")
-    says("Covered")
-    says("Nobody")
+    says("1 kept")
+    says("Nobody has it")
     says("Udder")
+    says("150|cff8c8c8c / 300", "skill against the goal")
+    says("Legacy: 1 earned · 2 planned of 3", "Tailoring's points")
 end
 
 function T.overview_shows_the_game_too(ns)
     plan()
     GamePlanDB.legacy.points = 3
     GamePlanDB.legacy.done = { ["cls:Priest:60"] = true }
-    open(ns, "legacy", "overview")
+    open(ns, "legacy", "progress")
     says("The game shows 3 points")
     says("Done (in game)", "a challenge nobody on the plan carries")
-    says("Hardcore pool")
+end
+
+function T.legacy_categories(ns)
+    plan()
+    open(ns, "legacy", "progress")
+    for _, b in ipairs(STUB.Clickables(GamePlanFrame)) do
+        if b.key == "prof" and b:IsVisible() then STUB.Click(b) end
+    end
+    STUB.RunTimers()
+    eq(GamePlanDB.ui.sub.legacyCat, "prof", "remembered")
+    says("Enchanting", "a craft's card")
+    yes(not shown():find("Master of Alterac Valley", 1, true), "another category's challenge")
 end
 
 function T.advisor_adds_to_the_plan(ns)
@@ -342,7 +400,7 @@ end
 function T.advisor_for_one_character(ns)
     plan()
     open(ns, "legacy", "advisor")
-    pick("Any character, or a new one", "Udder · Warrior")
+    click("Udder")
     local view = ns.Advisor.View(ns.State.Get(), ns.Pages.Account(), "b", "all")
     yes(#view.list > 0, "suggestions for Udder")
     for _, s in ipairs(view.list) do yes(s.c == nil or s.c.id == "b", "a suggestion for someone else: " .. s.id) end
@@ -353,11 +411,12 @@ end
 
 function T.account_edits_and_start_fresh(ns)
     plan()
-    open(ns, "account")
+    open(ns, "account", "details")
     type("Soul family", "The Juice")
     eq(ns.State.Get().account.name, "The Juice", "account name")
     pick("Normal", "PvP")
     says("only have characters on one faction")
+    open(ns, "account", "data")
     arm("Start fresh")
     confirm("Click again to clear the plan")
     STUB.RunTimers()
@@ -365,6 +424,25 @@ function T.account_edits_and_start_fresh(ns)
     eq(#chars, 1, "plan cleared but for the logged-in character")
     eq(chars[1].gp.guid, UnitGUID("player"), "who comes back from the game")
     eq(ns.State.Get().account.name, "", "account details cleared")
+end
+
+function T.profiles_from_the_data_tab(ns)
+    plan()
+    open(ns, "account", "data")
+    says("In use: Default")
+    click("Copy this profile")
+    eq(ns.State.ProfileName(), "Default 2", "a copy in use")
+    eq(#ns.State.Get().chars, 5, "the copy has the plan")
+    type("Default 2", "Alts")
+    eq(ns.State.ProfileName(), "Alts", "renamed")
+    click("New profile")
+    eq(ns.State.ProfileName(), "New plan", "a new blank profile")
+    pick("Profile: New plan", "Profile: Default")
+    eq(ns.State.ProfileName(), "Default", "switched from the header")
+    arm("Delete profile")
+    confirm("Click again to delete")
+    STUB.RunTimers()
+    eq(#ns.State.ProfileNames(), 2, "deleted")
 end
 
 -- Gear ---------------------------------------------------------------------------------------------------------
@@ -401,17 +479,29 @@ end
 
 local function importWarrior(ns, text)
     open(ns, "gear", "planner")
+    click("Import from Wowhead")
     pasteBox():SetText(text or WARRIOR)
     click("Import gear")
+end
+
+-- A tile's button: one whose data matches.
+local function tile(match)
+    for _, b in ipairs(STUB.Clickables(GamePlanFrame)) do
+        if b.data and typeOf(b.data) == "table" and b:IsVisible() and match(b.data) then return b end
+    end
+end
+local function pieceTile(slot)
+    return tile(function(d) local p = d.piece or d.p; return p and p.slot == slot end)
 end
 
 function T.gear_import_reads_the_list(ns)
     plan()
     importWarrior(ns)
     eq(#char(ns, "b").gear.pieces, 8, "pieces")
-    says("Imported 6 items and 2 enchants.", "the import message")
-    says("Hand in", "a token piece")
+    says("Gear 0 / 6", "the gear chip")
+    says("Enchants 0 / 2", "the enchants chip")
     says("Enchanting", "a crafted enchant")
+    yes(not pcall(pasteBox), "the popup closed")
 end
 
 function T.gear_import_error_is_shown(ns)
@@ -425,7 +515,7 @@ function T.gear_reimport_keeps_have(ns)
     plan()
     importWarrior(ns)
     char(ns, "b").gear.pieces[2].have = true      -- the neck
-    click("Re-import from Wowhead")
+    click("Import from Wowhead")
     pasteBox():SetText(WARRIOR)
     click("Import gear")
     eq(char(ns, "b").gear.pieces[2].have, true, "still Have after importing again")
@@ -434,15 +524,24 @@ end
 function T.gear_row_click_toggles_have(ns)
     plan()
     importWarrior(ns)
-    local row
-    for _, b in ipairs(STUB.Clickables(GamePlanFrame)) do
-        if b.data and b.data.piece and b.data.piece.slot == "Neck" then row = b end
-    end
-    yes(row, "a row for the neck")
+    local row = pieceTile("Neck")
+    yes(row, "a tile for the neck")
     STUB.Click(row)
     STUB.RunTimers()
     eq(char(ns, "b").gear.pieces[2].have, true, "ticked")
     says("1 / 6 collected")
+end
+
+function T.gear_clear_a_slot_and_undo(ns)
+    plan()
+    importWarrior(ns)
+    local neck = char(ns, "b").gear.pieces[2]
+    STUB.Click(pieceTile("Neck").clear)
+    STUB.RunTimers()
+    eq(#char(ns, "b").gear.pieces, 7, "cleared")
+    says("Cleared Neck.")
+    click("Undo")
+    eq(char(ns, "b").gear.pieces[2], neck, "back in its place")
 end
 
 function T.gear_bags_tick_imported_pieces(ns)
@@ -460,21 +559,24 @@ function T.gear_names_from_the_game(ns)
     plan()
     STUB.names.item[22150] = "Choker of the Fire Lord"
     importWarrior(ns)
-    says("Choker of the Fire Lord", "an item name from the game")
     says("Warchief Rend Blackhand", "a boss name from the shipped table")
+    STUB.Click(pieceTile("Neck"), "RightButton")
+    STUB.RunTimers()
+    says("Choker of the Fire Lord", "an item name from the game")
 end
 
 function T.gear_names_arriving_later_are_shown(ns)
     plan()
     importWarrior(ns)
+    open(ns, "gear", "shopping")
     yes(#STUB.itemRequests > 0, "missing names asked for")
     yes(STUB.Listening("GET_ITEM_INFO_RECEIVED"), "waiting for them")
     for _, id in ipairs(STUB.itemRequests) do STUB.names.item[id] = "Item named " .. id end
-    STUB.names.item[12936] = "Battleborn Armbraces"
-    STUB.Fire("GET_ITEM_INFO_RECEIVED", 12936)
+    STUB.names.item[16204] = "Illusion Dust"
+    STUB.Fire("GET_ITEM_INFO_RECEIVED", 16204)
     STUB.RunTimers()
     STUB.RunTimers()
-    says("Battleborn Armbraces", "a name that arrived later")
+    says("Illusion Dust", "a material's name that arrived later")
     eq(STUB.Listening("GET_ITEM_INFO_RECEIVED"), false, "still waiting after the names came")
 end
 
@@ -482,36 +584,52 @@ function T.shopping_tick_and_undo(ns)
     plan()
     importWarrior(ns)
     open(ns, "gear", "shopping")
-    says("Udder's shopping list")
-    local row
-    for _, b in ipairs(STUB.Clickables(GamePlanFrame)) do
-        if b.data and b.data.piece and b.data.piece.slot == "Back" then row = b end
-    end
-    yes(row, "a row for the cloak")
+    says("Dungeons", "a section")
+    says("Best next stop", "the biggest stop's ribbon")
+    local row = pieceTile("Back")
+    yes(row, "a tile for the cloak")
     STUB.Click(row)
     STUB.RunTimers()
     eq(char(ns, "b").gear.pieces[3].have, true, "ticked")
+    yes(pieceTile("Back"), "the ticked piece keeps its place")
     says("Back marked as Have.")
     click("Undo")
     eq(char(ns, "b").gear.pieces[3].have, false, "undone")
 end
 
+function T.shopping_section_tabs(ns)
+    plan()
+    importWarrior(ns)
+    open(ns, "gear", "shopping")
+    click("Crafting")
+    eq(GamePlanDB.ui.sub.shopping, "craft", "remembered")
+    says("Soul|r", "who can make it")
+    yes(not pieceTile("Wrist") or pieceTile("Wrist").data.p.k == "e", "only crafted pieces")
+end
+
+function T.dungeons_split_by_wing(ns)
+    plan()
+    importWarrior(ns)
+    open(ns, "gear", "shopping")
+    says("Blackrock Spire · Upper", "the wrist's boss is in Upper Blackrock Spire")
+end
+
 function T.shopping_for_the_whole_account(ns)
     plan()
     importWarrior(ns)
-    click("Whole account")
     open(ns, "gear", "shopping")
-    says("Soul family shopping list")
-    says("Udder|r 1", "who needs a stop")
+    click("All characters")
+    says("Soul family", "the account's card")
+    says("Udder|r", "whose piece it is")
 end
 
 function T.gear_pages_every_control(ns)
     plan()
     importWarrior(ns)
     for _, page in ipairs({ { "gear", "planner" }, { "gear", "shopping" } }) do
-        for _, mode in ipairs({ "One character", "Whole account" }) do
+        for _, who in ipairs({ "Udder", "All characters" }) do
             open(ns, page[1], page[2])
-            if buttons(mode)[1] then click(mode) end
+            click(who)
             for _, b in ipairs(STUB.Clickables(GamePlanFrame)) do
                 if b:IsVisible() then STUB.Click(b); STUB.RunTimers() end
             end
@@ -529,6 +647,15 @@ function T.recipes_wanted_on_the_character(ns)
     says("Udder|r Wrist enchant", "who wants it")
     click("Known")
     eq(char(ns, "a").recipes["20011"], true, "marked known")
+end
+
+function T.no_recipes_wanted_when_ignoring_professions(ns)
+    plan()
+    importWarrior(ns)
+    char(ns, "a").noProfs = true
+    ns.State.Get().sel = "a"
+    open(ns, "character", "professions")
+    yes(not shown():find("Recipes wanted", 1, true), "recipes wanted from a character ignoring professions")
 end
 
 function T.profession_window_settles_wanted_recipes(ns)
@@ -564,13 +691,22 @@ local function itemBox(ns)
     error("no item box")
 end
 
-local function openPlanner(ns)
+-- Opens the Add popup from an empty socket.
+local function socket(ns, slot)
+    local b = tile(function(d) return d.kind and d.slot == (slot or "Head") end)
+    yes(b, "no empty socket for " .. tostring(slot))
+    STUB.Click(b)
+    STUB.RunTimers()
+end
+
+local function openPlanner(ns, slot)
     plan()
     open(ns, "gear", "planner")
+    socket(ns, slot)
 end
 
 function T.add_a_shipped_item(ns)
-    openPlanner(ns)
+    openPlanner(ns, "Neck")
     STUB.names.equip[22150] = "INVTYPE_NECK"
     STUB.Type(itemBox(ns), "22150")
     STUB.RunTimers()
@@ -581,7 +717,17 @@ function T.add_a_shipped_item(ns)
     eq(piece.slot, "Neck", "slot from the item")
     eq(piece.src.t, "quest", "source from the shipped list")
     eq(piece.src.quest, 8949, "the quest")
-    says("Added", "what was done")
+    yes(not pcall(itemBox, ns), "the popup closed")
+end
+
+function T.an_item_for_another_slot_says_so(ns)
+    openPlanner(ns, "Head")
+    STUB.names.equip[12936] = "INVTYPE_WRIST"
+    STUB.Type(itemBox(ns), "12936")
+    STUB.RunTimers()
+    says("(goes in Wrist)")
+    click("Add piece")
+    eq(char(ns, "b").gear.pieces[1].slot, "Wrist", "in the item's own slot")
 end
 
 function T.shift_click_a_link_into_the_box(ns)
@@ -617,7 +763,7 @@ end
 
 -- Puts an item in the form's box (on a freshly opened planner unless `more`).
 local function startPiece(ns, id, equip, more)
-    if not more then openPlanner(ns) end
+    if more then socket(ns) else openPlanner(ns) end
     STUB.names.equip[id] = equip
     STUB.Type(itemBox(ns), tostring(id))
     STUB.RunTimers()
@@ -713,7 +859,7 @@ function T.what_is_missing_is_said(ns)
     says("Put an item in the box first.")
     STUB.Type(itemBox(ns), "4242")
     STUB.RunTimers()
-    says("Pick a slot.")
+    says("Pick where it comes from.")
     click("Add piece")
     eq(#char(ns, "b").gear.pieces, 0, "nothing added")
 end
@@ -721,18 +867,14 @@ end
 function T.right_click_edits_and_removes(ns)
     plan()
     importWarrior(ns)
-    local row
-    for _, b in ipairs(STUB.Clickables(GamePlanFrame)) do
-        if b.data and b.data.piece and b.data.piece.slot == "Neck" then row = b end
-    end
-    STUB.Click(row, "RightButton")
+    STUB.Click(pieceTile("Neck"), "RightButton")
     STUB.RunTimers()
     says("Edit Neck", "the form edits the piece")
     eq(char(ns, "b").gear.pieces[2].have, false, "a right click doesn't tick")
     pick("Neck", "Back")
     click("Save changes")
     eq(char(ns, "b").gear.pieces[2].slot, "Back", "slot changed")
-    STUB.Click(row, "RightButton")
+    STUB.Click(tile(function(d) return d.piece == char(ns, "b").gear.pieces[2] end), "RightButton")
     STUB.RunTimers()
     local count = #char(ns, "b").gear.pieces
     arm("Remove piece")
@@ -746,9 +888,7 @@ function T.editing_keeps_an_exact_price(ns)
     importWarrior(ns)
     local chest
     for _, p in ipairs(char(ns, "b").gear.pieces) do if p.slot == "Chest" then chest = p end end
-    local row
-    for _, b in ipairs(STUB.Clickables(GamePlanFrame)) do if b.data and b.data.piece == chest then row = b end end
-    STUB.Click(row, "RightButton")
+    STUB.Click(tile(function(d) return d.piece == chest end), "RightButton")
     STUB.RunTimers()
     click("Save changes")
     eq(chest.src.cost.copper, 228529, "the price to the copper")

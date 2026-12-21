@@ -151,17 +151,29 @@ function T.clicking_tabs_selects_them(ns)
     eq(buttonsNamed("Roster")[1].selected, false, "Roster tab deselected")
 end
 
-function T.sub_tabs_show_and_remember(ns)
+function T.card_tabs_show_and_remember(ns)
     login()
     ns.Window.Open("gear")
-    eq(#buttonsNamed("Gear planner"), 1, "Gear planner sub-tab shown")
+    eq(#buttonsNamed("Gear planner"), 1, "Gear planner tab shown")
     clickText("Shopping list")
-    eq(GamePlanDB.ui.sub.gear, "shopping", "saved sub-tab")
-    eq(buttonsNamed("Shopping list")[1].lit, true, "Shopping list lit")
+    eq(GamePlanDB.ui.sub.gear, "shopping", "saved tab")
+    eq(buttonsNamed("Shopping list")[1].on, true, "Shopping list picked")
     clickText("Roster")
-    eq(#buttonsNamed("Shopping list"), 0, "sub-tabs hidden on a tab without them")
+    eq(#buttonsNamed("Shopping list"), 0, "card tabs hidden on another page")
     ns.Window.Open("gear")
-    eq(buttonsNamed("Shopping list")[1].lit, true, "remembered sub-tab")
+    eq(buttonsNamed("Shopping list")[1].on, true, "remembered")
+end
+
+function T.settings_sections_switch(ns)
+    login()
+    ns.Window.Open("settings")
+    eq(#buttonsNamed("Reset window"), 1, "General first")
+    for _, b in ipairs(STUB.Clickables(GamePlanFrame)) do
+        if b.key == "minimap" and b:IsVisible() then STUB.Click(b) end
+    end
+    STUB.RunTimers()
+    eq(#buttonsNamed("Reset window"), 0, "General hidden")
+    eq(GamePlanDB.ui.sub.settings, "minimap", "remembered")
 end
 
 function T.reopens_on_last_tab(ns)
@@ -197,7 +209,7 @@ end
 function T.no_new_frames_on_restyle_or_resize(ns)
     login()
     visitAll(ns)
-    ns.Window.Open("settings")
+    ns.Window.Open("settings", "appearance")
     local before = STUB.Count()
     for _, combo in ipairs({ { 150, 60 }, { 80, 140 }, { 115, 100 } }) do
         GamePlanDB.ui.text, GamePlanDB.ui.scale = combo[1], combo[2]
@@ -254,7 +266,7 @@ end
 
 function T.text_size_presets(ns)
     login()
-    ns.Window.Open("settings")
+    ns.Window.Open("settings", "appearance")
     clickText("Large")
     eq(GamePlanDB.ui.text, 115, "text size")
     eq(fontSize(ns, "body"), 12 * 1.15, "body font")
@@ -262,7 +274,7 @@ end
 
 function T.sliders_apply_on_release(ns)
     login()
-    ns.Window.Open("settings")
+    ns.Window.Open("settings", "appearance")
     local sliders = {}
     for i = 1, #STUB.frames do
         local f = STUB.frames[i]
@@ -289,7 +301,7 @@ function T.font_dropdown_picks(ns)
         end
     end
     login()
-    ns.Window.Open("settings")
+    ns.Window.Open("settings", "appearance")
     clickText("Game default")
     local menu = STUB.menus[#STUB.menus]
     eq(#menu.items, 2, "menu entries")
@@ -344,7 +356,7 @@ function T.minimap_toggle_and_setting(ns)
     login()
     STUB.Slash("minimap")
     eq(GamePlanMinimapButton:IsShown(), false, "after /gameplan minimap")
-    ns.Window.Open("settings")
+    ns.Window.Open("settings", "minimap")
     local check
     for _, f in ipairs(STUB.Clickables(GamePlanFrame)) do if f.kind == "CheckButton" then check = f end end
     eq(check:GetChecked(), false, "setting shows it hidden")
@@ -394,7 +406,7 @@ end
 
 function T.current_text_preset_lit(ns)
     login()
-    ns.Window.Open("settings")
+    ns.Window.Open("settings", "appearance")
     clickText("Extra large")
     eq(buttonsNamed("Extra large")[1].lit, true, "Extra large lit")
     eq(buttonsNamed("Normal")[1].lit, false, "Normal lit")
@@ -403,7 +415,7 @@ end
 function T.missing_saved_font_still_named(ns)
     GamePlanDB = { version = 1, ui = { fonts = { body = "Gone" } } }
     login()
-    ns.Window.Open("settings")
+    ns.Window.Open("settings", "appearance")
     eq(#buttonsNamed("Gone"), 1, "dropdown shows the saved name")
     eq((ns.Style.Font("body"):GetFont()), "Fonts\\FRIZQT__.TTF", "falls back to the game font")
 end

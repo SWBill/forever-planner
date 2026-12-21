@@ -1,111 +1,26 @@
 -- Game Plan -- UI/Pages/Gear.lua
--- The Gear tab, as on the website: the Gear planner (import from Wowhead, the pieces, where each
--- comes from) and the Shopping list (every piece still needed, by stop). Either for one character
--- or the whole account. Pieces in the bags, bank or worn are ticked by the game (Model/FromGame).
+-- The Gear tab (ADDON_DESIGN.md 12, step 8d): the raised character list with All characters
+-- first, and the picked character's card with the Gear planner (a tile per slot) and the
+-- Shopping list (icon cards by stop) as tabs. Importing from Wowhead and adding a piece happen in
+-- popups. Pieces in the bags, bank or worn are ticked by the game (Model/FromGame).
 
 local _, ns = ...
-local L, Master, Style, W, Kit, Layout, Pages, State = ns.L, ns.Master, ns.Style, ns.Widgets, ns.Kit, ns.Layout, ns.Pages, ns.State
-local Gear, Text, Import = ns.Gear, ns.GearText, ns.WowheadImport
+local L, Master, Style, W, Kit, Pages, State = ns.L, ns.Master, ns.Style, ns.Widgets, ns.Kit, ns.Pages, ns.State
+local Parts, Gear, Text, Import, Shop = ns.Parts, ns.Gear, ns.GearText, ns.WowheadImport, ns.GearShop
 
 local PLANNER_URL = "https://www.wowhead.com/forever/gear-planner"
-local view = { mode = "char", importOpen = false, msg = "", err = false, undo = nil }
+local ENCHANT_SLOTS = { "Head", "Shoulders", "Back", "Chest", "Wrist", "Hands", "Legs", "Feet", "Main Hand", "Off Hand", "Ranged" }
+local SUBS = { { key = "planner" }, { key = "shopping" } }
 
-local function Char()
-    local state = State.Get()
-    return Pages.Selected() or state.chars[1]
-end
+-- all: All characters picked; held: pieces ticked on the shopping list since the page opened.
+local view = { all = false, held = {} }
+local parts = {}
+
 local function Names() return ns.Scan.Names.Source(State.Get()) end
 local function Changed() Pages.Changed("gear") end
+local function Char() return Pages.Selected() or State.Get().chars[1] end
 
--- The bar both pages share: one character or the whole account, and which character -----------------
-
-local function Bar(frame)
-    local bar = {}
-    bar.seg = W.Seg(frame, { { "char", L.ONE_CHARACTER }, { "acct", L.WHOLE_ACCOUNT } },
-        function() return view.mode end,
-        function(mode) view.mode, view.undo, view.importOpen = mode, nil, false; Changed() end)
-    bar.label = W.Text(frame, "label")
-    bar.label:SetText(L.COL_CHARACTERS)
-    bar.pick = W.Dropdown(frame,
-        function()
-            local list = {}
-            for _, char in ipairs(State.Get().chars) do list[#list + 1] = { value = char.id, text = Pages.FullName(char) .. " · " .. char.cls } end
-            return list
-        end,
-        function() local c = Char(); return c and c.id or "" end,
-        function(id)
-            State.Get().sel = id
-            view.msg, view.undo, view.importOpen = "", nil, false
-            Changed()
-        end)
-    function bar:Refresh()
-        self.seg:Update()
-        self.pick:Update()
-    end
-    function bar:Layout(column, width)
-        local segWidth, segHeight = self.seg:Fit()
-        column:Add(self.seg, segHeight)
-        local char = view.mode == "char"
-        self.label:SetShown(char)
-        self.pick:SetShown(char)
-        if char then
-            local pickWidth = math.min(260, width - segWidth - 24)
-            self.pick:ClearAllPoints()
-            self.pick:SetPoint("TOPRIGHT", column.parent, "TOPLEFT", column.left + width, -(column.y - segHeight))
-            self.pick:SetSize(pickWidth, Style.Line("button") + 8)
-            self.label:ClearAllPoints()
-            self.label:SetPoint("BOTTOMLEFT", self.pick, "TOPLEFT", 0, 2)
-        end
-    end
-    return bar
-end
-
--- A table of shopping stops: categories, stops (with counts, materials and costs), and pieces.
-local function StopRows(rows, list, account, names, brief, tick)
-    local state = State.Get()
-    for _, cat in ipairs(list.cats) do
-        rows[#rows + 1] = { group = cat.name:upper() }
-        for gi, group in ipairs(cat.groups) do
-            local costs = next(group.cost) and Kit.Color("gold", " · " .. Text.Costs(group.cost, names)) or ""
-            local who = ""
-            if account then
-                local parts = {}
-                for _, char in ipairs(state.chars) do
-                    if group.chars[char.id] then parts[#parts + 1] = Kit.ClassName(char.cls, char.name) .. " " .. group.chars[char.id] end
-                end
-                who = "   " .. table.concat(parts, ", ")
-            end
-            rows[#rows + 1] = { group = gi .. ". " .. group.stop.name .. Kit.Color("muted", " · " .. Text.Count(group)) .. costs .. who, sub = true }
-            if group.stop.unknownZone then
-                rows[#rows + 1] = { cells = { "", Kit.Color("warn", L.ZONE_UNKNOWN:format(group.stop.zone)), "" } }
-            end
-            local entries = {}
-            for _, entry in ipairs(group.entries) do entries[#entries + 1] = entry end
-            Text.BySlot(entries, function(e) return e.p end)
-            for _, entry in ipairs(entries) do
-                local p = entry.p
-                local slot = p.slot .. (p.k == "e" and L.ENCHANT_SUFFIX or "")
-                if account then slot = Kit.ClassIcon(entry.c.cls) .. slot end
-                local where = group.stop.cat == "craft" and Text.Crafter(state, p.src) or (brief and Text.Brief(p.src, names) or "")
-                rows[#rows + 1] = { cells = { slot, Text.Name(p.idType, p.id, names), where },
-                    tooltip = Text.Tooltip(p.idType, p.id), data = tick and { char = entry.c, piece = p } or nil }
-            end
-            if group.stop.cat == "craft" and next(group.reag) then
-                local ids = {}
-                for id in pairs(group.reag) do ids[#ids + 1] = id end
-                table.sort(ids, function(a, b) return group.reag[a] > group.reag[b] or (group.reag[a] == group.reag[b] and a < b) end)
-                local mats = {}
-                for _, id in ipairs(ids) do mats[#mats + 1] = Text.Name("item", id, names) .. Kit.Color("muted", " ×" .. group.reag[id]) end
-                rows[#rows + 1] = { cells = { "", Kit.Color("muted", L.MATERIALS) .. table.concat(mats, ", "), "" } }
-            end
-        end
-    end
-    return rows
-end
-
--- Gear planner ----------------------------------------------------------------------------------------
-
-local planner = {}
+-- The import popup ------------------------------------------------------------------------------------
 
 local function PasteBox(frame)
     local holder = CreateFrame("Frame", nil, frame)
@@ -123,7 +38,7 @@ local function PasteBox(frame)
     box:SetScript("OnEscapePressed", function(self) self:ClearFocus() end)
     scroll:SetScrollChild(box)
     holder:SetScript("OnMouseDown", function() box:SetFocus() end)
-    holder.box, holder.scroll = box, scroll
+    holder.box = box
     function holder:Fit(width, height)
         self:SetSize(width, height)
         box:SetWidth(width - 36)
@@ -132,13 +47,15 @@ local function PasteBox(frame)
     return holder
 end
 
+local importer = { msg = "" }
+
 local function DoImport()
     local char = Char()
     if not char then return end
-    local text = planner.paste.box:GetText()
+    local text = importer.paste.box:GetText()
     local pieces, err = Import.Read(text)
     if not pieces then
-        view.msg, view.err = err, true
+        importer.msg = err
         Changed()
         return
     end
@@ -151,340 +68,415 @@ local function DoImport()
         if had[p.k .. ":" .. p.slot .. ":" .. p.id] then p.have = true end
     end
     char.gear.pieces, char.gear.src = pieces, text
-    local gear, ench = 0, 0
-    for _, p in ipairs(pieces) do if p.k == "g" then gear = gear + 1 else ench = ench + 1 end end
-    view.msg = L.IMPORTED:format(gear, gear == 1 and L.ITEM or L.ITEMS)
-        .. (ench > 0 and L.IMPORTED_ENCHANTS:format(ench, ench == 1 and L.ENCHANT or L.ENCHANTS_WORD) or "") .. "."
-    view.err, view.importOpen = false, false
-    planner.paste.box:SetText("")
+    importer.paste.box:SetText("")
+    importer.msg = ""
     -- The bags may already hold some of the new pieces.
     local facts = Pages.Facts(char)
     if facts and facts.items then ns.FromGame.Items(char, facts.items) end
+    importer.popup:Close()
     Changed()
 end
 
--- A left click toggles Have; a right click edits the piece in the Add a piece form.
-local function TogglePiece(data, button)
+local function Importer()
+    if importer.popup then return importer.popup end
+    local popup = Parts.Popup(ns.Window.Frame(), "import", 460)
+    importer.popup = popup
+    local frame = popup.content
+    importer.steps = W.Text(frame, "body")
+    importer.steps:SetText(L.IMPORT_STEPS)
+    importer.urlLabel = W.Text(frame, "label")
+    importer.urlLabel:SetText(L.PLANNER_URL)
+    importer.url = W.Edit(frame, { maxLetters = 200 }, function() return PLANNER_URL end, function() end)
+    importer.url:SetScript("OnEditFocusGained", function(self) self:SetText(PLANNER_URL); self:HighlightText() end)
+    importer.url:SetScript("OnTextChanged", function(self, user) if user then self:SetText(PLANNER_URL); self:HighlightText() end end)
+    importer.pasteLabel = W.Text(frame, "label")
+    importer.pasteLabel:SetText(L.PASTE_EXPORT)
+    importer.paste = PasteBox(frame)
+    importer.import = W.Button(frame, L.IMPORT_GEAR, DoImport)
+    importer.cancel = W.Button(frame, L.CANCEL, function() popup:Close() end)
+    importer.keep = W.Text(frame, "note")
+    importer.keep:SetText(L.IMPORT_KEEPS_HAVE)
+    importer.err = W.Text(frame, "body")
+    popup.onClose = function() importer.msg = "" end
+    return popup
+end
+
+local function LayoutImporter()
+    local popup = importer.popup
+    local width = popup:Inside()
+    local column = ns.Layout.Column(popup.content, 0, 0)
+    column:Add(importer.steps, W.Wrap(importer.steps, width))
+    column:Add(importer.urlLabel, Style.Line("label"), 10)
+    column:Add(importer.url, Style.Line("button") + 8, 2, importer.url.inset)
+    importer.url:SetWidth(width - importer.url.inset * 2)
+    column:Add(importer.pasteLabel, Style.Line("label"), 10)
+    column:Add(importer.paste, importer.paste:Fit(width, math.max(90, Style.Line("small") * 7)), 2)
+    importer.err:SetText(importer.msg ~= "" and Kit.Color("warn", importer.msg) or "")
+    if importer.msg ~= "" then column:Add(importer.err, W.Wrap(importer.err, width), 8) else importer.err:Hide() end
+    column:Add(importer.keep, W.Wrap(importer.keep, width), 8)
+    W.FitButton(importer.import, 110)
+    W.FitButton(importer.cancel, 80)
+    column:Add(importer.import, importer.import:GetHeight(), 10)
+    importer.cancel:ClearAllPoints()
+    importer.cancel:SetPoint("LEFT", importer.import, "RIGHT", 8, 0)
+    importer.cancel:Show()
+    popup:Layout(column.y)
+end
+
+local function OpenImport()
+    Importer():Open(L.IMPORT_FROM_WOWHEAD)
+    LayoutImporter()
+    Changed()
+end
+
+-- The Add popup -----------------------------------------------------------------------------------------
+
+local adder = {}
+
+local function Adder()
+    if adder.popup then return adder.popup end
+    adder.popup = Parts.Popup(ns.Window.Frame(), "add", 440)
+    adder.form = ns.GearForm.New(adder.popup.content, function() adder.popup:Close() end)
+    return adder.popup
+end
+
+local function LayoutAdder()
+    local popup, form = adder.popup, adder.form
+    ns.GearForm.Refresh(form)
+    popup.title:SetText(ns.GearForm.Title(form))
+    local column = ns.Layout.Column(popup.content, 0, 0)
+    ns.GearForm.Layout(form, column, popup:Inside())
+    popup:Layout(column.y)
+end
+
+local function OpenAdd(kind, slot, piece)
+    local popup = Adder()
+    if piece then ns.GearForm.Edit(adder.form, piece) else ns.GearForm.Start(adder.form, kind, slot) end
+    popup:Open(ns.GearForm.Title(adder.form))
+    LayoutAdder()
+    Changed()
+end
+
+-- Ticking, clearing and undoing ----------------------------------------------------------------------
+
+local function Undo(text, fn) parts.undo:Set(text, fn) end
+
+-- Where the game found a piece, or that it was ticked by hand.
+local function FoundIn(char, piece)
+    if not piece.have then return nil end
+    local facts = Pages.Facts(char)
+    local seen = facts and facts.items and facts.items[piece.id]
+    if seen and (seen.equipped or 0) > 0 then return L.FOUND_EQUIPPED end
+    if seen and (seen.bags or 0) > 0 then return L.FOUND_BAGS end
+    if seen and (seen.bank or 0) > 0 then return L.FOUND_BANK end
+    return L.TICKED_BY_HAND
+end
+
+local function PlannerClick(data, button)
     if button == "RightButton" then
-        ns.GearForm.Edit(planner.form, data.piece)
+        OpenAdd(nil, nil, data.piece)
         return
     end
     data.piece.have = not data.piece.have
     Changed()
 end
 
-local function PieceRows(pieces, names)
-    local state, rows = State.Get(), {}
-    for _, p in ipairs(Text.BySlot(pieces)) do
-        local where = Text.Where(p.src, names)
-        if p.src.t == "craft" then where = where .. " " .. Text.Crafter(state, p.src) end
-        rows[#rows + 1] = { cells = { p.slot, Text.Name(p.idType, p.id, names), where,
-            p.have and Kit.Color("got", L.HAVE) or Kit.Color("short", L.NEED) },
-            data = { piece = p }, tooltip = Text.Tooltip(p.idType, p.id) }
-    end
-    return rows
-end
-
-function planner.Build(frame)
-    planner.bar = Bar(frame)
-    planner.planCard = Kit.Card(frame, "")
-    planner.intro = W.Text(frame, "note")
-    planner.intro:SetText(L.GEAR_INTRO)
-    planner.link = Kit.Field(frame, L.GEAR_LINK, W.Edit(frame, { maxLetters = 300 },
-        function() local c = Char(); return c and c.gear.link or "" end,
-        function(text) local c = Char(); if c then c.gear.link = text:match("^%s*(.-)%s*$"); Changed() end end))
-    planner.reimport = W.Button(frame, L.REIMPORT, function() view.importOpen = not view.importOpen; view.msg = ""; Changed() end)
-    planner.steps = W.Text(frame, "body")
-    planner.steps:SetText(L.IMPORT_STEPS)
-    planner.urlLabel = W.Text(frame, "label")
-    planner.urlLabel:SetText(L.PLANNER_URL)
-    planner.url = W.Edit(frame, { maxLetters = 200 }, function() return PLANNER_URL end, function() end)
-    planner.url:SetScript("OnEditFocusGained", function(self) self:SetText(PLANNER_URL); self:HighlightText() end)
-    planner.url:SetScript("OnTextChanged", function(self, user) if user then self:SetText(PLANNER_URL); self:HighlightText() end end)
-    planner.pasteLabel = W.Text(frame, "label")
-    planner.pasteLabel:SetText(L.PASTE_EXPORT)
-    planner.paste = PasteBox(frame)
-    planner.import = W.Button(frame, L.IMPORT_GEAR, DoImport)
-    planner.keepNote = W.Text(frame, "note")
-    planner.keepNote:SetText(L.IMPORT_KEEPS_HAVE)
-    planner.msg = W.Text(frame, "body")
-
-    local columns = function(label)
-        return { { header = L.COL_SLOT }, { header = label, wrap = true, min = 100 },
-            { header = L.COL_WHERE, wrap = true, min = 120 }, { header = L.COL_STATUS_HAVE } }
-    end
-    planner.gearCard = Kit.Card(frame, L.GEAR)
-    planner.gearTable = Kit.Table(frame, columns(L.COL_ITEM), TogglePiece)
-    planner.enchCard = Kit.Card(frame, L.ENCHANTS)
-    planner.enchTable = Kit.Table(frame, columns(L.COL_ENCHANT), TogglePiece)
-    planner.clickNote = W.Text(frame, "note")
-    planner.clickNote:SetText(L.CLICK_TO_TICK)
-
-    planner.form = ns.GearForm.New(frame)
-    planner.shopCard = Kit.Card(frame, L.SHOPPING_LIST)
-    planner.shopNote = W.Text(frame, "note")
-    planner.best = W.Text(frame, "body")
-    planner.shopTable = Kit.Table(frame, { { header = L.COL_SLOT }, { header = L.COL_ITEM, wrap = true, min = 100 },
-        { header = L.COL_WHERE, wrap = true, min = 120 } })
-    planner.empty = W.Text(frame, "note")
-end
-
-local function ShoppingSummary(list, account, names)
-    local note
-    if list.total + list.totalE > 0 then
-        note = L.STILL_NEEDED:format(list.total, list.total == 1 and L.ITEM or L.ITEMS,
-            list.totalE > 0 and L.AND_ENCHANTS:format(list.totalE, list.totalE == 1 and L.ENCHANT or L.ENCHANTS_WORD) or "",
-            list.stops, list.stops == 1 and L.PLACE or L.PLACES)
-    else
-        note = L.EVERYTHING_COLLECTED
-    end
-    planner.shopNote:SetText(note)
-    if #list.best > 1 then
-        local lines = { Kit.Color("gold", L.BEST_NEXT_STOPS) }
-        for i, group in ipairs(list.best) do
-            local count = 0
-            for _ in pairs(group.chars) do count = count + 1 end
-            lines[#lines + 1] = i .. ". " .. group.stop.name .. Kit.Color("muted", " · " .. Text.Count(group)
-                .. (account and (" · " .. (count == 1 and L.ONE_CHARACTER_N or L.N_CHARACTERS_SHORT):format(count)) or ""))
-        end
-        planner.best:SetText(table.concat(lines, "\n"))
-    else
-        planner.best:SetText("")
-    end
-    planner.shopTable:SetRows(StopRows({}, list, account, names, true, false))
-    planner.shopCard:SetTitle(account and L.ACCOUNT_SHOPPING_LIST or L.SHOPPING_LIST)
-end
-
-function planner.Refresh()
-    planner.bar:Refresh()
-    local state, names = State.Get(), Names()
-    planner.mode = "none"
-    if #state.chars == 0 then
-        planner.empty:SetText(L.GEAR_NO_CHARACTERS)
-        return
-    end
-    if view.mode == "acct" then
-        local any = false
-        for _, char in ipairs(state.chars) do if #char.gear.pieces > 0 then any = true end end
-        if not any then
-            planner.empty:SetText(L.GEAR_NO_PLANS)
-            return
-        end
-        planner.mode = "acct"
-        ShoppingSummary(Gear.ShoppingList(state.chars, names), true, names)
-        return
-    end
-    local char = Char()
-    planner.mode = "char"
-    planner.char = char
-    planner.planCard:SetTitle(Kit.ClassIcon(char.cls) .. L.GEAR_PLAN_OF:format(Pages.FullName(char)))
-    planner.link.control:Update()
-    planner.hasGear = #char.gear.pieces > 0
-    planner.showImport = not planner.hasGear or view.importOpen
-    planner.reimport:SetText(view.importOpen and L.HIDE_IMPORT or L.REIMPORT)
-    planner.msg:SetText(view.msg ~= "" and Kit.Color(view.err and "warn" or "done", view.msg) or "")
-    local gear, ench = {}, {}
-    for _, p in ipairs(char.gear.pieces) do
-        if p.k == "e" then ench[#ench + 1] = p else gear[#gear + 1] = p end
-    end
-    local function Count(list) local n = 0; for _, p in ipairs(list) do if p.have then n = n + 1 end end; return n end
-    planner.gearCard:SetNote(L.N_COLLECTED:format(Count(gear), #gear))
-    planner.enchCard:SetNote(L.N_DONE:format(Count(ench), #ench))
-    planner.gearTable:SetRows(PieceRows(gear, names))
-    planner.enchTable:SetRows(PieceRows(ench, names))
-    planner.nEnch = #ench
-    ns.GearForm.Refresh(planner.form)
-    ShoppingSummary(Gear.ShoppingList({ char }, names), false, names)
-end
-
-local PARTS = { "planCard", "gearCard", "enchCard", "shopCard" }
-local REGIONS = { "intro", "reimport", "steps", "urlLabel", "url", "pasteLabel", "paste", "import", "keepNote", "msg",
-    "clickNote", "shopNote", "best", "empty" }
-
-function planner.Layout(frame, width)
-    local inner = width - 16
-    local column = Layout.Column(frame, 8, 8)
-    for _, key in ipairs(PARTS) do planner[key]:Hide() end
-    for _, key in ipairs(REGIONS) do planner[key]:Hide() end
-    for _, t in ipairs({ planner.gearTable, planner.enchTable, planner.shopTable }) do t.frame:Hide() end
-    planner.link.label:Hide(); planner.link.control:Hide()
-    ns.GearForm.Hide(planner.form)
-    planner.bar:Layout(column, inner)
-    if planner.mode == "none" then
-        column:Add(planner.empty, W.Wrap(planner.empty, inner), 12)
-        return column.y + 8
-    end
-
-    local function Shopping()
-        local inside = column:BeginCard(planner.shopCard, inner)
-        column:Add(planner.shopNote, W.Wrap(planner.shopNote, inside))
-        if planner.best:GetText() ~= "" then column:Add(planner.best, W.Wrap(planner.best, inside), 8) end
-        if #planner.shopTable.rows > 0 then column:Add(planner.shopTable.frame, planner.shopTable:Layout(inside), 10) end
-        column:EndCard(planner.shopCard)
-    end
-    if planner.mode == "acct" then
-        Shopping()
-        return column.y + 8
-    end
-
-    local inside = column:BeginCard(planner.planCard, inner)
-    column:Add(planner.intro, W.Wrap(planner.intro, inside - (planner.hasGear and 160 or 0)))
-    if planner.hasGear then
-        W.FitButton(planner.reimport, 120)
-        planner.reimport:ClearAllPoints()
-        planner.reimport:SetPoint("TOPRIGHT", frame, "TOPLEFT", column.left + inside, -(column.y - W.Wrap(planner.intro, inside - 160)))
-        planner.reimport:Show()
-    end
-    Kit.FlowFields(column, { planner.link }, inside, inside)
-    if planner.showImport then
-        column:Add(planner.steps, W.Wrap(planner.steps, inside), 12)
-        column:Add(planner.urlLabel, Style.Line("label"), 8)
-        column:Add(planner.url, Style.Line("button") + 8, 2, planner.url.inset)
-        planner.url:SetWidth(math.min(360, inside) - planner.url.inset * 2)
-        column:Add(planner.pasteLabel, Style.Line("label"), 10)
-        column:Add(planner.paste, planner.paste:Fit(inside, math.max(90, Style.Line("small") * 7)), 2)
-        W.FitButton(planner.import, 120)
-        column:Add(planner.import, planner.import:GetHeight(), 8)
-        if planner.hasGear then
-            planner.keepNote:ClearAllPoints()
-            planner.keepNote:SetPoint("LEFT", planner.import, "RIGHT", 10, 0)
-            planner.keepNote:Show()
+local function ClearSlot(data)
+    local pieces = data.char.gear.pieces
+    for i, p in ipairs(pieces) do
+        if p == data.piece then
+            table.remove(pieces, i)
+            Undo(L.CLEARED_SLOT:format(p.slot), function() table.insert(pieces, math.min(i, #pieces + 1), p); Changed() end)
+            break
         end
     end
-    if planner.msg:GetText() ~= "" then column:Add(planner.msg, W.Wrap(planner.msg, inside), 8) end
-    column:EndCard(planner.planCard)
-    ns.GearForm.Layout(planner.form, column, inner)
-    if not planner.hasGear then return column.y + 8 end
-
-    inside = column:BeginCard(planner.gearCard, inner)
-    column:Add(planner.gearTable.frame, planner.gearTable:Layout(inside))
-    column:Add(planner.clickNote, W.Wrap(planner.clickNote, inside), 8)
-    column:EndCard(planner.gearCard)
-    if planner.nEnch > 0 then
-        inside = column:BeginCard(planner.enchCard, inner)
-        column:Add(planner.enchTable.frame, planner.enchTable:Layout(inside))
-        column:EndCard(planner.enchCard)
-    end
-    Shopping()
-    return column.y + 8
-end
-
--- Shopping list ---------------------------------------------------------------------------------------
-
-local shop = {}
-
-local function Tick(data, button)
-    if button == "RightButton" then return end
-    data.piece.have = true
-    local label = (view.mode == "acct" and (data.char.name .. " · ") or "") .. data.piece.slot
-        .. (data.piece.k == "e" and L.ENCHANT_SUFFIX or "")
-    view.undo = { piece = data.piece, label = label }
     Changed()
 end
 
-function shop.Build(frame)
-    shop.bar = Bar(frame)
-    shop.head = Kit.Card(frame, "")
-    shop.note = W.Text(frame, "note")
-    shop.total = W.Text(frame, "body")
-    shop.undoText = W.Text(frame, "body")
-    shop.undo = W.Button(frame, L.UNDO, function()
-        if view.undo then view.undo.piece.have = false end
-        view.undo = nil
-        Changed()
-    end)
-    shop.empty = W.Text(frame, "note")
-    shop.cards = Kit.Pool(function()
-        local card = { card = Kit.Card(frame, ""), table = Kit.Table(frame, { { header = L.COL_SLOT },
-            { header = L.COL_ITEM, wrap = true, min = 100 }, { header = L.COL_COST, wrap = true, min = 60 } }, Tick) }
-        function card:Hide() self.card:Hide(); self.table.frame:Hide() end
-        function card:Show() end
-        return card
-    end)
+local function ShopTick(entry)
+    local piece = entry.p
+    piece.have = not piece.have
+    if piece.have then
+        view.held[piece] = true
+        local label = (view.all and (entry.c.name .. " · ") or "") .. piece.slot .. (piece.k == "e" and L.ENCHANT_SUFFIX or "")
+        Undo(L.MARKED_HAVE:format(label), function() piece.have = false; Changed() end)
+    end
+    Changed()
 end
 
-function shop.Refresh()
-    shop.bar:Refresh()
-    local state, names = State.Get(), Names()
-    local account = view.mode == "acct"
-    local chars = account and state.chars or { Char() }
-    shop.show = false
-    if #state.chars == 0 then
-        shop.empty:SetText(L.GEAR_NO_CHARACTERS)
-        shop.cards:HideFrom(1)
-        return
+-- Building ----------------------------------------------------------------------------------------------
+
+local function Build(frame)
+    parts.frame = frame
+    parts.list = Parts.SideList(frame, function(key)
+        view.all = key == "all"
+        if not view.all then State.Get().sel = key end
+        view.held = {}
+        Pages.Changed("selection")
+    end)
+    parts.divider = Parts.Divider(frame)
+    parts.header = Parts.Header(frame)
+    parts.tabs = Parts.CardTabs(frame, function(key) Pages.SetSub("gear", key) end)
+    parts.importButton = W.Button(frame, L.IMPORT_FROM_WOWHEAD, OpenImport)
+    parts.undo = Parts.Undo(frame)
+    parts.empty = W.Text(frame, "note")
+
+    -- Gear planner: the gear and enchant cards, and the prompt over empty sockets.
+    local planner = CreateFrame("Frame", nil, frame)
+    planner:SetAllPoints(frame)
+    parts.planner = planner
+    parts.gearHead = Parts.SectionHead(planner)
+    parts.enchHead = Parts.SectionHead(planner)
+    local function Empty(data) OpenAdd(data.kind, data.slot) end
+    parts.gearTiles = Parts.Tiles(planner, { onClick = PlannerClick, onEmpty = Empty, onClear = ClearSlot })
+    parts.enchTiles = Parts.Tiles(planner, { onClick = PlannerClick, onEmpty = Empty, onClear = ClearSlot })
+    parts.gearTiles.width, parts.enchTiles.width = 72, 72
+    parts.prompt = Parts.Box(planner, "deep")
+    parts.promptText = W.Text(planner, "body")
+    parts.promptText:SetText(L.NO_PLAN_PROMPT)
+    parts.promptButton = W.Button(planner, L.IMPORT_FROM_WOWHEAD, OpenImport)
+    parts.clickNote = W.Text(planner, "note")
+    parts.clickNote:SetText(L.TILE_HELP)
+
+    -- Shopping list: section tabs and the cards.
+    local shopping = CreateFrame("Frame", nil, frame)
+    shopping:SetAllPoints(frame)
+    parts.shopping = shopping
+    parts.sections = Parts.SectionTabs(shopping, function(key) ns.db.ui.sub.shopping = key; Changed() end)
+    parts.shop = Shop.View(shopping, ShopTick)
+    parts.allDone = W.Text(shopping, "note")
+end
+
+-- Refreshing ----------------------------------------------------------------------------------------------
+
+-- A slot's tile for a piece, or an empty socket.
+local function SlotTile(tiles, i, char, slot, piece, kind, names)
+    if piece then
+        local found = FoundIn(char, piece)
+        tiles:Fill(i, { slot = slot, icon = Parts.IconFor(piece.idType, piece.id), quality = Parts.QualityOf(piece.id),
+            round = piece.idType == "spell", ticked = piece.have, detail = Text.Brief(piece.src, Names()),
+            data = { char = char, piece = piece }, canClear = true,
+            tooltip = function(tooltip)
+                Text.Tooltip(piece.idType, piece.id)(tooltip)
+                tooltip:AddLine(" ")
+                tooltip:AddLine(Text.Where(piece.src, names), 1, 1, 1, true)
+                if found then tooltip:AddLine(found, .37, .82, .41) end
+            end })
+    else
+        tiles:Fill(i, { slot = slot, empty = slot, detail = "", data = { kind = kind, slot = slot } })
     end
+end
+
+local function RefreshPlanner(char, names)
+    local gear, ench = {}, {}
+    for _, p in ipairs(char.gear.pieces) do
+        if p.k == "e" then ench[p.slot] = p else gear[p.slot] = p end
+    end
+    local slots = {}
+    for _, slot in ipairs(Master.GEAR_SLOTS) do slots[#slots + 1] = slot end
+    for _, extra in ipairs({ "Quiver", "Ammo" }) do if gear[extra] then slots[#slots + 1] = extra end end
+    local have, planned = 0, 0
+    for i, slot in ipairs(slots) do
+        local piece = gear[slot]
+        if piece then
+            planned = planned + 1
+            if piece.have then have = have + 1 end
+        end
+        SlotTile(parts.gearTiles, i, char, slot, piece, "item", names)
+    end
+    parts.gearTiles:HideFrom(#slots + 1)
+    parts.nGear = #slots
+    parts.gearHead:Set(L.GEAR, nil, L.N_COLLECTED_EMPTY:format(have, planned, #slots - planned))
+
+    local enchSlots = {}
+    for _, slot in ipairs(ENCHANT_SLOTS) do enchSlots[#enchSlots + 1] = slot end
+    for slot in pairs(ench) do
+        local listed = false
+        for _, s in ipairs(enchSlots) do if s == slot then listed = true end end
+        if not listed then enchSlots[#enchSlots + 1] = slot end
+    end
+    local done, nEnch = 0, 0
+    for i, slot in ipairs(enchSlots) do
+        local piece = ench[slot]
+        if piece then
+            nEnch = nEnch + 1
+            if piece.have then done = done + 1 end
+        end
+        SlotTile(parts.enchTiles, i, char, slot, piece, "spell", names)
+    end
+    parts.enchTiles:HideFrom(#enchSlots + 1)
+    parts.nEnch = #enchSlots
+    parts.enchHead:Set(L.ENCHANTS, nil, L.N_DONE_EMPTY:format(done, nEnch, #enchSlots - nEnch))
+    parts.noPlan = #char.gear.pieces == 0
+    return have, planned, done, nEnch
+end
+
+local function RefreshShopping(chars, names)
+    local data = Shop.Sections(chars, names, view.held)
+    parts.shopData = data
+    local key = ns.db.ui.sub.shopping
+    local tabs, found = { { key = "all", label = L.ALL, count = data.total } }, false
+    for _, section in ipairs(data.sections) do
+        tabs[#tabs + 1] = { key = section.key, label = section.name, count = section.count }
+        if section.key == key then found = true end
+    end
+    if not found then key = "all" end
+    parts.sections:Set(tabs, key)
+    parts.shop:Set(data, key ~= "all" and key or nil, view.all, names)
+    parts.anyShopping = #data.sections > 0
     local any = false
     for _, char in ipairs(chars) do if #char.gear.pieces > 0 then any = true end end
-    if not any then
-        shop.empty:SetText(account and L.SHOP_NO_PLANS or L.SHOP_NO_PLAN:format(chars[1].name))
-        shop.cards:HideFrom(1)
+    parts.allDone:SetText(not any and (view.all and L.SHOP_NO_PLANS or L.SHOP_NO_PLAN:format(chars[1].name)) or L.EVERYTHING_COLLECTED)
+    return data
+end
+
+local function Refresh()
+    local state, names = State.Get(), Names()
+    local chars = state.chars
+    local entries = Pages.CharEntries(function(char)
+        local n = Pages.ToGet(char)
+        return #char.gear.pieces == 0 and Kit.Color("muted", L.NO_PLAN) or tostring(n)
+    end, nil, { title = L.ALL_CHARACTERS, sub = L.WHOLE_ACCOUNT_SHOPPING, value = nil })
+    local total = 0
+    for _, char in ipairs(chars) do total = total + Pages.ToGet(char) end
+    entries[1].value = tostring(total)
+    parts.list:Set(L.STAT_CHARACTERS, tostring(#chars), entries, view.all and "all" or state.sel)
+
+    parts.mode = #chars == 0 and "none" or view.all and "all" or "char"
+    parts.sub = Pages.Sub("gear", SUBS)
+    parts.planner:SetShown(parts.mode == "char" and parts.sub.key == "planner")
+    parts.shopping:SetShown(parts.mode == "all" or (parts.mode == "char" and parts.sub.key == "shopping"))
+    if parts.mode == "none" then
+        parts.empty:SetText(L.GEAR_NO_CHARACTERS)
         return
     end
-    shop.show = true
-    local list = Gear.ShoppingList(chars, names)
-    local char = chars[1]
-    shop.head:SetTitle(account and L.ACCOUNT_LIST_OF:format(state.account.name ~= "" and state.account.name or L.ACCOUNT)
-        or (Kit.ClassIcon(char.cls) .. L.SHOP_LIST_OF:format(Pages.FullName(char))))
-    shop.note:SetText(list.stops > 0 and L.SHOP_NOTE:format(list.total, list.total == 1 and L.ITEM or L.ITEMS,
-        list.totalE > 0 and L.PLUS_ENCHANTS:format(list.totalE, list.totalE == 1 and L.ENCHANT or L.ENCHANTS_WORD) or "",
-        list.stops, list.stops == 1 and L.PLACE or L.PLACES) or L.EVERYTHING_COLLECTED)
-    local all = {}
-    for _, cat in ipairs(list.cats) do for _, g in ipairs(cat.groups) do all[#all + 1] = g end end
-    local costs = Gear.SumCosts(all)
-    shop.total:SetText(next(costs) and (Kit.Color("gold", L.TOTAL_COST) .. Text.Costs(costs, names)) or "")
-    shop.undoText:SetText(view.undo and L.MARKED_HAVE:format(view.undo.label) or "")
 
-    for i, cat in ipairs(list.cats) do
-        local card = shop.cards:Get(i)
-        card.card:SetTitle(cat.name)
-        local catCost = Gear.SumCosts(cat.groups)
-        card.card:SetNote(next(catCost) and ((cat.key == "vendor" and L.TOTAL_TO_SPEND or L.TOTAL_COLON) .. Text.Costs(catCost, names)) or "")
-        local rows = {}
-        StopRows(rows, { cats = { { name = cat.name, groups = cat.groups } } }, account, names, false, true)
-        table.remove(rows, 1)          -- the card's title already names the category
-        for _, row in ipairs(rows) do
-            if row.data then
-                local p = row.data.piece
-                local cost = p.src.cost and Text.Money(p.src.cost, names) or ""
-                row.cells[3] = (row.cells[3] ~= "" and (row.cells[3] .. " ") or "") .. Kit.Color("gold", cost)
-            end
+    if parts.mode == "all" then
+        local data = RefreshShopping(chars, names)
+        local name = state.account.name ~= "" and state.account.name or L.ALL_CHARACTERS
+        local withPlan = 0
+        for _, char in ipairs(chars) do if #char.gear.pieces > 0 then withPlan = withPlan + 1 end end
+        parts.header:Set({ icon = ns.ICON, name = name, line = Kit.Color("gold", L.N_WITH_PLAN:format(withPlan, #chars)),
+            chips = { L.STILL_TO_GET_N:format(data.total), L.FROM_N_STOPS:format(data.stops) } })
+        return
+    end
+
+    local char = Char()
+    parts.char = char
+    local have, planned, done, nEnch = RefreshPlanner(char, names)
+    local data = RefreshShopping({ char }, names)
+    local line = { (char.race ~= "" and (char.race .. " ") or "") .. char.cls }
+    local faction = Pages.FactionOf(char)
+    if faction ~= "" then line[#line + 1] = faction end
+    line[#line + 1] = L.LEVEL_N:format(Pages.Level(char))
+    parts.header:Set(Pages.CharHeader(char, table.concat(line, " · "), {
+        L.GEAR_CHIP:format(have, planned), L.ENCHANTS_CHIP:format(done, nEnch), L.FROM_N_STOPS:format(data.stops) }))
+    parts.tabs:Set({ { key = "planner", label = L.SUB_GEAR_PLANNER },
+        { key = "shopping", label = L.SUB_SHOPPING, count = data.total > 0 and data.total or nil } }, parts.sub.key)
+end
+
+-- Laying out -----------------------------------------------------------------------------------------------
+
+local function LayoutPlanner(x, y, width)
+    local cy = y
+    if parts.noPlan then
+        W.FitButton(parts.promptButton, 140)
+        local h = math.max(W.Wrap(parts.promptText, width - parts.promptButton:GetWidth() - 40), parts.promptButton:GetHeight()) + 20
+        parts.prompt:Place(x, cy, width, h)
+        parts.promptText:ClearAllPoints()
+        parts.promptText:SetPoint("TOPLEFT", parts.planner, "TOPLEFT", x + 12, -(cy + 10))
+        parts.promptText:Show()
+        parts.promptButton:ClearAllPoints()
+        parts.promptButton:SetPoint("TOPRIGHT", parts.planner, "TOPLEFT", x + width - 10, -(cy + 10))
+        parts.promptButton:Show()
+        cy = cy + h + 12
+    else
+        parts.prompt:Hide()
+        parts.promptText:Hide()
+        parts.promptButton:Hide()
+    end
+    cy = cy + parts.gearHead:Layout(x, cy, width) + 8
+    cy = cy + parts.gearTiles:Flow(1, parts.nGear, x, cy, width) + 16
+    cy = cy + parts.enchHead:Layout(x, cy, width) + 8
+    cy = cy + parts.enchTiles:Flow(1, parts.nEnch, x, cy, width) + 12
+    parts.clickNote:ClearAllPoints()
+    parts.clickNote:SetPoint("TOPLEFT", parts.planner, "TOPLEFT", x, -cy)
+    parts.clickNote:Show()
+    return cy + W.Wrap(parts.clickNote, width) - y
+end
+
+local function LayoutShopping(x, y, width)
+    local cy = y
+    if parts.anyShopping then
+        parts.allDone:Hide()
+        cy = cy + parts.sections:Layout(x, cy, width) + 12
+        cy = cy + parts.shop:Layout(x, cy, width)
+    else
+        parts.sections:Hide()
+        parts.shop:Hide()
+        parts.allDone:ClearAllPoints()
+        parts.allDone:SetPoint("TOPLEFT", parts.shopping, "TOPLEFT", x, -cy)
+        parts.allDone:Show()
+        cy = cy + W.Wrap(parts.allDone, width)
+    end
+    return cy - y
+end
+
+local function LayoutPage(frame, width)
+    local left, right, listBottom, dividerX = Parts.SideLayout(parts.list, width, 8)
+    parts.empty:SetShown(parts.mode == "none")
+    local bottom
+    if parts.mode == "none" then
+        parts.header:Hide()
+        parts.tabs:Hide()
+        parts.importButton:Hide()
+        parts.undo:Hide()
+        parts.empty:ClearAllPoints()
+        parts.empty:SetPoint("TOPLEFT", frame, "TOPLEFT", left, -8)
+        bottom = 8 + W.Wrap(parts.empty, right)
+    else
+        local y = 8 + parts.header:Layout(left, 8, right)
+        if parts.mode == "char" then
+            local th = parts.tabs:Layout(left, y, right)
+            W.FitButton(parts.importButton, 120)
+            parts.importButton:ClearAllPoints()
+            parts.importButton:SetPoint("BOTTOMRIGHT", frame, "TOPLEFT", left + right - 10, -(y + th - 3))
+            parts.importButton:Show()
+            y = y + th
+        else
+            parts.tabs:Hide()
+            parts.importButton:Hide()
+            y = y + 4
         end
-        card.table:SetRows(rows)
+        y = y + 12
+        local x, inner = left + 12, right - 24
+        if parts.undo:Active() then
+            y = y + parts.undo:Layout(x, y, inner) + 10
+        else
+            parts.undo:Hide()
+        end
+        if parts.planner:IsShown() then y = y + LayoutPlanner(x, y, inner) end
+        if parts.shopping:IsShown() then y = y + LayoutShopping(x, y, inner) end
+        bottom = y + 12
+        parts.header:Frame(left, 8, right, bottom - 8)
     end
-    shop.cards:HideFrom(#list.cats + 1)
-    shop.nCards = #list.cats
+    bottom = math.max(bottom, listBottom)
+    parts.divider:Place(dividerX, 8, bottom - 8)
+    if importer.popup and importer.popup:IsOpen() then LayoutImporter() end
+    if adder.popup and adder.popup:IsOpen() then LayoutAdder() end
+    return bottom + 8
 end
 
-function shop.Layout(frame, width)
-    local inner = width - 16
-    local column = Layout.Column(frame, 8, 8)
-    for _, region in ipairs({ shop.note, shop.total, shop.undoText, shop.undo, shop.empty }) do region:Hide() end
-    shop.head:Hide()
-    shop.bar:Layout(column, inner)
-    if not shop.show then
-        column:Add(shop.empty, W.Wrap(shop.empty, inner), 12)
-        return column.y + 8
+-- Window.Open("gear", sub) picks a tab. Leaving and coming back settles ticked pieces and closes
+-- any popup.
+local function Open(sub)
+    if sub then
+        ns.db.ui.sub.gear = sub
+        view.all = false
     end
-    local inside = column:BeginCard(shop.head, inner)
-    column:Add(shop.note, W.Wrap(shop.note, inside))
-    if shop.total:GetText() ~= "" then column:Add(shop.total, W.Wrap(shop.total, inside), 8) end
-    if shop.undoText:GetText() ~= "" then
-        W.FitButton(shop.undo, 70)
-        column:Add(shop.undoText, W.Wrap(shop.undoText, inside - shop.undo:GetWidth() - 12), 8)
-        shop.undo:ClearAllPoints()
-        shop.undo:SetPoint("LEFT", shop.undoText, "RIGHT", 10, 0)
-        shop.undo:Show()
-    end
-    column:EndCard(shop.head)
-    for i = 1, shop.nCards do
-        local card = shop.cards.items[i]
-        inside = column:BeginCard(card.card, inner)
-        column:Add(card.table.frame, card.table:Layout(inside))
-        column:EndCard(card.card)
-    end
-    return column.y + 8
+    view.held = {}
+    if importer.popup then importer.popup:Close() end
+    if adder.popup then adder.popup:Close() end
 end
 
-ns.Window.AddPage("gear/planner", { Build = planner.Build, Refresh = planner.Refresh, Layout = planner.Layout })
-ns.Window.AddPage("gear/shopping", { Build = shop.Build, Refresh = shop.Refresh, Layout = shop.Layout })
+ns.Window.AddPage("gear", { Build = Build, Refresh = Refresh, Layout = LayoutPage, Open = Open })

@@ -18,6 +18,7 @@ local ROLES = {
     -- Bottom tabs keep Blizzard's fixed-height tab art, so their text has a ceiling.
     tab = { base = "GameFontNormalSmall", slot = "body", max = 18 },
     heading = { base = "GameFontNormalLarge", slot = "heading" },
+    title = { base = "GameFontNormalHuge", slot = "heading" },       -- a card header's big name
     number = { base = "GameFontHighlight", slot = "number" },
 }
 

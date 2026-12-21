@@ -1,6 +1,7 @@
 -- Game Plan -- UI/Window.lua
--- The main window: Blizzard's portrait frame, tabs along the bottom, sub-tabs under the title,
--- and the page lifecycle (ADDON_DESIGN.md 3.3). Nothing is created until the window first opens.
+-- The main window: Blizzard's portrait frame, tabs along the bottom, and the page lifecycle
+-- (ADDON_DESIGN.md 3.3). A page's own sub-pages are tabs inside its cards (8.0), so the window has
+-- none of its own. Nothing is created until the window first opens.
 
 local _, ns = ...
 local L, Style, W = ns.L, ns.Style, ns.Widgets
@@ -11,27 +12,27 @@ ns.Window = Window
 local DEFAULT_WIDTH, DEFAULT_HEIGHT = 900, 620
 local MIN_WIDTH, MIN_HEIGHT, MAX_WIDTH, MAX_HEIGHT = 640, 420, 1800, 1300
 local TITLE_HEIGHT = 24      -- the portrait frame's title bar
-local PORTRAIT_SPACE = 62    -- room the portrait takes at the top left
 local SCROLLBAR_SPACE = 28
 
-local tabs = {}              -- in display order: { key, label, subs, shown, hidden, button, subButtons }
+local tabs = {}              -- in display order: { key, label, shown, hidden, button }
 local tabsByKey = {}
-local pages = {}             -- page id ("tab" or "tab/sub") -> page
-local current = {}           -- { tab = spec, sub = key }
+local pages = {}             -- tab key -> page
+local current = {}           -- { tab = spec }
 local frame, inset, scroll, child, errorNote
 local layoutPending = false
 
 -- Registration (done by page files as they load) -----------------------------------------------
 
--- spec = { key, label, subs = { { key, label }, ... }, shown = function, hidden = true }
+-- spec = { key, label, shown = function, hidden = true }
 -- `hidden` tabs (Settings) have no tab button; `shown` hides a tab while it returns false.
 function Window.AddTab(spec)
     tabs[#tabs + 1] = spec
     tabsByKey[spec.key] = spec
 end
 
--- page = { Build(frame), Refresh(frame), Layout(frame, width) -> height }. Refresh puts the
--- current data in (it may take more frames from a pool); Layout then places everything.
+-- page = { Build(frame), Refresh(frame), Layout(frame, width) -> height, Open(sub) }. Refresh
+-- puts the current data in (it may take more frames from a pool); Layout then places everything.
+-- Open(sub), if the page has it, picks one of its own tabs when the window is told to show it.
 function Window.AddPage(id, page)
     pages[id] = page
 end
@@ -40,8 +41,8 @@ function Window.HasPage(id)
     return pages[id] ~= nil
 end
 
-local function PageId(tab, sub)
-    return sub and (tab.key .. "/" .. sub) or tab.key
+local function PageId(tab)
+    return tab.key
 end
 
 local function TabShown(tab)
@@ -103,21 +104,7 @@ end
 
 local function LayoutChrome()
     LayoutTabs()
-    local band = 36
-    local subButtons = current.tab.subButtons
-    if subButtons then
-        local height = Style.Line("button") + 8
-        band = math.max(band, height + 10)
-        local x = PORTRAIT_SPACE
-        for i, sub in ipairs(current.tab.subs) do
-            local button = subButtons[i]
-            W.FitButton(button, 80)
-            button:ClearAllPoints()
-            button:SetPoint("TOPLEFT", frame, "TOPLEFT", x, -(TITLE_HEIGHT + (band - height) / 2))
-            W.SelectSubTab(button, sub.key == current.sub)
-            x = x + button:GetWidth() + 4
-        end
-    end
+    local band = 36           -- room under the title bar, clear of the portrait
     inset:ClearAllPoints()
     inset:SetPoint("TOPLEFT", frame, "TOPLEFT", 4, -(TITLE_HEIGHT + band))
     inset:SetPoint("BOTTOMRIGHT", frame, "BOTTOMRIGHT", -6, 4)
@@ -135,7 +122,7 @@ local function LayoutPage(page)
 end
 
 local function ShowPage(keepScroll)
-    local id = PageId(current.tab, current.sub)
+    local id = PageId(current.tab)
     for otherId, other in pairs(pages) do
         if other.frame and otherId ~= id then other.frame:Hide() end
     end
@@ -162,7 +149,7 @@ end
 
 local function VisiblePage()
     if not (frame and frame:IsShown() and current.tab) then return nil end
-    local page = pages[PageId(current.tab, current.sub)]
+    local page = pages[PageId(current.tab)]
     return page and page.frame and page or nil
 end
 
@@ -189,7 +176,7 @@ local function LayoutSoon()
         layoutPending = false
         if frame:IsShown() then
             LayoutChrome()
-            local page = pages[PageId(current.tab, current.sub)]
+            local page = pages[PageId(current.tab)]
             if page and page.frame then LayoutPage(page) end
         end
     end)
@@ -206,14 +193,6 @@ local function CreateTabButtons()
     for _, tab in ipairs(tabs) do
         if not tab.hidden then
             tab.button = W.Tab(frame, tab.label, function() Window.Open(tab.key) end)
-        end
-        if tab.subs then
-            tab.subButtons = {}
-            for i, sub in ipairs(tab.subs) do
-                local button = W.Button(frame, sub.label, function() Window.Open(tab.key, sub.key) end)
-                button:Hide()
-                tab.subButtons[i] = button
-            end
         end
     end
 end
@@ -276,26 +255,15 @@ end
 
 -- Opening and closing ----------------------------------------------------------------------------------
 
+-- Shows a tab; `sub` picks one of the page's own tabs (a page with Open(sub) handles it).
 function Window.Open(tabKey, subKey)
     if not frame then Create() end
     local tab = tabsByKey[tabKey or ns.db.ui.tab]
     if not tab or not (tab.hidden or TabShown(tab)) then tab = tabs[1] end
-    local sub
-    if tab.subs then
-        sub = subKey or ns.db.ui.sub[tab.key]
-        local known = false
-        for _, s in ipairs(tab.subs) do if s.key == sub then known = true end end
-        if not known then sub = tab.subs[1].key end
-        ns.db.ui.sub[tab.key] = sub
-    end
-    if current.tab and current.tab.subButtons and current.tab ~= tab then
-        for _, button in ipairs(current.tab.subButtons) do button:Hide() end
-    end
-    if tab.subButtons then
-        for _, button in ipairs(tab.subButtons) do button:Show() end
-    end
-    current.tab, current.sub = tab, sub
+    current.tab = tab
     if not tab.hidden then ns.db.ui.tab = tab.key end
+    local page = pages[tab.key]
+    if page and page.Open then Try(page.Open, subKey) end
     LayoutChrome()
     frame:Show()
     ShowPage()
@@ -303,6 +271,11 @@ end
 
 function Window.Toggle()
     if frame and frame:IsShown() then frame:Hide() else Window.Open() end
+end
+
+-- The window's frame, for popups that sit over it.
+function Window.Frame()
+    return frame
 end
 
 function Window.IsShown()

@@ -41,16 +41,22 @@ def leaked(lua, before):
     return sorted(k for k in after - before - ALLOWED_GLOBALS if k != "TEST_NS" and not ALLOWED_PATTERN.match(k))
 
 def wording():
-    """Every L.KEY the addon uses is defined in Locale/enUS.lua, and none twice: a missing key
-    would show its name in game instead of words."""
+    """Every L.KEY the addon uses is defined in Locale/enUS.lua, none twice, and none left over:
+    a missing key would show its name in game instead of words."""
     locale = open(os.path.join(ADDON_DIR, "Locale", "enUS.lua"), encoding="utf-8").read()
     defined = re.findall(r"^L\.([A-Z0-9_]+)\s*=", locale, re.M)
     used = set()
     for f in toc_files():
         used |= set(re.findall(r"\bL\.([A-Z0-9_]+)", open(os.path.join(ADDON_DIR, f), encoding="utf-8").read()))
+    # A key named in a string (Style's text size presets) is used through L[name].
+    for f in toc_files():
+        if f != os.path.join("Locale", "enUS.lua"):
+            used |= set(re.findall(r'"([A-Z][A-Z0-9_]+)"', open(os.path.join(ADDON_DIR, f), encoding="utf-8").read())) & set(defined)
     missing = sorted(used - set(defined))
+    unused = sorted(set(defined) - used)
     twice = sorted(k for k in set(defined) if defined.count(k) > 1)
     return "; ".join(filter(None, ["not defined: " + ", ".join(missing) if missing else "",
+                                   "never used: " + ", ".join(unused) if unused else "",
                                    "defined twice: " + ", ".join(twice) if twice else ""]))
 
 # Characters the game's fonts draw: Latin-1, plus the dash seen working in game. Anything else
@@ -97,7 +103,7 @@ def main():
     count += 1
     problems = wording()
     if problems: failures.append("wording"); print("  FAIL wording: " + problems)
-    else: print("  ok   every wording key is defined once")
+    else: print("  ok   every wording key is defined once and used")
     count += 1
     loc = subprocess.run(["node", os.path.join(ROOT, "tools", "build-locations.js"), "--check"], capture_output=True, text=True)
     if loc.returncode: failures.append("location data"); print("  FAIL location data: " + loc.stderr.strip())

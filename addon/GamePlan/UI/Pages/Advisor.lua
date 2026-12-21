@@ -1,18 +1,20 @@
 -- Game Plan -- UI/Pages/Advisor.lua
--- The Legacy Advisor: the quickest ways to earn more Legacy points, easiest first, as on the
--- website. Ratings can be changed for the account or, with a character picked, for them alone.
+-- The Advisor tab of the Legacy Points page (ADDON_DESIGN.md 12, step 8d): the quickest ways to
+-- earn more Legacy points, planned first, then easiest first, as on the website. The page's
+-- category list filters it; Who is a row of name tabs. Ratings can be changed for the account
+-- or, with a character picked, for them alone.
 
 local _, ns = ...
-local L, Master, Style, W, Kit, Layout, Pages, State = ns.L, ns.Master, ns.Style, ns.Widgets, ns.Kit, ns.Layout, ns.Pages, ns.State
-local Advisor = ns.Advisor
+local L, Master, Style, W, Kit, Pages, State = ns.L, ns.Master, ns.Style, ns.Widgets, ns.Kit, ns.Pages, ns.State
+local Advisor, Parts = ns.Advisor, ns.Parts
 
-local CATEGORIES = { { "all", L.ADV_ALL }, { "cls", L.CLASSES }, { "prof", L.PROFESSIONS }, { "pvp", L.PVP },
-    { "dng", L.DUNGEONS }, { "raid", L.RAIDS }, { "adv", L.ADVENTURE } }
 local CAT_NAME = {}
 for _, cat in ipairs(Master.CATS) do CAT_NAME[cat.key] = cat.name end
 
-local view = { who = "any", cat = "all", msg = "" }
+local view = { who = "any", msg = "" }
 local parts = {}
+local Tab = {}
+ns.AdvisorTab = Tab
 
 local function WhoChar()
     return view.who ~= "any" and State.CharById(view.who) or nil
@@ -69,41 +71,18 @@ local function NewRow(frame)
     return row
 end
 
-local function Build(frame)
-    parts.section = Kit.Card(frame, L.SUB_ADVISOR)
-    parts.intro = W.Text(frame, "note")
-    parts.intro:SetText(L.ADVISOR_INTRO)
-    parts.whoLabel = W.Text(frame, "label")
-    parts.whoLabel:SetText(L.WHO)
-    parts.who = W.Dropdown(frame,
-        function()
-            local list = { { value = "any", text = L.ANY_CHARACTER } }
-            for _, char in ipairs(State.Get().chars) do
-                if not char.noLegacy then list[#list + 1] = { value = char.id, text = Pages.FullName(char) .. " · " .. char.cls } end
-            end
-            return list
-        end,
-        function() return view.who end,
-        function(value) view.who, view.msg = value, ""; Pages.Changed("advisor") end)
-    parts.whatLabel = W.Text(frame, "label")
-    parts.whatLabel:SetText(L.WHAT)
-    parts.cats = {}
-    for i, cat in ipairs(CATEGORIES) do
-        parts.cats[i] = W.Button(frame, cat[2], function() view.cat, view.msg = cat[1], ""; Pages.Changed("advisor") end)
-        parts.cats[i].key = cat[1]
-    end
+function Tab.Build(frame)
+    parts.who = Parts.SectionTabs(frame, function(key) view.who, view.msg = key, ""; Pages.Changed("advisor") end)
     parts.tally = {}
     for i = 1, #Master.EFFORT_TAGS + 1 do
         local tag = Master.EFFORT_TAGS[i]
-        local box = { card = Kit.Card(frame), accent = frame:CreateTexture(nil, "BORDER", nil, 3),
-            label = W.Text(frame, "label"), value = W.Text(frame, "heading"), sub = W.Text(frame, "small") }
-        local hex = tag and Kit.EFFORT_COLORS[tag[1]] or "ffd100"
-        box.accent:SetColorTexture(tonumber(hex:sub(1, 2), 16) / 255, tonumber(hex:sub(3, 4), 16) / 255, tonumber(hex:sub(5, 6), 16) / 255, .9)
+        local box = { box = Parts.Box(frame, "box"), label = W.Text(frame, "label"), value = W.Text(frame, "heading"), sub = W.Text(frame, "small") }
+        box.box:SetAccent(Parts.RGB(tag and Kit.EFFORT_COLORS[tag[1]] or "ffd100"))
         parts.tally[i] = box
     end
     parts.msg = W.Text(frame, "body")
-    parts.planned = Kit.Card(frame, L.IN_YOUR_PLAN)
-    parts.open = Kit.Card(frame, L.NOT_IN_PLAN)
+    parts.plannedHead = Parts.SectionHead(frame)
+    parts.openHead = Parts.SectionHead(frame)
     parts.next = W.Text(frame, "body")
     parts.empty = W.Text(frame, "note")
     parts.plannedRows = Kit.Pool(function() return NewRow(frame) end)
@@ -122,20 +101,32 @@ local function FillRow(row, s, marked)
     end
 end
 
-local function Refresh()
+-- How many suggestions in `cat` aren't planned yet, for the tab's count.
+function Tab.Count(state, account, cat)
+    local n = 0
+    for _, s in ipairs(Advisor.Suggestions(state, account, "any", cat)) do
+        if s.status == "none" then n = n + 1 end
+    end
+    return n
+end
+
+function Tab.Refresh(cat)
     local state = State.Get()
     local whoChar = WhoChar()
     if view.who ~= "any" and (not whoChar or whoChar.noLegacy) then view.who = "any" end
     local account = Pages.Account()
-    local counts = Advisor.Counts(state, account, view.who)
-    if view.cat ~= "all" and not counts[view.cat] then view.cat = "all" end
-    for _, button in ipairs(parts.cats) do
-        button.offered = button.key == "all" or counts[button.key] ~= nil
-        W.SelectSubTab(button, button.key == view.cat)
-    end
-    parts.who:Update()
 
-    local v = Advisor.View(state, account, view.who, view.cat)
+    local tabs = { { key = "any", label = L.EVERYONE, count = Tab.Count(state, account, cat), color = "ffd100" } }
+    for _, char in ipairs(state.chars) do
+        if not char.noLegacy then
+            local n = 0
+            for _, s in ipairs(Advisor.Suggestions(state, account, char.id, cat)) do if s.status == "none" then n = n + 1 end end
+            tabs[#tabs + 1] = { key = char.id, label = char.name, count = n, color = { Kit.ClassRGB(char.cls) } }
+        end
+    end
+    parts.who:Set(tabs, view.who)
+
+    local v = Advisor.View(state, account, view.who, cat)
     parts.view = v
     for i, tag in ipairs(Master.EFFORT_TAGS) do
         local t, box = v.tally[tag[1]], parts.tally[i]
@@ -153,8 +144,8 @@ local function Refresh()
     parts.plannedRows:HideFrom(#v.planned + 1)
     for i, s in ipairs(v.open) do FillRow(parts.openRows:Get(i), s, i <= v.gap) end
     parts.openRows:HideFrom(#v.open + 1)
-    parts.planned:SetNote(#v.planned == 1 and L.ONE_CHALLENGE or L.N_CHALLENGES:format(#v.planned))
-    parts.open:SetNote(#v.open == 1 and L.ONE_CHALLENGE or L.N_CHALLENGES:format(#v.open))
+    parts.plannedHead:Set(L.IN_YOUR_PLAN, #v.planned)
+    parts.openHead:Set(L.NOT_IN_PLAN, #v.open)
     if v.next and #v.open > 0 then
         local reach = math.min(v.gap, #v.open)
         parts.next:SetText(L.NEXT_REWARD:format(v.gap, v.gap == 1 and L.POINT or L.POINTS, v.next[2], v.next[1],
@@ -221,73 +212,50 @@ local function LayoutRows(column, pool, count, width)
     end
 end
 
-local function LayoutPage(frame, width)
-    local inner = width - 16
+-- Lays the tab out in the card's column.
+function Tab.Layout(column, inside)
     local v = parts.view
-    local column = Layout.Column(frame, 8, 8)
-    local inside = column:BeginCard(parts.section, inner)
-    column:Add(parts.intro, W.Wrap(parts.intro, inside))
+    column.y = column.y + parts.who:Layout(column.left, column.y, inside)
+    column.first = false
 
-    column:Add(parts.whoLabel, Style.Line("label"), 12)
-    column:Add(parts.who, Style.Line("button") + 8, 2)
-    parts.who:SetWidth(math.min(300, inside))
-    column:Add(parts.whatLabel, Style.Line("label"), 10)
-    local x, y = 0, column.y + 2
-    for _, button in ipairs(parts.cats) do
-        if button.offered then
-            W.FitButton(button, 60)
-            if x > 0 and x + button:GetWidth() > inside then x, y = 0, y + button:GetHeight() + 4 end
-            button:ClearAllPoints()
-            button:SetPoint("TOPLEFT", frame, "TOPLEFT", column.left + x, -y)
-            button:Show()
-            x = x + button:GetWidth() + 4
-        else
-            button:Hide()
-        end
-    end
-    column.y = y + Style.Line("button") + 8
-
-    -- The tally: a small card per effort tag and one for the total, in a row.
+    -- The tally: a small box per effort tag and one for the total, in a row.
     local boxWidth = math.floor((inside - (#parts.tally - 1) * 8) / #parts.tally)
-    local top, tallest = column.y + 14, 0
+    local top, tallest = column.y + 12, 0
     for _, box in ipairs(parts.tally) do
         tallest = math.max(tallest, W.Wrap(box.label, boxWidth - 16) + W.Wrap(box.value, boxWidth - 16) + W.Wrap(box.sub, boxWidth - 16) + 4)
     end
     tallest = tallest + 18
+    local frame = column.parent
     for i, box in ipairs(parts.tally) do
         local bx = column.left + (i - 1) * (boxWidth + 8)
-        box.card:Place(bx, top, boxWidth, tallest)
-        box.accent:ClearAllPoints()
-        box.accent:SetPoint("TOPLEFT", frame, "TOPLEFT", bx + 1, -(top + 1))
-        box.accent:SetSize(boxWidth - 2, 2)
+        box.box:Place(bx, top, boxWidth, tallest)
         box.label:ClearAllPoints()
         box.label:SetPoint("TOPLEFT", frame, "TOPLEFT", bx + 8, -(top + 9))
+        box.label:Show()
         box.value:ClearAllPoints()
         box.value:SetPoint("TOPLEFT", box.label, "BOTTOMLEFT", 0, -2)
+        box.value:Show()
         box.sub:ClearAllPoints()
         box.sub:SetPoint("TOPLEFT", box.value, "BOTTOMLEFT", 0, -2)
+        box.sub:Show()
     end
     column.y = top + tallest
     if parts.msg:GetText() ~= "" then column:Add(parts.msg, W.Wrap(parts.msg, inside), 10) else parts.msg:Hide() end
-    column:EndCard(parts.section)
 
     if #v.planned > 0 then
-        inside = column:BeginCard(parts.planned, inner)
+        column.y = column.y + 14
+        column.y = column.y + parts.plannedHead:Layout(column.left, column.y, inside)
         LayoutRows(column, parts.plannedRows, #v.planned, inside)
-        column:EndCard(parts.planned)
     else
-        parts.planned:Hide()
+        parts.plannedHead:Hide()
     end
-    inside = column:BeginCard(parts.open, inner)
-    if parts.next:GetText() ~= "" then column:Add(parts.next, W.Wrap(parts.next, inside)) else parts.next:Hide() end
+    column.y = column.y + 14
+    column.y = column.y + parts.openHead:Layout(column.left, column.y, inside)
+    if parts.next:GetText() ~= "" then column:Add(parts.next, W.Wrap(parts.next, inside), 6) else parts.next:Hide() end
     if #v.open > 0 then
         parts.empty:Hide()
         LayoutRows(column, parts.openRows, #v.open, inside)
     else
         column:Add(parts.empty, W.Wrap(parts.empty, inside), 6)
     end
-    column:EndCard(parts.open)
-    return column.y + 8
 end
-
-ns.Window.AddPage("legacy/advisor", { Build = Build, Refresh = Refresh, Layout = LayoutPage })

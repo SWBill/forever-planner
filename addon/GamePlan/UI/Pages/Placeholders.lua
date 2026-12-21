@@ -24,7 +24,7 @@ local function Placeholder(title)
 end
 
 for _, spec in ipairs({
-    { "gear/planner", L.SUB_GEAR_PLANNER }, { "gear/shopping", L.SUB_SHOPPING }, { "sync", L.TAB_SYNC },
+    { "sync", L.TAB_SYNC },
 }) do
     if not ns.Window.HasPage(spec[1]) then ns.Window.AddPage(spec[1], Placeholder(spec[2])) end
 end

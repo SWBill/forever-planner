@@ -56,13 +56,21 @@ function Kit.ClassIcon(cls, size)
         math.floor(t[1] * 256), math.floor(t[2] * 256), math.floor(t[3] * 256), math.floor(t[4] * 256))
 end
 
--- Race icons are atlases named after the race, lower case and without spaces (as AltStable found
--- on Forever, Skyborne included); Undead's is "undead".
-function Kit.RaceIcon(race, size)
-    if not race or race == "" then return "" end
+-- A texture as inline text, square, at the text's height.
+function Kit.Icon(texture, size)
     size = size or Style.Line("body") - 2
-    return ("|A:raceicon-%s-male:%d:%d|a" .. Kit.NBSP):format((race:lower():gsub("[^a-z]", "")), size, size)
+    return ("|T%s:%d:%d:0:0:64:64:5:59:5:59|t" .. Kit.NBSP):format(texture, size, size)
 end
+
+-- Each profession's icon.
+Kit.PROF_ICON = {
+    Alchemy = "Interface\\Icons\\Trade_Alchemy", Blacksmithing = "Interface\\Icons\\Trade_BlackSmithing",
+    Enchanting = "Interface\\Icons\\Trade_Engraving", Engineering = "Interface\\Icons\\Trade_Engineering",
+    Leatherworking = "Interface\\Icons\\INV_Misc_ArmorKit_17", Tailoring = "Interface\\Icons\\Trade_Tailoring",
+    Herbalism = "Interface\\Icons\\Trade_Herbalism", Mining = "Interface\\Icons\\Trade_Mining",
+    Skinning = "Interface\\Icons\\INV_Misc_Pelt_Wolf_01", ["First Aid"] = "Interface\\Icons\\Spell_Holy_SealOfSacrifice",
+    Fishing = "Interface\\Icons\\Trade_Fishing", Cooking = "Interface\\Icons\\INV_Misc_Food_15",
+}
 
 -- Pools ------------------------------------------------------------------------------------------
 
@@ -103,10 +111,20 @@ end
 -- `tooltip(GameTooltip)` fills a tooltip when the row is pointed at. table:Layout(width) returns
 -- the height used.
 -- onDrag(from, to), if given, lets the player drag rows to reorder them.
-function Kit.Table(parent, columns, onClick, onDrag)
-    local tbl = { columns = columns, rows = {} }
+-- opts.maxRows: show at most that many rows, with a scroll bar of the table's own; the mouse
+-- wheel scrolls it, and dragging a row to its top or bottom edge scrolls it too.
+function Kit.Table(parent, columns, onClick, onDrag, opts)
+    local tbl = { columns = columns, rows = {}, offset = 0, maxRows = opts and opts.maxRows }
     local frame = CreateFrame("Frame", nil, parent)
     tbl.frame = frame
+    if tbl.maxRows then
+        tbl.track = frame:CreateTexture(nil, "BORDER")
+        tbl.track:SetColorTexture(0, 0, 0, .45)
+        tbl.thumb = frame:CreateTexture(nil, "ARTWORK")
+        tbl.thumb:SetColorTexture(.55, .45, .27, .9)
+        frame:EnableMouseWheel(true)
+        frame:SetScript("OnMouseWheel", function(_, delta) tbl:Scroll(-delta) end)
+    end
 
     tbl.headers = {}
     for i, column in ipairs(columns) do
@@ -160,8 +178,23 @@ function Kit.Table(parent, columns, onClick, onDrag)
         return row
     end)
 
+    -- Moves the visible rows by `by` (a scrolling table), staying in range.
+    function tbl:Scroll(by)
+        local most = math.max(0, #self.rows - (self.maxRows or #self.rows))
+        local offset = math.max(0, math.min(most, self.offset + by))
+        if offset == self.offset then return false end
+        self.offset = offset
+        if self.width then self:Layout(self.width) end
+        return true
+    end
+    -- How many rows are out of sight (a scrolling table).
+    function tbl:Hidden()
+        return self.maxRows and math.max(0, #self.rows - self.maxRows) or 0
+    end
+
     function tbl:SetRows(rows)
         self.rows = rows
+        self.offset = math.min(self.offset, math.max(0, #rows - (self.maxRows or #rows)))
         for i, spec in ipairs(rows) do
             local row = self.pool:Get(i)
             row.index = i
@@ -186,6 +219,9 @@ function Kit.Table(parent, columns, onClick, onDrag)
 
     -- Column widths from what's in them; wrap columns shrink (not below their min) to fit.
     function tbl:Layout(width)
+        self.width = width
+        local scrolling = self:Hidden() > 0
+        if scrolling then width = width - 14 end
         local gap = 12
         local widths, total = {}, 0
         for c, column in ipairs(columns) do
@@ -232,8 +268,15 @@ function Kit.Table(parent, columns, onClick, onDrag)
         self.rule:SetPoint("TOPLEFT", frame, "TOPLEFT", 0, -y)
         self.rule:SetSize(width, 1)
         y = y + 3
+        local headerHeight = y
+        local first, last = 1, #self.rows
+        if self.maxRows then first, last = self.offset + 1, math.min(#self.rows, self.offset + self.maxRows) end
         for i, spec in ipairs(self.rows) do
             local row = self.pool.items[i]
+            row:SetShown(i >= first and i <= last)
+        end
+        for i = first, last do
+            local spec, row = self.rows[i], self.pool.items[i]
             local height
             if spec.group then
                 row.group:ClearAllPoints()
@@ -255,7 +298,23 @@ function Kit.Table(parent, columns, onClick, onDrag)
             row:SetSize(width, height)
             y = y + height
         end
-        frame:SetSize(width, y)
+        if self.track then
+            self.track:SetShown(scrolling)
+            self.thumb:SetShown(scrolling)
+            if scrolling then
+                local trackHeight = y - headerHeight
+                self.track:ClearAllPoints()
+                self.track:SetPoint("TOPLEFT", frame, "TOPLEFT", width + 6, -headerHeight)
+                self.track:SetSize(8, trackHeight)
+                local thumbHeight = math.max(12, math.floor(trackHeight * self.maxRows / #self.rows))
+                local most = #self.rows - self.maxRows
+                self.thumb:ClearAllPoints()
+                self.thumb:SetPoint("TOPLEFT", frame, "TOPLEFT", width + 7,
+                    -(headerHeight + math.floor((trackHeight - thumbHeight) * self.offset / most)))
+                self.thumb:SetSize(6, thumbHeight)
+            end
+        end
+        frame:SetSize(self.width, y)
         return y
     end
 
@@ -273,7 +332,18 @@ function Kit.Table(parent, columns, onClick, onDrag)
 
     function tbl:StartDrag(index)
         self.dragFrom = index
+        local nextStep = 0
         frame:SetScript("OnUpdate", function()
+            -- Near the top or bottom edge of a scrolling table, it scrolls.
+            if self:Hidden() > 0 and GetTime() >= nextStep then
+                local _, cursorY = GetCursorPosition()
+                local top, bottom = frame:GetTop(), frame:GetBottom()
+                if top and bottom then
+                    local y = cursorY / frame:GetEffectiveScale()
+                    local step = (y > top - Style.Line("label") - 8) and -1 or (y < bottom + 8) and 1 or 0
+                    if step ~= 0 and self:Scroll(step) then nextStep = GetTime() + .15 end
+                end
+            end
             local over, upper = self:RowAtCursor()
             local to = Target(index, over, upper)
             local row = self.pool.items[to]
@@ -305,7 +375,7 @@ function Kit.Table(parent, columns, onClick, onDrag)
         for i = 1, #self.rows do
             local row = self.pool.items[i]
             local top, bottom = row:GetTop(), row:GetBottom()
-            if top and bottom then
+            if top and bottom and row:IsShown() then
                 local y = cursorY / row:GetEffectiveScale()
                 if y <= top and y >= bottom then return i, y > (top + bottom) / 2 end
             end
@@ -341,6 +411,19 @@ function Kit.Track(parent)
     edges[2]:SetPoint("BOTTOMLEFT", -1, -1); edges[2]:SetPoint("BOTTOMRIGHT", 1, -1); edges[2]:SetHeight(1)
     edges[3]:SetPoint("TOPLEFT", -1, 1); edges[3]:SetPoint("BOTTOMLEFT", -1, -1); edges[3]:SetWidth(1)
     edges[4]:SetPoint("TOPRIGHT", 1, 1); edges[4]:SetPoint("BOTTOMRIGHT", 1, -1); edges[4]:SetWidth(1)
+    local goal = frame:CreateTexture(nil, "OVERLAY", nil, 1)
+    goal:SetColorTexture(.43, .71, 1, 1)
+    goal:Hide()
+    -- Faint unlabelled lines (a profession's 150 and 225), set with SetTicks.
+    local ticks = Kit.Pool(function()
+        local t = frame:CreateTexture(nil, "OVERLAY", nil, -2)
+        t:SetColorTexture(1, 1, 1, .22)
+        return t
+    end)
+    track.tickList = {}
+    function track:SetTicks(list) self.tickList = list or {} end
+    -- The earned part's colour: green by default; gold for a skill now.
+    function track:SetFill(r, g, b) earned:SetVertexColor(r, g, b, 1) end
     track.marks = Kit.Pool(function()
         local mark = { line = frame:CreateTexture(nil, "OVERLAY"), text = W.Text(frame, "small") }
         mark.line:SetColorTexture(1, 1, 1, .5)
@@ -351,8 +434,10 @@ function Kit.Track(parent)
 
     -- marks = { { at, text, above }, ... }; a mark with `above` has its label over the bar, so two
     -- marks close together (the spending cap at 16, the first reward at 15) don't overlap.
-    function track:Set(total, earnedValue, plannedValue, marks)
-        self.total, self.earned, self.planned, self.markList = total, earnedValue, plannedValue, marks
+    -- goalValue (optional): a blue mark where the goal is (a profession's skill goal).
+    function track:Set(total, earnedValue, plannedValue, marks, goalValue)
+        self.total, self.earned, self.planned, self.markList, self.goal = total, earnedValue, plannedValue, marks or {}, goalValue
+        marks = self.markList
         for i, spec in ipairs(marks) do
             local mark = self.marks:Get(i)
             mark.text:SetText(spec[2])
@@ -361,8 +446,9 @@ function Kit.Track(parent)
         self.marks:HideFrom(#marks + 1)
     end
 
-    function track:Layout(width)
-        local barHeight = math.max(10, Style.Line("small") - 4)
+    -- height (optional): a thinner bar, for the small bars in lists and cards; it has no marks.
+    function track:Layout(width, height)
+        local barHeight = height or math.max(10, Style.Line("small") - 4)
         frame:SetSize(width, barHeight)
         local function At(value) return math.floor(width * math.min(value, self.total) / self.total) end
         earned:ClearAllPoints()
@@ -387,9 +473,24 @@ function Kit.Track(parent)
                 mark.text:SetPoint("TOP", mark.line, "BOTTOM", 0, -1)
             end
         end
+        for i, at in ipairs(self.tickList) do
+            local t = ticks:Get(i)
+            t:ClearAllPoints()
+            t:SetPoint("TOPLEFT", frame, "TOPLEFT", At(at), 0)
+            t:SetSize(1, barHeight)
+            t:Show()
+        end
+        ticks:HideFrom(#self.tickList + 1)
+        goal:SetShown(self.goal ~= nil and self.goal > 0)
+        if self.goal and self.goal > 0 then
+            goal:ClearAllPoints()
+            goal:SetPoint("TOPLEFT", frame, "TOPLEFT", math.max(0, At(self.goal) - 1), 3)
+            goal:SetSize(2, barHeight + 6)
+        end
         local above = false
         for _, spec in ipairs(self.markList) do if spec[3] then above = true end end
         self.above = above and (Style.Line("small") + 2) or 0
+        if #self.markList == 0 then return barHeight end
         return barHeight + Style.Line("small") + 4 + self.above
     end
 
@@ -518,42 +619,6 @@ function Kit.Card(parent, title)
     card:SetAccent(1, .82, 0)
     card:SetTitle(title)
     return card
-end
-
--- A small card for one number: an icon, a coloured top edge, a label, the value and a detail
--- line. stat.label, stat.value and stat.detail are the texts; stat:Place(x, y, width) returns
--- the height used.
-function Kit.Stat(parent, icon, r, g, b)
-    local stat = { card = Kit.Card(parent), label = W.Text(parent, "label"), value = W.Text(parent, "heading"), detail = W.Text(parent, "note") }
-    stat.icon = parent:CreateTexture(nil, "ARTWORK")
-    stat.icon:SetTexture(icon)
-    function stat:SetIcon(texture) self.icon:SetTexture(texture) end
-    stat.icon:SetTexCoord(.08, .92, .08, .92)
-    stat.accent = parent:CreateTexture(nil, "BORDER", nil, 3)
-    Fill(stat.accent, r, g, b, .9)
-    function stat:Measure(width)
-        local size = Style.Line("heading") * 2
-        local textWidth = width - size - 28
-        return math.max(size, W.Wrap(self.label, textWidth) + W.Wrap(self.value, textWidth) + W.Wrap(self.detail, textWidth) + 4) + 20
-    end
-    function stat:Place(x, y, width, height)
-        local size = Style.Line("heading") * 2
-        self.card:Place(x, y, width, height)
-        self.accent:ClearAllPoints()
-        self.accent:SetPoint("TOPLEFT", parent, "TOPLEFT", x + 1, -(y + 1))
-        self.accent:SetSize(width - 2, 2)
-        self.icon:ClearAllPoints()
-        self.icon:SetPoint("TOPLEFT", parent, "TOPLEFT", x + 10, -(y + 12))
-        self.icon:SetSize(size, size)
-        local tx = x + size + 18
-        self.label:ClearAllPoints()
-        self.label:SetPoint("TOPLEFT", parent, "TOPLEFT", tx, -(y + 10))
-        self.value:ClearAllPoints()
-        self.value:SetPoint("TOPLEFT", self.label, "BOTTOMLEFT", 0, -2)
-        self.detail:ClearAllPoints()
-        self.detail:SetPoint("TOPLEFT", self.value, "BOTTOMLEFT", 0, -2)
-    end
-    return stat
 end
 
 -- Effort tag colours, as on the website: Quick green to Huge red.

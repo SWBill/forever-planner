@@ -1,8 +1,9 @@
 -- Game Plan -- UI/Pages/GearForm.lua
--- The Add a piece form on the Gear planner (ADDON_DESIGN.md 8.7): an item (typed, shift-clicked
--- or dropped from the bags) or an enchant, its slot, and where it comes from, picked from lists:
--- a dungeon or raid and its boss, a quartermaster, a faction, a zone or a profession. An item in
--- the shipped list fills its own source in. The same form edits or removes a piece.
+-- The Add popup on the Gear planner (ADDON_DESIGN.md 8.7, 12 step 8d): opened from an empty
+-- socket, it takes an item (typed, shift-clicked or dropped from the bags) or an enchant, finds
+-- its slot, and where it comes from, picked from lists: a dungeon or raid and its boss, a
+-- quartermaster, a faction, a zone or a profession. An item in the shipped list fills its own
+-- source in. Right-clicking a piece edits or removes it in the same popup.
 
 local _, ns = ...
 local L, Master, W, Kit, Pages, State = ns.L, ns.Master, ns.Widgets, ns.Kit, ns.Pages, ns.State
@@ -22,7 +23,7 @@ local function Blank()
     -- 0 and "" mean nothing picked (a menu choice can't carry nil).
     return { kind = "item", idText = "", id = nil, slot = "", t = "", zone = 0, boss = "", vendor = "", faction = 0,
         quest = 0, skill = 0, spellText = "", spell = 0, keep = nil, costType = "", gold = "", cur = 0, amt = "",
-        standing = "", note = "", editing = nil, msg = "" }
+        standing = "", note = "", editing = nil, asked = nil, msg = "" }
 end
 
 local function Names() return ns.Scan.Names.Source(State.Get()) end
@@ -113,16 +114,10 @@ end
 
 -- The form -----------------------------------------------------------------------------------
 
-function Form.New(frame)
-    local f = { v = Blank() }
+-- The form on `frame` (the popup's content). onDone() closes the popup.
+function Form.New(frame, onDone)
+    local f = { v = Blank(), onDone = onDone }
     local function Changed() Pages.Changed("gearform") end
-
-    f.card = Kit.Card(frame, L.ADD_PIECE)
-    f.intro = W.Text(frame, "note")
-    f.intro:SetText(L.ADD_PIECE_INTRO)
-    f.kind = W.Seg(frame, { { "item", L.ITEM_CAP }, { "spell", L.ENCHANT_CAP } },
-        function() return f.v.kind end,
-        function(kind) f.v.kind = kind; Changed() end)
 
     -- Fills the source in from the shipped list when it knows the item, and guesses the slot.
     local function Read(text)
@@ -139,6 +134,9 @@ function Form.New(frame)
                 local taken = {}
                 for _, p in ipairs(char and char.gear.pieces or {}) do if p.k == "g" and p ~= fv.editing then taken[p.slot] = true end end
                 local slot = ok and Logic.SlotFor(equipLoc, taken)
+                -- A ring or trinket keeps the socket it was added from.
+                local asked = fv.asked or ""
+                if slot and asked:gsub(" %d$", "") == slot:gsub(" %d$", "") then slot = asked end
                 if slot then fv.slot = slot end
             end
             local shipped = ns.Locations.ITEM_SOURCES[id]
@@ -217,12 +215,20 @@ function Form.New(frame)
     f.order = { "id", "slot", "t", "instance", "boss", "vendor", "faction", "zone", "skill", "recipe",
         "costType", "gold", "cur", "amt", "standing", "note" }
 
+    f.icon = frame:CreateTexture(nil, "ARTWORK")
+    f.icon:SetTexCoord(.08, .92, .08, .92)
     f.preview = W.Text(frame, "body")
     f.msg = W.Text(frame, "body")
     f.save = W.Button(frame, L.ADD_PIECE_BUTTON, function() Form.Save(f) end)
-    f.cancel = W.Button(frame, L.CANCEL, function() f.v = Blank(); Changed() end)
+    f.cancel = W.Button(frame, L.CANCEL, function() f.onDone() end)
     f.remove = W.ConfirmButton(frame, L.REMOVE_PIECE, L.REMOVE_PIECE_CONFIRM, function() Form.Remove(f) end)
     return f
+end
+
+-- Starts a new piece for a socket: kind "item" or "spell", and its slot.
+function Form.Start(f, kind, slot)
+    f.v = Blank()
+    f.v.kind, f.v.slot, f.v.asked = kind, slot, slot
 end
 
 -- Fills the form's source from an existing source (the shipped list's, or a piece being edited).
@@ -250,9 +256,8 @@ function Form.Edit(f, piece)
     f.v = Blank()
     local fv = f.v
     fv.editing = piece
-    fv.kind, fv.id, fv.idText, fv.slot = piece.idType, piece.id, tostring(piece.id), piece.slot
+    fv.kind, fv.id, fv.idText, fv.slot, fv.asked = piece.idType, piece.id, tostring(piece.id), piece.slot, piece.slot
     Form.FillSource(f, piece.src)
-    Pages.Changed("gearform")
 end
 
 -- The source and piece the form describes, or nil and why not.
@@ -279,19 +284,20 @@ function Form.Save(f)
     if not char then return end
     local piece, why = Form.Piece(f)
     if not piece then fv.msg = why; Pages.Changed("gearform"); return end
-    local label = Text.Name(piece.idType, piece.id, Names())
-    if fv.editing then
-        local target = fv.editing
-        target.k, target.slot, target.idType, target.id, target.src = piece.k, piece.slot, piece.idType, piece.id, piece.src
-        f.v = Blank()
-        f.v.msg = L.SAVED_PIECE:format(label)
-    else
-        char.gear.pieces[#char.gear.pieces + 1] = piece
-        f.v = Blank()
-        f.v.msg = L.ADDED_PIECE:format(label, piece.slot)
+    -- A piece for a slot that already has one replaces it.
+    local pieces, target = char.gear.pieces, fv.editing
+    for i = #pieces, 1, -1 do
+        if pieces[i] ~= target and pieces[i].k == piece.k and pieces[i].slot == piece.slot then table.remove(pieces, i) end
     end
+    if target then
+        target.k, target.slot, target.idType, target.id, target.src = piece.k, piece.slot, piece.idType, piece.id, piece.src
+    else
+        pieces[#pieces + 1] = piece
+    end
+    f.v = Blank()
     local facts = Pages.Facts(char)
     if facts and facts.items then ns.FromGame.Items(char, facts.items) end
+    f.onDone()
     Pages.Changed("gear")
 end
 
@@ -302,7 +308,7 @@ function Form.Remove(f)
         if p == piece then table.remove(char.gear.pieces, i); break end
     end
     f.v = Blank()
-    f.v.msg = L.REMOVED_PIECE:format(piece.slot)
+    f.onDone()
     Pages.Changed("gear")
 end
 
@@ -329,10 +335,15 @@ function Form.WatchLinks(box)
     if type(rawget(_G, "ChatEdit_InsertLink")) == "function" then hooksecurefunc("ChatEdit_InsertLink", Take) end
 end
 
+-- The popup's title for what the form is doing.
+function Form.Title(f)
+    local fv = f.v
+    if fv.editing then return L.EDIT_PIECE:format(fv.editing.slot) end
+    return (fv.kind == "spell" and L.ADD_ENCHANT_FOR or L.ADD_PIECE_FOR):format(fv.asked or "")
+end
+
 function Form.Refresh(f)
     local fv, names = f.v, Names()
-    f.card:SetTitle(fv.editing and L.EDIT_PIECE:format(fv.editing.slot) or L.ADD_PIECE)
-    f.kind:Update()
     f.fields.id.label:SetText(fv.kind == "spell" and L.F_SPELL_ID or L.F_ITEM_ID)
     for _, key in ipairs(f.order) do
         local control = f.fields[key].control
@@ -355,46 +366,48 @@ function Form.Refresh(f)
     for key, field in pairs(f.fields) do field.shown = shown[key] or false end
 
     local piece, why = Form.Piece(f)
+    local moved = fv.asked and fv.slot ~= "" and fv.slot ~= fv.asked and Kit.Color("warn", " " .. L.GOES_IN_SLOT:format(fv.slot)) or ""
     if piece then
         f.preview:SetText(Text.Name(piece.idType, piece.id, names) .. Kit.Color("muted", " · " .. piece.slot .. " — ")
-            .. Text.Where(piece.src, names))
+            .. Text.Where(piece.src, names) .. moved)
     elseif fv.id then
-        f.preview:SetText(Text.Name(fv.kind, fv.id, names) .. Kit.Color("muted", " — " .. why))
+        f.preview:SetText(Text.Name(fv.kind, fv.id, names) .. moved .. Kit.Color("muted", " — " .. why))
     else
         f.preview:SetText(Kit.Color("muted", why))
     end
-    f.msg:SetText(fv.msg ~= "" and Kit.Color("done", fv.msg) or "")
+    f.hasIcon = fv.id ~= nil
+    if fv.id then f.icon:SetTexture(ns.Parts.IconFor(fv.kind, fv.id)) end
+    f.msg:SetText(fv.msg ~= "" and Kit.Color("warn", fv.msg) or "")
     f.save:SetText(fv.editing and L.SAVE_PIECE or L.ADD_PIECE_BUTTON)
 end
 
+-- Lays the form out in the popup's column; returns nothing (the column knows the height).
 function Form.Layout(f, column, width)
-    local inside = column:BeginCard(f.card, width)
-    column:Add(f.intro, W.Wrap(f.intro, inside))
-    local _, segHeight = f.kind:Fit()
-    column:Add(f.kind, segHeight, 8)
     local fields = {}
     for _, key in ipairs(f.order) do fields[#fields + 1] = f.fields[key] end
-    Kit.FlowFields(column, fields, inside, math.min(FIELD, inside))
-    column:Add(f.preview, W.Wrap(f.preview, inside), 10)
+    Kit.FlowFields(column, fields, width, math.min(FIELD, math.floor((width - 12) / 2)))
+    local size = ns.Style.Line("body") * 2
+    local textWidth = f.hasIcon and (width - size - 10) or width
+    local h = math.max(f.hasIcon and size or 0, W.Wrap(f.preview, textWidth))
+    column:Add(f.preview, h, 12, f.hasIcon and (size + 10) or 0)
+    f.icon:SetShown(f.hasIcon)
+    if f.hasIcon then
+        f.icon:ClearAllPoints()
+        f.icon:SetPoint("TOPRIGHT", f.preview, "TOPLEFT", -10, 0)
+        f.icon:SetSize(size, size)
+    end
+    if f.msg:GetText() ~= "" then column:Add(f.msg, W.Wrap(f.msg, width), 8) else f.msg:Hide() end
     W.FitButton(f.save, 100)
-    column:Add(f.save, f.save:GetHeight(), 8)
+    column:Add(f.save, f.save:GetHeight(), 12)
+    W.FitButton(f.cancel, 80)
+    f.cancel:ClearAllPoints()
+    f.cancel:SetPoint("LEFT", f.save, "RIGHT", 8, 0)
+    f.cancel:Show()
     local editing = f.v.editing ~= nil
-    f.cancel:SetShown(editing)
     f.remove:SetShown(editing)
     if editing then
-        W.FitButton(f.cancel, 80)
         W.FitButton(f.remove, 100)
-        f.cancel:ClearAllPoints()
-        f.cancel:SetPoint("LEFT", f.save, "RIGHT", 8, 0)
         f.remove:ClearAllPoints()
         f.remove:SetPoint("LEFT", f.cancel, "RIGHT", 8, 0)
     end
-    if f.msg:GetText() ~= "" then column:Add(f.msg, W.Wrap(f.msg, inside), 8) else f.msg:Hide() end
-    column:EndCard(f.card)
-end
-
-function Form.Hide(f)
-    f.card:Hide()
-    for _, region in ipairs({ f.intro, f.kind, f.preview, f.msg, f.save, f.cancel, f.remove }) do region:Hide() end
-    for _, field in pairs(f.fields) do field.label:Hide(); field.control:Hide() end
 end

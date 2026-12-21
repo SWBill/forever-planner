@@ -51,6 +51,7 @@ blizzardFont("GameFontDisable", 12)
 blizzardFont("GameFontNormalSmall", 10)
 blizzardFont("GameFontNormal", 12)
 blizzardFont("GameFontNormalLarge", 16)
+blizzardFont("GameFontNormalHuge", 20)
 
 -- Regions -----------------------------------------------------------------------------------------
 local Region = class()
@@ -91,6 +92,8 @@ function Region:GetParent() return self.parent end
 function Region:GetTop() return self.top end
 function Region:GetBottom() return self.bottom end
 function Region:SetParent(parent) self.parent = parent end
+-- The pointer is over nothing unless a test says so (STUB.hover = region).
+function Region:IsMouseOver() return STUB.hover == self end
 
 local Texture = class(Region)
 STUB.texturesUsed = {}
@@ -103,6 +106,8 @@ function Texture:SetGradient(orientation, from, to)
     self.gradient = { orientation, from, to }
 end
 function Texture:SetTexCoord(...) self.coords = { ... } end
+function Texture:AddMaskTexture(mask) self.mask = mask end
+function Texture:SetDesaturated(on) self.desaturated = on end
 
 local FontString = class(Region)
 function FontString:SetFontObject(font) self.font = font end
@@ -113,6 +118,8 @@ function FontString:GetText() return self.text end
 function FontString:SetJustifyH() end
 function FontString:SetTextColor(r, g, b, a) self.textColor = { r, g, b, a } end
 function FontString:SetWordWrap(on) self.wrap = on end
+function FontString:SetJustifyV(v) self.justifyV = v end
+function FontString:SetSpacing(n) self.spacing = n end
 function FontString:GetStringWidth()
     needFont(self)
     return #tostring(self.text or "") * self.font.size * .5
@@ -167,6 +174,12 @@ function Frame:SetSize(w, h)
     self.w, self.h = w, h
     if changed and self.scripts.OnSizeChanged then self.scripts.OnSizeChanged(self, w, h) end
 end
+function Frame:CreateMaskTexture()
+    local mask = self:CreateTexture()
+    mask.isMask = true
+    return mask
+end
+function Frame:EnableMouseWheel(on) self.wheel = on end
 -- scroll frames
 function Frame:SetScrollChild(c) self.scrollChild = c end
 function Frame:SetVerticalScroll(y) self.vscroll = y end
@@ -247,6 +260,7 @@ local TEMPLATES = {
     InputBoxTemplate = function() end,
     UIPanelScrollFrameTemplate = function(f) f.ScrollBar = CreateFrame("Slider", nil, f) end,
     UIPanelButtonTemplate = function(f) f.fontString = f:CreateFontString(nil, nil, "GameFontNormal") end,
+    UIPanelCloseButton = function() end,
     UICheckButtonTemplate = function(f) f.Text = f:CreateFontString(nil, nil, "GameFontNormal") end,
     OptionsSliderTemplate = function(f)
         for _, key in ipairs({ "Low", "High", "Text" }) do f[key] = f:CreateFontString(nil, nil, "GameFontHighlightSmall") end
@@ -296,7 +310,11 @@ C_Item = {
     GetItemQualityByID = function(id) return STUB.names.item[id] and 4 or nil end,
 }
 ITEM_QUALITY_COLORS = { [4] = { r = .64, g = .21, b = .93 } }
-C_Spell = { GetSpellName = function(id) return STUB.names.spell[id] end }
+C_Spell = { GetSpellName = function(id) return STUB.names.spell[id] end,
+    GetSpellTexture = function(id) return 2000000 + id end }
+C_Item.GetItemIconByID = function(id) return 1000000 + id end
+-- The empty-slot art for an equipment slot, as the game gives it.
+function GetInventorySlotInfo(name) return 1, "Interface\\PaperDoll\\" .. name end
 C_Item.GetItemInfoInstant = function(id) return id, nil, nil, STUB.names.equip and STUB.names.equip[id] end
 STUB.names.equip = {}
 
@@ -329,6 +347,7 @@ function UpdateAddOnMemoryUsage() end
 function GetAddOnMemoryUsage() return STUB.memoryKB end
 function GetTime() return STUB.time or 1000 end
 function time() return STUB.clock or 1766000000 end
+function date(format, t) return os.date(format, t) end
 function GetCursorPosition() return STUB.cursor[1], STUB.cursor[2] end
 function GetMinimapShape() return STUB.minimapShape or "ROUND" end
 function HideUIPanel(f) f:Hide() end

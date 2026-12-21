@@ -380,6 +380,16 @@ Every page was redrawn with the owner, page by page; the agreed pages are in 12,
 12. **Counts and names everywhere:** headings, cards, tabs and list entries show their counts; characters always appear in class colour.
 13. **Text that says the obvious goes.** Pages don't explain themselves in paragraphs; a short grey note under a control is enough, and only where a choice needs it.
 
+How the code keeps to these (learned building them in 0.7.0):
+
+- **One home for the look.** `UI/Parts.lua` holds every shared piece: Box (card, deep and raised fills), Badge, Divider, SideList and SideLayout, Header, CardTabs, SectionTabs, SectionHead, Tiles, Popup and Undo. A page composes them and never draws its own variant; a new look goes into Parts first.
+- **A tab's controls live on a frame of their own,** the size of the page and shown only while the tab is picked. Hiding a tab is one call, and its cards draw above the header card's box because a child frame sits over its parent.
+- **Page tabs are remembered in `ui.sub[page]`** (and `ui.sub.shopping`, `ui.sub.legacyCat` for the inner pickers), read through `Pages.Sub`. `Window.Open(tab, sub)` hands `sub` to the page's own `Open(sub)`; the window has no sub-tabs of its own.
+- **Popups belong to the page that opens them:** made on first use over the window frame, laid out by that page's Layout step while open, closed when the page is opened again.
+- **The UI reshapes, the ported logic stays the website's.** Splitting dungeons by wing, keeping ticked pieces in place and counting what's left happen after the parity-tested `Gear.ShoppingList`, in `UI/Pages/GearShop.lua`.
+- **Timed UI (Undo) checks the clock** (`GetTime`) rather than clearing itself from a timer, so the stand-in game, which runs every timer at once, sees what a player sees.
+- **No leftover words:** the wording check fails on a string nothing uses, as well as on a missing or doubled one.
+
 ### 8.1 Blizzard frames, website layout
 
 Checked 18 Dec 2026 against Forever addons that run on the 1.60 client, then confirmed in game by the owner on 19 Dec 2026 with build 0.1.0 (window, bottom tabs, sub-tabs, menus, sliders, scrolling, minimap button; no errors in BugSack). A frame counts as **confirmed** when an addon built only for Forever uses it, and as **likely** when only an addon that supports several game versions uses it, or when Blizzard's own Forever interface depends on the same system. Anything not confirmed is created with a fallback, and gets a check on the first in-game test.
@@ -388,7 +398,7 @@ Checked 18 Dec 2026 against Forever addons that run on the 1.60 client, then con
 |---|---|---|---|---|
 | Window | `PortraitFrameTemplate` | Confirmed | Alts Forever, DungeonJournal | `ButtonFrameTemplate` (Syndicator, DungeonJournal) |
 | Tabs | `PanelTabButtonTemplate`, along the bottom edge, with `PanelTemplates_SelectTab`/`DeselectTab` | Confirmed in game | TSM (merchant tab); the select functions are confirmed by OneForAll | the same tab drawn from Blizzard's `uiframe-tab` art, as Altoholic Forever does |
-| Sub-tabs | A row of `UIPanelButtonTemplate` buttons, the current one held lit (`LockHighlight`) | Confirmed | AltStable, Alts Forever and others | none needed. (`TabSystemTemplate` was dropped: TSM only uses it on retail.) |
+| Sub-tabs | A row of `UIPanelButtonTemplate` buttons, the current one held lit (`LockHighlight`). Replaced in 0.7.0 by tabs inside each page's card, drawn from plain textures (`Parts.CardTabs`) | Confirmed | AltStable, Alts Forever and others | none needed. (`TabSystemTemplate` was dropped: TSM only uses it on retail.) |
 | Buttons | `UIPanelButtonTemplate` | Confirmed | AltStable, Altoholic Forever and others | none needed |
 | Check boxes | `UICheckButtonTemplate` | Confirmed | AltStable (every module) | none needed |
 | Text boxes | `InputBoxTemplate` | Confirmed | AltStable, Altoholic Forever | none needed |
@@ -597,7 +607,15 @@ Built in sections, each tested by the owner before the next.
      - Faction and currency names come from the game, falling back to the shipped English names.
      - The website: a drop may name its boss instead of an NPC; a crafted piece may have no recipe (spell 0), which wants no recipe on the Professions page. The parity cases include both. Existing plans show identically on every page.
      - Saved data version 2 drops the old `GamePlanDB.locations`.
-     - A piece imported as a token at a vendor keeps its source when edited; tokens aren't offered for new pieces, as one needs the token's item ID.8d. **UI redesign, agreed from mockups** (to build in the next coding round):
+     - A piece imported as a token at a vendor keeps its source when edited; tokens aren't offered for new pieces, as one needs the token's item ID.
+8d. **UI redesign, agreed from mockups. Built in 0.7.0 (21 Dec 2026)** as below, with these details settled in the build:
+   - The Add popup keeps a Slot box (filled from the socket and the item, so a ring or trinket can go in either slot); an item for another slot says "(goes in Wrist)". A piece added to, or edited into, a slot that has one replaces it.
+   - Enchant sockets: Head, Shoulders, Back, Chest, Wrist, Hands, Legs, Feet, Main Hand, Off Hand, Ranged, plus any other slot an imported enchant names.
+   - Ticking enchants from the worn item is not built (still a possible extra).
+   - Wing card names read "Blackrock Spire · Upper", "Dire Maul · East"; trash reads "Stratholme (any wing)".
+   - The profile picker sits in the Account card's top right; the Data tab renames, copies, adds and deletes profiles.
+   - Characters set to Ignore professions also drop out of Recipes wanted (website too).
+   - The roster's top row: This character (with a level bar and a "Shopping list · N pieces" button), then Characters, Professions and Legacy Points cards that open their tabs.
    - **Shopping list (agreed 21 Dec 2026):** every section (Dungeons, Raids, Vendors, Reputation, Quests, Crafted, Enchants, World drops) is a heading with its totals, holding one card per stop.
      - Each piece is an item icon (quality border) with its slot above and the character's name (class colour) below, then one detail line: the price for vendors (game coin or currency icon), the standing for reputation, the required skill level for crafts and enchants. Pointing at it shows the game's tooltip; a click marks it Have (greyed, with a tick).
      - Crafted pieces show the finished item's icon; enchants show the spell's icon, drawn round to tell them from items. A craft with no recipe has no level line.
