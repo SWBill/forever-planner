@@ -267,6 +267,8 @@ end
 -- name, line (with its own colour codes), chips = { text, ... }, button = { text, onClick } or
 -- control (a frame of the page's, sized by it, put in the top right corner instead),
 -- bar = { total, earned, planned, caption } }
+local MIN_TEXT = 200      -- the narrowest the header's name and line may get beside its button
+
 function Parts.Header(parent)
     local h = { parent = parent, box = Parts.Box(parent, "box") }
     h.ring = parent:CreateTexture(nil, "ARTWORK", nil, 1)
@@ -330,7 +332,9 @@ function Parts.Header(parent)
         local buttonWidth = 0
         if spec.button then W.FitButton(self.button, 80) end
         local corner = spec.button and self.button or spec.control
-        if corner then
+        -- The corner button goes under the text when beside it would squeeze the name.
+        local under = corner and (right - tx - corner:GetWidth() - 10) < MIN_TEXT
+        if corner and not under then
             buttonWidth = corner:GetWidth() + 10
             corner:ClearAllPoints()
             corner:SetPoint("TOPRIGHT", p, "TOPLEFT", right, -(y + 10))
@@ -372,6 +376,12 @@ function Parts.Header(parent)
         else
             self.bar.frame:Hide()
             self.caption:Hide()
+        end
+        if under then
+            corner:ClearAllPoints()
+            corner:SetPoint("TOPLEFT", p, "TOPLEFT", tx, -(cy + 2))
+            corner:Show()
+            cy = cy + corner:GetHeight() + 6
         end
         return math.max(cy, y + size + 14) - y + 6
     end

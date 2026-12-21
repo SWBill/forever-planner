@@ -188,6 +188,23 @@ function T.roster_row_opens_the_character(ns)
     says("Spark")
 end
 
+function T.header_name_keeps_its_room(ns)
+    plan()
+    open(ns, "roster")
+    for _, width in ipairs({ 700, 900, 1000, 1200 }) do
+        GamePlanFrame:SetSize(width, 700)
+        STUB.RunTimers()
+        local seen = false
+        for _, fs in ipairs(STUB.strings) do
+            if fs.text == "Soul" and fs:IsVisible() and fs.w then
+                seen = true
+                yes(fs.w >= 150, "the name squeezed to " .. fs.w .. " at window width " .. width)
+            end
+        end
+        yes(seen, "the name is on the This character card")
+    end
+end
+
 function T.roster_scrolls_past_five(ns)
     plan()
     local chars = ns.State.Get().chars
