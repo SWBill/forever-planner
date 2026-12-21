@@ -585,6 +585,11 @@ Built in sections, each tested by the owner before the next.
      - Crafted pieces show the finished item's icon; enchants show the spell's icon, drawn round to tell them from items. A craft with no recipe has no level line.
      - Card subtitles: the vendor's faction and zone; who can craft or enchant (the old "who can make this" line).
      - Totals: each section heading has a gold count badge of the pieces in it (with stops and money owed on the right), each card a count badge by its name; a boss with more than one piece shows its count; a vendor card ends with its total price.
+     - Section tabs inside the Shopping list tab: **All**, then one per section with its count (Dungeons 6, Raids 1, ...), one size smaller than the character card's tabs (underlined, count badges); sections with nothing needed get no tab; the last one picked is remembered; counts follow ticks.
+     - Within each section, cards are sorted by how many pieces they cover, and the top one carries a gold "Best next stop" ribbon (only when the section has more than one card).
+     - Nothing is dimmed or hidden for level, reputation or skill: it's a planner, so requirements don't gate the list.
+     - Ticking a piece on the list puts the green tick badge on it in place, with an "Undo" bar for a few seconds; ticked pieces keep their place until the page is left, so cards don't jump about.
+     - Crafted and enchant cards list who can make them as class-coloured names with their skill ("Udder 300 / 300", "Soul Juice 205 / 300").
      - Dungeon and raid cards have a row per boss, the boss's name above its icons. Dungeons are split by wing (Dire Maul East/West/North, Lower/Upper Blackrock Spire, Scarlet Monastery, Stratholme) using the shipped boss wings; trash drops go on a "<dungeon> (any wing)" card.
    - **Roster (agreed 21 Dec 2026):**
      - Top row, every card clickable to its tab (gold border on hover, a "Tab →" hint):
