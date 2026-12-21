@@ -614,6 +614,12 @@ Built in sections, each tested by the owner before the next.
        - Enchants are ticked by hand; a possible extra: read the enchant off the worn item in that slot and tick it automatically.
        - Clicking an empty socket opens an **Add popup** over the window ("Add a piece: Hands" / "Add an enchant: Chest"): one box for an item ID or link (typed, shift-clicked or dropped from the bags; spell link or ID for enchants), then the item it found with its icon and the slot it detected (an item for another slot goes to that slot, said in the popup), then Comes from and the pick-list fields for that type (as in 8c), Add piece / Cancel. Items in the shipped list fill the source in. Right-click edit uses the same popup. The old Add a piece card goes.
      - **Shopping list tab:** the agreed icon cards (above); for one character the names under the icons are left out.
+   - **Professions (agreed 21 Dec 2026), option A as drawn:** one page, no tabs.
+     - A heading per group (Crafting, Gathering, Secondary) with a gold count badge; Crafting's heading notes "Legacy Points at 150 / 225 / 300".
+     - One card per profession in a grid: profession icon, name, and a status badge (green "N kept" / "N max", amber "None at max" / "Nobody" for secondary, red "All drop" / "Nobody" for crafts).
+     - A row per character who has it: class-coloured name (with an amber "drop" or "from 60" tag), a skill bar (gold fill for skill now from the game, a blue mark for the goal, faint lines at 150 and 225), and "205 / 300". "Nobody has it" in red when empty.
+     - Crafting cards end with "Legacy: N earned · N planned of 3".
+     - A small legend under the page: Skill now, Goal, drop.
    - Further pages to follow as they are mocked up.
 9. **Sync:** export, codes, baseline, review list, and the website changes in section 10.
 10. **Polish:** first-run help, `/gameplan help`, the in-game check list, a closed test with a few players, then the public beta.
