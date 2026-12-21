@@ -362,6 +362,24 @@ Unchanged on the website. The baseline lives inside the plan, so it travels with
 
 ## 8. User interface
 
+### 8.0 Design conventions (from the redesign mock-ups, 21 Dec 2026)
+
+Every page was redrawn with the owner, page by page; the agreed pages are in 12, step 8d. These are the rules that came out of it, for any page added later.
+
+1. **Lists of things live in a raised side list.** When a page is about one of several things (characters, Legacy categories, settings sections), the things sit in a raised panel on the left: a heading with a count, a lighter fill, brighter top and left edges, a soft dark shadow texture below right. Each entry is a small card with a coloured left edge (class colour, or gold), a name, a short second line, and a value on the right (points, pieces left, a small bar). The picked entry is lit gold. A whole-account entry ("All characters", "All categories") comes first, set apart by a line. A gold divider that fades at both ends separates the list from the right side, whose cards are a shade darker, so the list reads as the higher level. The picked thing is shared between pages that show the same kind of thing.
+2. **The picked thing gets one card, shaped like the character card.** An icon in a gold ring, the name large (class colour for a character), one coloured line under it, then chips of current values only (goals and plans go inside the tabs). A button for the most likely next step sits in the header's top right ("Gear planner · 8 to get →"). A full-size progress bar goes in the header when the thing has one.
+3. **Sub-pages are tabs nested in that card,** under the header (Blizzard's top-tab look), not buttons on the window. A tab can carry a small count. The window keeps only its bottom tabs.
+4. **Sections inside a tab use underlined section tabs:** "All" first, then one per section with a count badge, one size smaller than the card's tabs. Empty sections get no tab. The last pick is remembered. Who-pickers use the same style (Everyone, then names in class colour with counts).
+5. **Things you collect are icon tiles:** the slot or kind above, the icon with a quality border (round for spells and enchants), and one detail line below (where it comes from, a price, a skill level, a standing). Pointing shows the game's own tooltip. Owned or done gets a green tick badge on the corner and keeps full colour. Empty places are dashed sockets with a slot glyph, clicked to fill.
+6. **Groups of tiles are cards in a grid,** under section headings: the heading in gold capitals with a gold count badge and its totals on the right; each card with its name, a count badge, a short subtitle, sub-rows (a boss, a character) with their own counts, and a totals line where money is owed. Within a section, the card covering the most goes first and carries a "Best next stop" ribbon.
+7. **Progress is a bar:** green for earned or skill now, blue for planned, a blue mark for a goal, faint lines at milestones. Counts read "earned +planned / total". Status icons: green tick earned, blue clock planned, grey dash not covered.
+8. **Adding and importing happen in popups** over the window (a dim behind, a gold-edged dialog, a title saying what and where, the fields, then the action and Cancel). The page itself stays a clean view of the plan.
+9. **Actions are quick and undoable:** a click ticks in place with an Undo bar for a few seconds, a ✕ clears at once with Undo, and things don't jump about until the page is left. Only destroying a whole plan (Start fresh, deleting a profile) asks for a second click.
+10. **It's a planner, so nothing is dimmed, hidden or locked** for level, reputation or skill. Requirements show as facts in tooltips, never as gates.
+11. **Every number on a summary is a way in:** stat cards and chips open the page or tab that explains them.
+12. **Counts and names everywhere:** headings, cards, tabs and list entries show their counts; characters always appear in class colour.
+13. **Text that says the obvious goes.** Pages don't explain themselves in paragraphs; a short grey note under a control is enough, and only where a choice needs it.
+
 ### 8.1 Blizzard frames, website layout
 
 Checked 18 Dec 2026 against Forever addons that run on the 1.60 client, then confirmed in game by the owner on 19 Dec 2026 with build 0.1.0 (window, bottom tabs, sub-tabs, menus, sliders, scrolling, minimap button; no errors in BugSack). A frame counts as **confirmed** when an addon built only for Forever uses it, and as **likely** when only an addon that supports several game versions uses it, or when Blizzard's own Forever interface depends on the same system. Anything not confirmed is created with a fallback, and gets a check on the first in-game test.
@@ -398,17 +416,17 @@ The website's dark panels, rounded boxes and banner are not reproduced.
 
 ### 8.2 Navigation, same as the website
 
-| Tab | Sub-tabs |
+| Tab | Inside it (8.0: side list, card tabs, section tabs) |
 |---|---|
-| Roster | none |
-| Character | Details · Professions · Legacy |
-| Gear | Gear planner · Shopping list |
-| Professions | none |
-| Legacy Points | Overview · Legacy Advisor |
-| Account & data | none |
+| Roster | stat cards, the roster, Professions and Classes |
+| Character | character list · card tabs Details · Professions · Legacy |
+| Gear | All characters + character list · card tabs Gear planner · Shopping list (section tabs) |
+| Professions | a card per profession, grouped |
+| Legacy Points | summary · category list · card tabs Progress · Advisor (Who tabs) |
+| Account & data | one card · tabs Details · Data |
 | Sync | none (only when unlocked) |
 
-Settings opens from a button in the title bar, and from right-clicking the minimap button. The last tab and sub-tab are remembered.
+Settings opens from a button in the title bar, and from right-clicking the minimap button; it has a side list of sections. The last tab, the card tab inside each page and the section tab are remembered. Until 8d the sub-pages were buttons on the window (8.1's "Sub-tabs" row); they move into the cards.
 
 ### 8.3 Fonts and text size
 
@@ -433,7 +451,7 @@ Settings opens from a button in the title bar, and from right-clicking the minim
 
 ### 8.5 Pages
 
-Each page mirrors the website section by section. Sections that fold on the website fold here, and stay folded.
+The redesign in step 8d (section 12) replaces the layouts below; the contents stay. Before it, each page mirrored the website section by section, and sections that folded on the website folded here.
 
 - **Roster:** the character table (with drag to reorder), class and race icons, and the race and class summary.
 - **Character**, with the summary line, badges and the Ignore for Legacy Points tick:
