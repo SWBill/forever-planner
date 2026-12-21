@@ -579,7 +579,14 @@ Built in sections, each tested by the owner before the next.
      - Faction and currency names come from the game, falling back to the shipped English names.
      - The website: a drop may name its boss instead of an NPC; a crafted piece may have no recipe (spell 0), which wants no recipe on the Professions page. The parity cases include both. Existing plans show identically on every page.
      - Saved data version 2 drops the old `GamePlanDB.locations`.
-     - A piece imported as a token at a vendor keeps its source when edited; tokens aren't offered for new pieces, as one needs the token's item ID.9. **Sync:** export, codes, baseline, review list, and the website changes in section 10.
+     - A piece imported as a token at a vendor keeps its source when edited; tokens aren't offered for new pieces, as one needs the token's item ID.8d. **UI redesign, agreed from mockups** (to build in the next coding round):
+   - **Shopping list (agreed 21 Dec 2026):** every section (Dungeons, Raids, Vendors, Reputation, Quests, Crafted, Enchants, World drops) is a heading with its totals, holding one card per stop.
+     - Each piece is an item icon (quality border) with its slot above and the character's name (class colour) below, then one detail line: the price for vendors (game coin or currency icon), the standing for reputation, the required skill level for crafts and enchants. Pointing at it shows the game's tooltip; a click marks it Have (greyed, with a tick).
+     - Crafted pieces show the finished item's icon; enchants show the spell's icon, drawn round to tell them from items. A craft with no recipe has no level line.
+     - Card subtitles: the vendor's faction and zone; who can craft or enchant (the old "who can make this" line).
+     - Dungeon and raid cards have a row per boss, the boss's name above its icons. Dungeons are split by wing (Dire Maul East/West/North, Lower/Upper Blackrock Spire, Scarlet Monastery, Stratholme) using the shipped boss wings; trash drops go on a "<dungeon> (any wing)" card.
+   - Further pages to follow as they are mocked up.
+9. **Sync:** export, codes, baseline, review list, and the website changes in section 10.
 10. **Polish:** first-run help, `/gameplan help`, the in-game check list, a closed test with a few players, then the public beta.
 
 ---
