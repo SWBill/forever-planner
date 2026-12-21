@@ -74,6 +74,43 @@ local function Place()
     end
 end
 
+-- Resizing from the grip. Done by hand rather than with StartSizing, which on a window anchored
+-- by its centre, and scaled, could jump to a far larger size the moment the grip was pressed.
+-- The top left corner stays put; the size follows the pointer, inside the bounds and the screen.
+
+local sizing
+
+local function StopResize(grip)
+    if not sizing then return end
+    sizing = nil
+    grip:SetScript("OnUpdate", nil)
+    ns.db.ui.width, ns.db.ui.height = math.floor(frame:GetWidth()), math.floor(frame:GetHeight())
+    SavePosition()
+end
+
+local function FollowPointer(grip)
+    if not IsMouseButtonDown("LeftButton") then return StopResize(grip) end
+    local scale = frame:GetEffectiveScale()
+    local x, y = GetCursorPosition()
+    local screenWidth = UIParent:GetWidth() * UIParent:GetEffectiveScale() / scale
+    local width = sizing.width + x / scale - sizing.x
+    local height = sizing.height + sizing.y - y / scale
+    width = math.max(MIN_WIDTH, math.min(width, MAX_WIDTH, screenWidth - sizing.left))
+    height = math.max(MIN_HEIGHT, math.min(height, MAX_HEIGHT, sizing.top))
+    frame:SetSize(math.floor(width), math.floor(height))
+end
+
+local function StartResize(grip)
+    local scale = frame:GetEffectiveScale()
+    local left, top = frame:GetLeft(), frame:GetTop()
+    if not (left and top) then return end
+    frame:ClearAllPoints()
+    frame:SetPoint("TOPLEFT", UIParent, "BOTTOMLEFT", left, top)
+    local x, y = GetCursorPosition()
+    sizing = { x = x / scale, y = y / scale, width = frame:GetWidth(), height = frame:GetHeight(), left = left, top = top }
+    grip:SetScript("OnUpdate", FollowPointer)
+end
+
 -- Laying out the window's own parts ---------------------------------------------------------------
 
 local function PageWidth()
@@ -231,12 +268,8 @@ local function Create()
     grip:SetNormalTexture("Interface\\ChatFrame\\UI-ChatIM-SizeGrabber-Up")
     grip:SetHighlightTexture("Interface\\ChatFrame\\UI-ChatIM-SizeGrabber-Highlight")
     grip:SetPushedTexture("Interface\\ChatFrame\\UI-ChatIM-SizeGrabber-Down")
-    grip:SetScript("OnMouseDown", function() frame:StartSizing("BOTTOMRIGHT") end)
-    grip:SetScript("OnMouseUp", function()
-        frame:StopMovingOrSizing()
-        ns.db.ui.width, ns.db.ui.height = math.floor(frame:GetWidth()), math.floor(frame:GetHeight())
-        SavePosition()
-    end)
+    grip:SetScript("OnMouseDown", function(self) StartResize(self) end)
+    grip:SetScript("OnMouseUp", function(self) StopResize(self) end)
 
     inset = CreateFrame("Frame", nil, frame, "InsetFrameTemplate")
     scroll = CreateFrame("ScrollFrame", nil, inset, "UIPanelScrollFrameTemplate")

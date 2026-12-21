@@ -90,6 +90,7 @@ function Region:GetAlpha() return self.alpha or 1 end
 function Region:GetParent() return self.parent end
 -- Screen edges: unknown (nil) unless a test places the region.
 function Region:GetTop() return self.top end
+function Region:GetLeft() return self.left end
 function Region:GetBottom() return self.bottom end
 function Region:SetParent(parent) self.parent = parent end
 -- The pointer is over nothing unless a test says so (STUB.hover = region).
@@ -349,6 +350,8 @@ function GetTime() return STUB.time or 1000 end
 function time() return STUB.clock or 1766000000 end
 function date(format, t) return os.date(format, t) end
 function GetCursorPosition() return STUB.cursor[1], STUB.cursor[2] end
+-- Mouse buttons are up unless a test holds one (STUB.mouseDown = true).
+function IsMouseButtonDown() return STUB.mouseDown == true end
 function GetMinimapShape() return STUB.minimapShape or "ROUND" end
 function HideUIPanel(f) f:Hide() end
 

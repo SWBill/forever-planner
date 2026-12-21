@@ -223,6 +223,38 @@ function T.no_new_frames_on_restyle_or_resize(ns)
     eq(STUB.Count(), before, "objects created by re-layout")
 end
 
+function T.resize_grip_follows_the_pointer(ns)
+    login()
+    ns.Window.Open("roster")
+    local f = GamePlanFrame
+    f.scale = 1.25                     -- a scaled window is where the old sizing jumped
+    f.left, f.top = 100, 800
+    local grip
+    for _, b in ipairs(STUB.frames) do
+        if b.normalTexture == "Interface\\ChatFrame\\UI-ChatIM-SizeGrabber-Up" then grip = b end
+    end
+    local width, height = f:GetWidth(), f:GetHeight()
+    STUB.cursor = { 1000, 300 }
+    STUB.mouseDown = true
+    grip.scripts.OnMouseDown(grip)
+    grip.scripts.OnUpdate(grip)
+    eq(f:GetWidth(), width, "pressing the grip doesn't change the size")
+    eq(f:GetHeight(), height, "or the height")
+    STUB.cursor = { 1000 + 50 * 1.25, 300 - 40 * 1.25 }
+    grip.scripts.OnUpdate(grip)
+    eq(f:GetWidth(), width + 50, "wider by what the pointer moved")
+    eq(f:GetHeight(), height + 40, "taller by what the pointer moved")
+    STUB.cursor = { 99999, -99999 }
+    grip.scripts.OnUpdate(grip)
+    yes(f:GetWidth() <= 1920 / 1.25 - 100, "kept on the screen")
+    yes(f:GetHeight() <= 800, "kept above the bottom of the screen")
+    STUB.mouseDown = false
+    grip.scripts.OnUpdate(grip)
+    eq(grip.scripts.OnUpdate, nil, "stops when the button is let go")
+    eq(GamePlanDB.ui.width, math.floor(f:GetWidth()), "size saved")
+    eq(GamePlanDB.ui.pos.point, "TOPLEFT", "position saved by the corner that stayed put")
+end
+
 function T.resize_lays_out_once(ns)
     login()
     STUB.RunTimers()          -- the settle read after login
