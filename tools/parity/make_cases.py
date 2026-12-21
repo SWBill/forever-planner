@@ -68,7 +68,7 @@ def char(i, spells, npcs, zones):
          "levelGoal": pick([0, 25, 45, 60, 60, rng.randint(0, 60)]), "profs": [prof(), prof()],
          "firstAid": pick(["", "Levelling", "Max"]), "fishing": pick(["", "Levelling", "Max"]), "cooking": pick(["", "Levelling", "Max"]),
          "rank": pick([0, 0, 3, 7, 10, rng.randint(0, 14)]), "rankGoal": pick([0, 0, 3, 7, 10, 13, 14]),
-         "hc": maybe(0.15), "noLegacy": maybe(0.1), "t": {}, "effort": {}, "recipes": {}}
+         "hc": maybe(0.15), "noLegacy": maybe(0.1), "noProfs": maybe(0.12), "t": {}, "effort": {}, "recipes": {}}
     for _ in range(rng.randint(0, 8)):
         c["t"][pick(CHALLENGES)] = pick(["done", "plan", "plan", "ignore"])
     if maybe(0.1): c["t"]["nonsense:1"] = "plan"
@@ -131,7 +131,7 @@ suggestions.append({"S": plan(0)[0], "runs": [{"who": "any", "cat": "all"}]})
 def lone(cls, level, effort, account_effort=None):
     S, _ = plan(0)
     c = char(0, [9999], [1], [1])
-    c.update({"cls": cls, "level": level, "levelGoal": 0, "effort": effort, "t": {}, "noLegacy": False, "hc": False})
+    c.update({"cls": cls, "level": level, "levelGoal": 0, "effort": effort, "t": {}, "noLegacy": False, "noProfs": maybe(0.1), "hc": False})
     S["chars"] = [c]
     if account_effort: S["account"]["effort"] = account_effort
     return S

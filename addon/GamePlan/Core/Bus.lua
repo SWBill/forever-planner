@@ -13,6 +13,7 @@ ns.MSG = {
     WINDOW_SHOWN = "WINDOW_SHOWN",      -- the main window opened (scans refresh what it shows)
     WINDOW_HIDDEN = "WINDOW_HIDDEN",    -- the main window closed
     NAMES_CHANGED = "NAMES_CHANGED",    -- item or quest names the game was asked for have loaded
+    PROFILE_CHANGED = "PROFILE_CHANGED", -- another profile (plan) is now in use
 }
 
 local registry = ns.Util.NewRegistry()

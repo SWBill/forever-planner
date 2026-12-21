@@ -147,8 +147,9 @@ local function Suggest(state, challenge, who, chars, normal)
 
     if cat == "prof" then
         local name, target = parts[2], tonumber(parts[3])
-        local candidates = {}
-        for _, char in ipairs(chars) do
+        local candidates, profChars = {}, {}
+        for _, char in ipairs(chars) do if not char.noProfs then profChars[#profChars + 1] = char end end
+        for _, char in ipairs(profChars) do
             for i, prof in ipairs(char.profs) do
                 if prof.p == name then
                     candidates[#candidates + 1] = { c = char, from = prof.skill, slot = i - 1, after = false, has = true }
@@ -158,7 +159,7 @@ local function Suggest(state, challenge, who, chars, normal)
             end
         end
         if #candidates == 0 then
-            for _, char in ipairs(chars) do
+            for _, char in ipairs(profChars) do
                 for i, prof in ipairs(char.profs) do
                     if prof.p == "" then
                         candidates[#candidates + 1] = { c = char, from = 0, slot = i - 1, after = false, has = false }

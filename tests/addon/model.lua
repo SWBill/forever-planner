@@ -174,4 +174,71 @@ function T.no_surname_keeps_the_plans(ns)
     eq(ns.State.CharById("y").surname, "Juice", "surname kept")
 end
 
+-- Profiles ------------------------------------------------------------------------------------------
+
+function T.old_plan_becomes_the_default_profile(ns)
+    GamePlanDB = { version = 2, state = { chars = { { id = "p1", name = "Soul" } } } }
+    login()
+    eq(GamePlanDB.version, 3, "upgraded")
+    eq(GamePlanDB.state, nil, "the old place is empty")
+    eq(ns.State.ProfileName(), "Default", "in use")
+    eq(ns.State.Get().chars[1].name, "Soul", "the plan kept")
+end
+
+function T.profiles_share_what_the_game_reports(ns)
+    login()
+    local soul = ns.Characters.Arrive(SOUL)
+    ns.Facts.Set(SOUL.guid, "skills", { Tailoring = 205 })
+    ns.FromGame.Skills(soul, { Tailoring = 205 })
+    soul.levelGoal, soul.notes = 60, "main"
+    local name = ns.State.NewProfile("Alts")
+    eq(name, "Alts", "named")
+    eq(ns.State.ProfileName(), "Alts", "now in use")
+    local copy = ns.State.Get().chars[1]
+    eq(#ns.State.Get().chars, 1, "the same characters")
+    eq(copy.gp.guid, SOUL.guid, "linked to the game")
+    eq(copy.profs[1].p, "Tailoring", "with what the game knows")
+    eq(copy.notes, "", "but not the other plan's notes")
+    ns.State.UseProfile("Default")
+    eq(ns.State.Get().chars[1].notes, "main", "the first plan untouched")
+    eq(ns.State.NewProfile("Default", true), "Default 2", "a free name")
+    eq(ns.State.Get().chars[1].notes, "main", "a copy keeps the plan")
+    eq(table.concat(ns.State.ProfileNames(), ","), "Alts,Default,Default 2", "names in order")
+end
+
+function T.renaming_and_deleting_profiles(ns)
+    login()
+    eq(ns.State.DeleteProfile("Default"), false, "the last can't go")
+    ns.State.NewProfile("Second")
+    eq(ns.State.RenameProfile("Default"), false, "a taken name")
+    eq(ns.State.RenameProfile("  "), false, "an empty name")
+    eq(ns.State.RenameProfile("Main"), true, "renamed")
+    eq(ns.State.ProfileName(), "Main", "still in use")
+    eq(ns.State.DeleteProfile("Main"), true, "deleted")
+    eq(ns.State.ProfileName(), "Default", "moved to the one left")
+end
+
+function T.removing_a_character_keeps_facts_another_profile_uses(ns)
+    login()
+    local soul = ns.Characters.Arrive(SOUL)
+    ns.State.NewProfile("Other")
+    local id = ns.State.Get().chars[1].id
+    ns.Characters.Remove(id)
+    yes(ns.Facts.Peek(SOUL.guid), "kept for the Default profile")
+    ns.State.UseProfile("Default")
+    ns.Characters.Remove(soul.id)
+    eq(ns.Facts.Peek(SOUL.guid), nil, "gone once no profile has the character")
+end
+
+function T.start_fresh_refills_from_the_game(ns)
+    login()
+    local soul = ns.Characters.Arrive(SOUL)
+    soul.notes = "x"
+    ns.State.Get().account.name = "Family"
+    ns.State.StartFresh()
+    eq(ns.State.Get().account.name, "", "account cleared")
+    eq(#ns.State.Get().chars, 1, "the character comes back")
+    eq(ns.State.Get().chars[1].notes, "", "without its plan")
+end
+
 return T

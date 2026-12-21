@@ -33,7 +33,10 @@ local function Row(chars, name, isCraft)
 end
 
 -- { craft = rows, gather = rows, secondary = { key, name, max = characters, lev = characters } }
-function Professions.Coverage(chars)
+function Professions.Coverage(all)
+    -- Characters set to Ignore professions don't count.
+    local chars = {}
+    for _, char in ipairs(all) do if not char.noProfs then chars[#chars + 1] = char end end
     local out = { craft = {}, gather = {}, secondary = {} }
     for _, craft in ipairs(Master.CRAFT) do out.craft[#out.craft + 1] = Row(chars, craft[1], true) end
     for _, name in ipairs(Master.GATHER) do out.gather[#out.gather + 1] = Row(chars, name, false) end

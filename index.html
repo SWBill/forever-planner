@@ -482,7 +482,7 @@ function blankAfter(){return {p:"",skill:0,goal:300}}
 function blankProf(){return {p:"",skill:0,goal:300,drop:false,after:blankAfter()}}
 function blankChar(o){
   var c={id:uid(),name:"New character",surname:"",cls:"Warrior",race:"",spec1:"",spec2:"",hc:false,
-    faction:"",level:0,levelGoal:60,profs:[blankProf(),blankProf()],firstAid:"",fishing:"",cooking:"",rank:0,rankGoal:0,t:{},notes:"",gear:blankGear(),recipes:{},effort:{},noLegacy:false};
+    faction:"",level:0,levelGoal:60,profs:[blankProf(),blankProf()],firstAid:"",fishing:"",cooking:"",rank:0,rankGoal:0,t:{},notes:"",gear:blankGear(),recipes:{},effort:{},noLegacy:false,noProfs:false};
   if(o)for(var k in o)c[k]=o[k];return c;
 }
 function blankAccount(){return {name:"",faction:"",ruleset:"Normal",notes:"",zones:{},recipeSkill:{},currencies:{},effort:{}}}
@@ -501,7 +501,7 @@ function normChar(c){
   if(!out.name)out.name="Unnamed";
   delete out.gender;delete out.purpose;
   out.gear=normGear(c&&c.gear);
-  out.noLegacy=!!(c&&c.noLegacy);out.effort={};if(c&&c.effort&&typeof c.effort==="object")Object.keys(c.effort).forEach(function(k){if(/^[qmbh]$/.test(c.effort[k]))out.effort[k]=c.effort[k]});
+  out.noLegacy=!!(c&&c.noLegacy);out.noProfs=!!(c&&c.noProfs);out.effort={};if(c&&c.effort&&typeof c.effort==="object")Object.keys(c.effort).forEach(function(k){if(/^[qmbh]$/.test(c.effort[k]))out.effort[k]=c.effort[k]});
   out.recipes={};if(c&&c.recipes&&typeof c.recipes==="object")Object.keys(c.recipes).forEach(function(k){if(c.recipes[k]===true||c.recipes[k]===false)out.recipes[k]=c.recipes[k]});
   /* the Game Plan addon's own fields: kept and handed back untouched */
   if(c&&c.gp&&typeof c.gp==="object")out.gp=JSON.parse(JSON.stringify(c.gp));
@@ -748,7 +748,7 @@ function recipeReq(spell){return +((S.account.recipeSkill||{})[spell])||0}
 function profOf(c,skillId){var name=SKILLS[skillId];if(!name)return null;var best=null;allProfs(c).forEach(function(x){if(x.p===name&&!x.drop&&(!best||x.skill>best.skill))best=x});return best}
 function craftStatus(spell,skillId){
   var req=recipeReq(spell),known=[],could=[],low=[];
-  S.chars.forEach(function(c){var x=profOf(c,skillId);if(!x)return;
+  S.chars.forEach(function(c){var x=c.noProfs?null:profOf(c,skillId);if(!x)return;
     if(x.skill<Math.max(req,1)){low.push({c:c,x:x});return}
     var r=c.recipes[spell];if(r===true)known.push(c);else if(r!==false)could.push(c)});
   return known.length?{state:"known",who:known,low:low}:could.length?{state:"could",who:could,low:low}:{state:"none",who:[],low:low};
@@ -781,7 +781,7 @@ var COLS=["record","order","name","surname","class","race","spec_1","spec_2","ha
   "first_aid","fishing","cooking","honor_rank","honor_rank_goal"];
 var TCOL={};TOGGLE_IDS.forEach(function(id){TCOL[id]=BY_ID[id].name.toLowerCase().replace(/[^a-z0-9]+/g,"_").replace(/^_|_$/g,"")});
 var ACOLS=["notes","faction","ruleset"];
-var GCOLS=["gear_link","gear_sources","gear_have","zone_names","recipes_known","recipe_skills","currency_names","effort_ratings","ignore_legacy"];
+var GCOLS=["gear_link","gear_sources","gear_have","zone_names","recipes_known","recipe_skills","currency_names","effort_ratings","ignore_legacy","ignore_professions"];
 function csvCell(v){v=v==null?"":String(v);return /[",\n\r]/.test(v)?'"'+v.replace(/"/g,'""')+'"':v}
 function toCSV(S){
   var head=COLS.concat(TOGGLE_IDS.map(function(id){return TCOL[id]})).concat(ACOLS).concat(GCOLS);
@@ -795,7 +795,7 @@ function toCSV(S){
     r.push(c.firstAid,c.fishing,c.cooking,c.rank,c.rankGoal);
     TOGGLE_IDS.forEach(function(id){r.push(c.t[id]||"")});
     r.push(c.notes,c.race&&RACE[c.race]&&RACE[c.race].faction!=="Both"?"":c.faction,"");
-    r.push(c.gear.link,c.gear.src,c.gear.pieces.filter(function(p){return p.have}).map(function(p){return p.k+":"+p.slot}).join("|"),"",Object.keys(c.recipes).map(function(k){return k+":"+(c.recipes[k]?1:0)}).join("|"),"","",Object.keys(c.effort||{}).length?JSON.stringify(c.effort):"",c.noLegacy?"yes":"");
+    r.push(c.gear.link,c.gear.src,c.gear.pieces.filter(function(p){return p.have}).map(function(p){return p.k+":"+p.slot}).join("|"),"",Object.keys(c.recipes).map(function(k){return k+":"+(c.recipes[k]?1:0)}).join("|"),"","",Object.keys(c.effort||{}).length?JSON.stringify(c.effort):"",c.noLegacy?"yes":"",c.noProfs?"yes":"");
     rows.push(r);
   });
   return "﻿"+rows.map(function(r){return r.map(csvCell).join(",")}).join("\r\n")+"\r\n";
@@ -841,7 +841,7 @@ function fromCSV(text){
     c.rank=num(g("honor_rank"),0,14,0);c.rankGoal=num(g("honor_rank_goal"),0,14,0);
     TOGGLE_IDS.forEach(function(id){var v=g(TCOL[id]).toLowerCase();if(v==="done"||v==="plan"||v==="ignore")c.t[id]=v});
     c.gear=blankGear();c.gear.link=g("gear_link");
-    c.noLegacy=/^(y|yes|true|1|x)$/i.test(g("ignore_legacy"));c.effort={};try{var ce=g("effort_ratings");if(ce)c.effort=JSON.parse(ce)||{}}catch(e){}
+    c.noLegacy=/^(y|yes|true|1|x)$/i.test(g("ignore_legacy"));c.noProfs=/^(y|yes|true|1|x)$/i.test(g("ignore_professions"));c.effort={};try{var ce=g("effort_ratings");if(ce)c.effort=JSON.parse(ce)||{}}catch(e){}
     c.recipes={};g("recipes_known").split("|").forEach(function(x){var m=/^(\d+):([01])$/.exec(x.trim());if(m)c.recipes[m[1]]=m[2]==="1"});
     if(g("gear_sources")){try{c.gear.src=g("gear_sources");c.gear.pieces=parseSources(c.gear.src);var hv=g("gear_have").split("|");c.gear.pieces.forEach(function(p){if(hv.indexOf(p.k+":"+p.slot)>=0)p.have=true})}catch(e){warnings.push("Row "+line+": the gear plan couldn't be read, so it was skipped.")}}
     chars.push({order:num(g("order"),0,9999,9999),i:chars.length,c:c});
@@ -956,7 +956,7 @@ function renderChar(acc){
   h+='<datalist id="dl-spec">'+SPECS[c.cls].map(function(p){return '<option value="'+p+'">'}).join("")+'</datalist>';
   if(rp)h+='<p class="note warn">'+esc(rp)+'</p>';
   h+='<div class="row" style="gap:8px 24px"><label class="check"><input type="checkbox" id="f-hc" data-f="hc"'+(c.hc?' checked':'')+'> Hardcore character</label>'+
-    '<label class="check" title="For bank characters and alts that won\'t do Legacy: they earn nothing toward your total and the Legacy Advisor skips them"><input type="checkbox" id="f-nolegacy" data-f="noLegacy"'+(c.noLegacy?' checked':'')+'> Ignore for Legacy Points</label></div>';
+    '<label class="check" title="For bank characters and alts that won\'t do Legacy: they earn nothing toward your total and the Legacy Advisor skips them"><input type="checkbox" id="f-nolegacy" data-f="noLegacy"'+(c.noLegacy?' checked':'')+'> Ignore for Legacy Points</label><label class="check" title="For bank characters and alts that won\'t craft or gather: they drop out of profession coverage, recipe lists and the Legacy Advisor\'s profession suggestions"><input type="checkbox" id="f-noprofs" data-f="noProfs"'+(c.noProfs?' checked':'')+'> Ignore professions</label></div>';
   }
 
   if(cs==="profs"){
@@ -1008,6 +1008,7 @@ function contribHTML(acc,c){
 /* Who takes each profession across the account. Status: covered (one keeps it), kept (more than one;
    for gathering, any), alldrop (everyone who has it drops it at 60), nobody */
 function profCoverage(chars){
+  chars=chars.filter(function(c){return !c.noProfs});
   function who(p){var list=[];chars.forEach(function(c){allProfs(c).forEach(function(x){if(x.p===p)list.push({c:c,x:x})})});return list}
   function row(p,isCraft){var list=who(p),kept=list.filter(function(o){return !o.x.drop}).length;
     return {p:p,list:list,kept:kept,status:kept?(isCraft&&kept===1?"covered":"kept"):(list.length?"alldrop":"nobody")}}
@@ -1306,14 +1307,14 @@ function advSuggestions(acc,who,cat,ratingWho){
       return;
     }
     if(a.cat==="prof"){
-      var P=parts[1],T=+parts[2],cands=[];
-      chars.forEach(function(c){
+      var P=parts[1],T=+parts[2],cands=[],pchars=chars.filter(function(c){return !c.noProfs});
+      pchars.forEach(function(c){
         c.profs.forEach(function(x,i){
           if(x.p===P)cands.push({c:c,from:x.skill,slot:i,after:false,has:true});
           else if(x.drop&&x.after&&x.after.p===P)cands.push({c:c,from:x.after.skill,slot:i,after:true,has:true});
         });
       });
-      if(!cands.length)chars.forEach(function(c){
+      if(!cands.length)pchars.forEach(function(c){
         c.profs.forEach(function(x,i){
           if(!x.p)cands.push({c:c,from:0,slot:i,after:false,has:false});
           else if(x.drop&&(!x.after||!x.after.p))cands.push({c:c,from:0,slot:i,after:true,has:false,replaces:x.p});
@@ -1821,6 +1822,7 @@ function handleField(el,final){
     if(!final)return; /* numbers commit on change so typing isn't interrupted */
     if(f==="hc"){c.hc=el.checked}
     else if(f==="noLegacy"){c.noLegacy=el.checked}
+    else if(f==="noProfs"){c.noProfs=el.checked}
     else if(f==="cls"||f==="race"||f==="faction"||SECONDARY.some(function(s){return s[0]===f})){c[f]=el.value}
     else if(f==="level"){c.level=num(el.value,0,60,0);if(c.levelGoal<c.level)c.levelGoal=c.level}
     else if(f==="levelGoal"){c.levelGoal=num(el.value,0,60,0)}

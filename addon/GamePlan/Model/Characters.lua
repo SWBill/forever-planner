@@ -78,16 +78,48 @@ function Characters.Arrive(info)
     return char, changed
 end
 
--- Removes a character from the plan, and its snapshot with it.
+-- Whether any profile other than the one in use has a character linked to `guid`.
+local function OtherProfileHas(guid)
+    for name, plan in pairs(ns.db.profiles) do
+        if name ~= ns.db.profile then
+            for _, char in ipairs(plan.chars) do
+                if char.gp and char.gp.guid == guid then return true end
+            end
+        end
+    end
+    return false
+end
+
+-- Removes a character from the plan, and its snapshot with it unless another profile uses it.
 function Characters.Remove(id)
     local state = State.Get()
     for i, char in ipairs(state.chars) do
         if char.id == id then
             table.remove(state.chars, i)
-            if Characters.Exists(char) then Facts.Forget(char.gp.guid) end
+            if Characters.Exists(char) and not OtherProfileHas(char.gp.guid) then Facts.Forget(char.gp.guid) end
             if state.sel == id then state.sel = state.chars[1] and state.chars[1].id end
             State.Changed("characters")
             return
         end
     end
+end
+
+-- Brings the plan in use up to date with everything the game has reported, for every character
+-- ever logged in: after switching profile or starting fresh, every profile sees the same
+-- characters with what the game knows about them.
+function Characters.Replay()
+    local guids = {}
+    for guid, facts in pairs(ns.db.facts) do
+        if facts.name and facts.cls then guids[#guids + 1] = guid end
+    end
+    table.sort(guids)
+    for _, guid in ipairs(guids) do
+        local facts = ns.db.facts[guid]
+        local char = Characters.Arrive({ guid = guid, name = facts.name, surname = facts.surname or "", cls = facts.cls,
+            race = facts.race or "", faction = facts.faction or "", level = facts.level or 0 })
+        if facts.skills then ns.FromGame.Skills(char, facts.skills) end
+        if facts.items then ns.FromGame.Items(char, facts.items) end
+        for profession, known in pairs(facts.recipes or {}) do ns.FromGame.Recipes(char, known, profession) end
+    end
+    ns.FromGame.Legacy(State.Get(), ns.db.legacy.done or {})
 end

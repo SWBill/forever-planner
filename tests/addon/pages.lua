@@ -361,8 +361,10 @@ function T.account_edits_and_start_fresh(ns)
     arm("Start fresh")
     confirm("Click again to clear the plan")
     STUB.RunTimers()
-    eq(#ns.State.Get().chars, 0, "plan cleared")
-    says("Start your account plan", "the empty roster")
+    local chars = ns.State.Get().chars
+    eq(#chars, 1, "plan cleared but for the logged-in character")
+    eq(chars[1].gp.guid, UnitGUID("player"), "who comes back from the game")
+    eq(ns.State.Get().account.name, "", "account details cleared")
 end
 
 -- Gear ---------------------------------------------------------------------------------------------------------

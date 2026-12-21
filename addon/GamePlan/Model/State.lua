@@ -69,7 +69,7 @@ function State.BlankChar()
         spec1 = "", spec2 = "", hc = false, faction = "", level = 0, levelGoal = 60,
         profs = { BlankProf(), BlankProf() }, firstAid = "", fishing = "", cooking = "",
         rank = 0, rankGoal = 0, t = {}, notes = "", gear = BlankGear(), recipes = {}, effort = {},
-        noLegacy = false }
+        noLegacy = false, noProfs = false }
 end
 
 -- blankAccount()
@@ -144,6 +144,7 @@ function State.NormChar(char)
     if out.name == "" then out.name = "Unnamed" end
     out.gear = NormGear(char.gear)
     out.noLegacy = Truthy(char.noLegacy)
+    out.noProfs = Truthy(char.noProfs)
     out.effort = {}
     if type(char.effort) == "table" then
         for key, tag in pairs(char.effort) do
@@ -179,14 +180,15 @@ function State.Normalize(data)
         sel = selected or (chars[1] and chars[1].id) }
 end
 
--- The plan kept in saved data -----------------------------------------------------------------------
+-- The plan kept in saved data: profiles ------------------------------------------------------------
 
+-- The plan in use. Every profile is a whole plan; what the game reports (facts) is shared.
 function State.Get()
-    return ns.db.state
+    return ns.db.profiles[ns.db.profile]
 end
 
 function State.CharById(id)
-    for _, char in ipairs(ns.db.state.chars) do
+    for _, char in ipairs(State.Get().chars) do
         if char.id == id then return char end
     end
 end
@@ -196,6 +198,82 @@ function State.Changed(what)
     ns.Bus.Fire(ns.MSG.STATE_CHANGED, what)
 end
 
+function State.ProfileName()
+    return ns.db.profile
+end
+
+-- Profile names in name order.
+function State.ProfileNames()
+    local names = {}
+    for name in pairs(ns.db.profiles) do names[#names + 1] = name end
+    ns.Util.StableSort(names, function(a, b) return ns.Util.CompareText(a, b) < 0 end)
+    return names
+end
+
+-- A profile name that isn't taken: `base`, or "base 2", "base 3" ...
+function State.FreeProfileName(base)
+    local name, n = base, 1
+    while ns.db.profiles[name] do n = n + 1; name = base .. " " .. n end
+    return name
+end
+
+local function Switched()
+    ns.Characters.Replay()
+    ns.Bus.Fire(ns.MSG.PROFILE_CHANGED)
+    State.Changed("profile")
+end
+
+function State.UseProfile(name)
+    if not ns.db.profiles[name] or name == ns.db.profile then return end
+    ns.db.profile = name
+    Switched()
+end
+
+-- A new profile, blank or a copy of the one in use, which then comes into use.
+function State.NewProfile(name, copy)
+    name = State.FreeProfileName(name)
+    ns.db.profiles[name] = copy and ns.Util.Copy(State.Get()) or State.Fresh()
+    ns.db.profile = name
+    Switched()
+    return name
+end
+
+-- Renames the profile in use; false if the name is empty or taken.
+function State.RenameProfile(name)
+    name = strtrim(name or "")
+    if name == "" or ns.db.profiles[name] then return false end
+    ns.db.profiles[name], ns.db.profiles[ns.db.profile] = State.Get(), nil
+    ns.db.profile = name
+    ns.Bus.Fire(ns.MSG.PROFILE_CHANGED)
+    return true
+end
+
+-- Deletes a profile; the last one can't be. Deleting the one in use moves to the first left.
+function State.DeleteProfile(name)
+    if not ns.db.profiles[name] or #State.ProfileNames() < 2 then return false end
+    ns.db.profiles[name] = nil
+    if name == ns.db.profile then
+        ns.db.profile = State.ProfileNames()[1]
+        Switched()
+    else
+        ns.Bus.Fire(ns.MSG.PROFILE_CHANGED)
+    end
+    return true
+end
+
+-- Start fresh: the profile in use is emptied, then refilled with what the game knows.
+function State.StartFresh()
+    ns.db.profiles[ns.db.profile] = State.Fresh()
+    Switched()
+end
+
 ns.Bus.On("State", ns.MSG.READY, function()
-    ns.db.state = State.Normalize(ns.db.state) or State.Fresh()
+    local profiles = type(ns.db.profiles) == "table" and ns.db.profiles or {}
+    for name, plan in pairs(profiles) do
+        if type(name) ~= "string" then profiles[name] = nil
+        else profiles[name] = State.Normalize(plan) or State.Fresh() end
+    end
+    if next(profiles) == nil then profiles.Default = State.Fresh() end
+    ns.db.profiles = profiles
+    if not profiles[ns.db.profile] then ns.db.profile = State.ProfileNames()[1] end
 end)

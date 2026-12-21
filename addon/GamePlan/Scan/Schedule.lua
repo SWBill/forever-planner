@@ -162,6 +162,16 @@ local function WatchAchievements()
     end)
 end
 
+-- Another profile is in use: the logged-in character's entry is that profile's.
+Bus.On("Schedule", MSG.PROFILE_CHANGED, function()
+    if not me then return end
+    local guid = me.gp.guid
+    me = nil
+    for _, char in ipairs(State.Get().chars) do
+        if char.gp and char.gp.guid == guid then me = char end
+    end
+end)
+
 Bus.On("Schedule", MSG.WINDOW_SHOWN, function()
     if me then WhenCalm("all", ReadAll) end
 end)

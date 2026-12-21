@@ -20,6 +20,14 @@ function Util.Fill(target, defaults)
     return target
 end
 
+-- A deep copy of a table of plain values (a plan, for copying a profile).
+function Util.Copy(value)
+    if type(value) ~= "table" then return value end
+    local out = {}
+    for k, v in pairs(value) do out[k] = Util.Copy(v) end
+    return out
+end
+
 -- A set of handlers grouped by key (an event or a message) and owner (the module that added
 -- them). Owners can drop one handler or all of theirs at once. Handlers may be added or removed
 -- while a key is being delivered: additions wait for the next delivery, removals take effect at

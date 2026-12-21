@@ -4,7 +4,7 @@
 
 local addonName, ns = ...
 
-local DB_VERSION = 2
+local DB_VERSION = 3
 
 ns.DEFAULT_MINIMAP_ANGLE = 225
 
@@ -24,13 +24,20 @@ local DEFAULTS = {
     -- the account's Legacy challenges (Scan/Legacy.lua): achievement ID -> our challenge ID (or
     -- false if unmatched), the game build they were found in, completed challenges, points
     legacy = { ids = {}, unmatched = {}, done = {} },
-    -- state, the plan, is set up by Model/State.lua once the saved data is loaded
+    -- profiles: name -> plan, and profile: the one in use; set up by Model/State.lua once the
+    -- saved data is loaded
 }
 
 -- UPGRADES[n] turns version n-1 data into version n.
 local UPGRADES = {
     -- 2: places are picked from the shipped lists now, so typed-in locations aren't kept.
     [2] = function(db) db.locations = nil end,
+    -- 3: the plan becomes the "Default" profile; more can be made (ADDON_DESIGN.md 8d).
+    [3] = function(db)
+        db.profiles = { Default = db.state }
+        db.profile = "Default"
+        db.state = nil
+    end,
 }
 
 local function Load()

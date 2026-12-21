@@ -159,7 +159,7 @@ function Gear.CraftStatus(state, spell, skillId)
     local required = tonumber((state.account.recipeSkill or {})[tostring(spell)]) or 0
     local known, could, low = {}, {}, {}
     for _, char in ipairs(state.chars) do
-        local prof = Gear.ProfOf(char, skillId)
+        local prof = not char.noProfs and Gear.ProfOf(char, skillId)
         if prof then
             if prof.skill < math.max(required, 1) then
                 low[#low + 1] = { c = char, x = prof }
