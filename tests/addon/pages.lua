@@ -271,6 +271,28 @@ function T.ignore_professions_on_details(ns)
     yes(not shown():find("Soul|r", 1, true), "Soul left out of coverage")
 end
 
+function T.reputation_tab_shows_each_faction(ns)
+    plan()
+    G.reps = {
+        { factionID = 67, name = "Horde", isHeader = true },
+        { factionID = 76, name = "Orgrimmar", currentStanding = 9500 },
+        { factionID = 530, name = "Darkspear Trolls", currentStanding = 42999 },
+    }
+    STUB.Fire("UPDATE_FACTION")
+    STUB.RunTimers()
+    ns.State.Get().sel = "a"
+    open(ns, "character", "reputation")
+    says("Horde", "the game's heading")
+    says("Orgrimmar")
+    says("Honored", "the standing")
+    says("500|cff8c8c8c / 12000", "how far into it")
+    says("Exalted")
+    says("1 exalted", "the heading's note")
+    ns.State.Get().sel = "b"
+    open(ns, "character", "reputation")
+    says("Log in on this character to read its reputations.", "a character the game hasn't shown yet")
+end
+
 function T.character_header_and_gear_button(ns)
     plan()
     open(ns, "character", "details")

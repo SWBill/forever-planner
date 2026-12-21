@@ -412,7 +412,24 @@ STUB.game = {
     renown = 0, maxPoints = 65, build = "70959",
     combat = false,
     trade = nil,                -- { profession, recipes = { [id] = learned }, linked, guild, npc }
+    reps = {},                  -- the Reputation window's list: { factionID, name, currentStanding,
+                                -- isHeader, isChild, isHeaderWithRep }
+    folded = {},                -- factionID -> { name, currentStanding }: under a folded heading,
+                                -- so only answered by ID
 }
+
+-- The Reputation window's list, and factions by ID (folded ones too; nil for one the character
+-- can't have).
+C_Reputation = {
+    GetNumFactions = function() return #STUB.game.reps end,
+    GetFactionDataByIndex = function(i) return STUB.game.reps[i] end,
+    GetFactionDataByID = function(id)
+        for _, data in ipairs(STUB.game.reps) do if data.factionID == id then return data end end
+        local folded = STUB.game.folded[id]
+        if folded then return { factionID = id, name = folded.name, currentStanding = folded.currentStanding } end
+    end,
+}
+FACTION_INACTIVE = "Inactive"
 
 function strupper(s) return s:upper() end
 Enum = { BagIndex = { Backpack = 0, Bag_1 = 1, Bag_2 = 2, Bag_3 = 3, Bag_4 = 4, ReagentBag = 5,

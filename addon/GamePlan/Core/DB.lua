@@ -24,6 +24,9 @@ local DEFAULTS = {
     -- the account's Legacy challenges (Scan/Legacy.lua): achievement ID -> our challenge ID (or
     -- false if unmatched), the game build they were found in, completed challenges, points
     legacy = { ids = {}, unmatched = {}, done = {} },
+    -- the game's factions (Scan/Reputation.lua): faction ID -> its name, the heading it's listed
+    -- under, its place in the list; heading ID -> its place among the headings
+    factions = { names = {}, group = {}, place = {}, heading = {} },
     -- profiles: name -> plan, and profile: the one in use; set up by Model/State.lua once the
     -- saved data is loaded
 }

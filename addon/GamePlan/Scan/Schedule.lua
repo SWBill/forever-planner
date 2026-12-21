@@ -71,6 +71,13 @@ local function ReadBank()
     return FromGame.Items(me, facts.items)
 end
 
+-- Reputations are facts only: nothing in the plan follows from them.
+local function ReadReputation()
+    local facts = Facts.For(me.gp.guid)
+    facts.reps = facts.reps or {}
+    if Scan.Reputation.Read(facts.reps, ns.db.factions) then facts.seen.reps = time() end
+end
+
 local function ReadLegacy()
     return FromGame.Legacy(State.Get(), Scan.Legacy.Read(ns.db.legacy))
 end
@@ -83,6 +90,7 @@ local function ReadAll()
     changed = ReadCarried() or changed
     if bankOpen then changed = ReadBank() or changed end
     changed = ReadLegacy() or changed
+    ReadReputation()
     Announce(changed)
 end
 
@@ -154,6 +162,15 @@ local function WatchProfessions()
     end)
 end
 
+-- Reputation comes in bursts (every kill), so a burst leads to one read.
+local ReadReputationSoon = Util.Coalesce(5, function()
+    WhenCalm("reps", function() ReadReputation(); Announce(false) end)
+end)
+
+local function WatchReputation()
+    Events.On("ScanReputation", "UPDATE_FACTION", ReadReputationSoon)
+end
+
 local function WatchAchievements()
     Events.On("ScanLegacy", "ACHIEVEMENT_EARNED", function(_, achievement)
         if Scan.Legacy.IsChallenge(ns.db.legacy, achievement) then
@@ -187,5 +204,6 @@ Events.On("Schedule", "PLAYER_LOGIN", function()
     WatchBank()
     WatchProfessions()
     WatchAchievements()
+    WatchReputation()
     C_Timer.After(SETTLE, function() WhenCalm("all", ReadAll) end)
 end)

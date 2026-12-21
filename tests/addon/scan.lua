@@ -337,7 +337,7 @@ end
 function T.listeners_are_only_the_designed_ones(ns)
     G.player.level = 30
     login()
-    local idle = "ACHIEVEMENT_EARNED,BAG_UPDATE_DELAYED,BANKFRAME_OPENED,PLAYER_EQUIPMENT_CHANGED,PLAYER_LEVEL_UP,SKILL_LINES_CHANGED,TRADE_SKILL_SHOW"
+    local idle = "ACHIEVEMENT_EARNED,BAG_UPDATE_DELAYED,BANKFRAME_OPENED,PLAYER_EQUIPMENT_CHANGED,PLAYER_LEVEL_UP,SKILL_LINES_CHANGED,TRADE_SKILL_SHOW,UPDATE_FACTION"
     eq(listening(), idle, "events")
     ns.Window.Open()
     eq(listening(), idle, "events with the window open")
@@ -447,6 +447,60 @@ function T.facts_announced(ns)
     reread(ns)
     eq(facts, 3, "FACTS_CHANGED on a read")
     eq(plan, 1, "STATE_CHANGED with nothing new")
+end
+
+-- Reputation ---------------------------------------------------------------------------------------------
+
+local function repGame()
+    G.reps = {
+        { factionID = 67, name = "Horde", isHeader = true },
+        { factionID = 76, name = "Orgrimmar", currentStanding = 9500 },
+        { factionID = 530, name = "Darkspear Trolls", currentStanding = 42999 },
+        { factionID = 1118, name = "Classic", isHeader = true },
+        { factionID = 169, name = "Steamwheedle Cartel", isHeader = true, isChild = true, isHeaderWithRep = true, currentStanding = 3100 },
+        { factionID = 21, name = "Booty Bay", isChild = true, currentStanding = 4000 },
+        { factionID = 1, name = "Inactive", isHeader = true },
+        { factionID = 92, name = "Gelkis Clan Centaur", currentStanding = -3500 },
+    }
+    G.folded = { [609] = { name = "Cenarion Circle", currentStanding = 2000 } }
+end
+
+function T.reputations_read_after_login(ns)
+    repGame()
+    login()
+    local reps = facts(ns).reps
+    eq(reps[76], 9500, "a listed faction")
+    eq(reps[169], 3100, "a heading with its own bar")
+    eq(reps[609], 2000, "a shipped faction under a folded heading, read by ID")
+    eq(reps[67], nil, "a plain heading isn't a faction")
+    local f = ns.db.factions
+    eq(f.group[76], 67, "filed under its heading")
+    eq(f.group[21], 1118, "a sub-heading's faction goes under the top heading")
+    eq(f.group[92], nil, "the Inactive heading files nothing")
+    eq(f.names[1118], "Classic", "heading name")
+    yes(f.heading[67] < f.heading[1118], "headings keep their order")
+end
+
+function T.reputation_changes_are_read_once_a_burst_settles(ns)
+    repGame()
+    login()
+    G.reps[2].currentStanding = 9600
+    STUB.Fire("UPDATE_FACTION")
+    STUB.Fire("UPDATE_FACTION")
+    STUB.RunTimers()
+    eq(facts(ns).reps[76], 9600, "the new standing")
+end
+
+function T.a_faction_not_listed_any_more_keeps_being_read(ns)
+    repGame()
+    login()
+    -- The player folds the Horde heading: Orgrimmar drops out of the list.
+    table.remove(G.reps, 2)
+    G.folded[76] = { name = "Orgrimmar", currentStanding = 9700 }
+    STUB.Fire("UPDATE_FACTION")
+    STUB.RunTimers()
+    eq(facts(ns).reps[76], 9700, "read by ID")
+    eq(ns.db.factions.group[76], 67, "keeps the heading it was last seen under")
 end
 
 return T

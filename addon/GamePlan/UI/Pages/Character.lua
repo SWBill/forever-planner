@@ -580,12 +580,170 @@ local function LegacyPage()
     return { Build = Build, Refresh = Refresh, Layout = LayoutPage }
 end
 
+-- Reputation ------------------------------------------------------------------------------------------------
+
+-- Classic standings: the lowest value of each (Hated .. Exalted), then the top of Exalted.
+local STANDING_FLOOR = { -42000, -6000, -3000, 0, 3000, 9000, 21000, 42000, 42999 }
+local STANDING_NAME = { "Hated", "Hostile", "Unfriendly", "Neutral", "Friendly", "Honored", "Revered", "Exalted" }
+local STANDING_COLOR = { { .8, .13, .13 }, { 1, 0, 0 }, { .93, .4, .13 }, { 1, 1, 0 }, { 0, 1, 0 }, { 0, 1, .53 },
+    { 0, 1, .8 }, { 0, 1, 1 } }
+
+-- A standing's level (1-8) and how far into it: done of `need`.
+local function Standing(value)
+    for level = 8, 1, -1 do
+        if value >= STANDING_FLOOR[level] then
+            return level, value - STANDING_FLOOR[level], STANDING_FLOOR[level + 1] - STANDING_FLOOR[level]
+        end
+    end
+    return 1, 0, STANDING_FLOOR[2] - STANDING_FLOOR[1]
+end
+
+-- The game's word for a level, or the English one.
+local function StandingName(level)
+    return rawget(_G, "FACTION_STANDING_LABEL" .. level) or STANDING_NAME[level]
+end
+
+-- The reputations shown for a character: by the game's heading, in the game's order.
+local function Reputations(char)
+    local facts = Pages.Facts(char)
+    local reps = facts and facts.reps
+    if not reps then return nil end
+    local factions = ns.db.factions
+    local byHeading, headings = {}, {}
+    for id, value in pairs(reps) do
+        local heading = factions.group[id] or 0
+        if not byHeading[heading] then
+            byHeading[heading] = {}
+            headings[#headings + 1] = heading
+        end
+        table.insert(byHeading[heading], { id = id, value = value,
+            name = factions.names[id] or ns.Locations.FACTIONS[id] or ("#" .. id), place = factions.place[id] or 9999 })
+    end
+    table.sort(headings, function(a, b) return (factions.heading[a] or 999) < (factions.heading[b] or 999) end)
+    local out = {}
+    for _, heading in ipairs(headings) do
+        local list = byHeading[heading]
+        table.sort(list, function(a, b) return a.place < b.place or (a.place == b.place and a.name < b.name) end)
+        out[#out + 1] = { name = heading ~= 0 and factions.names[heading] or L.REP_OTHER, list = list }
+    end
+    return out
+end
+
+local function ReputationPage()
+    local p = {}
+
+    local function Build(frame)
+        p.none = W.Text(frame, "note")
+        p.none:SetText(L.REP_LOG_IN)
+        p.heads = Kit.Pool(function() return Parts.SectionHead(frame) end)
+        p.cards = Kit.Pool(function()
+            local card = { box = Parts.Box(frame, "box"), name = W.Text(frame, "body"), standing = W.Text(frame, "small"),
+                value = W.Text(frame, "small"), bar = Kit.Track(frame) }
+            card.standing:SetJustifyH("RIGHT")
+            card.value:SetJustifyH("RIGHT")
+            function card:Hide()
+                self.box:Hide()
+                for _, r in ipairs({ self.name, self.standing, self.value }) do r:Hide() end
+                self.bar.frame:Hide()
+            end
+            return card
+        end)
+    end
+
+    local function Refresh(char)
+        local groups = Reputations(char)
+        p.groups = groups
+        local nHead, nCard = 0, 0
+        if groups then
+            for _, group in ipairs(groups) do
+                nHead = nHead + 1
+                local exalted = 0
+                for _, rep in ipairs(group.list) do if rep.value >= STANDING_FLOOR[8] then exalted = exalted + 1 end end
+                p.heads:Get(nHead):Set(group.name, #group.list, exalted > 0 and L.N_EXALTED:format(exalted) or nil)
+                group.first = nCard + 1
+                for _, rep in ipairs(group.list) do
+                    nCard = nCard + 1
+                    local card = p.cards:Get(nCard)
+                    local level, done, need = Standing(rep.value)
+                    local r, g, b = unpack(STANDING_COLOR[level])
+                    card.name:SetText(rep.name)
+                    card.standing:SetText(StandingName(level))
+                    card.standing:SetTextColor(r, g, b)
+                    card.value:SetText(level < 8 and (done .. Kit.Color("muted", " / " .. need)) or "")
+                    card.bar:SetFill(r * .75, g * .75, b * .75)
+                    card.bar:Set(need, level < 8 and done or need, 0)
+                end
+                group.last = nCard
+            end
+        end
+        p.heads:HideFrom(nHead + 1)
+        p.cards:HideFrom(nCard + 1)
+
+    end
+
+    local function LayoutCard(frame, card, x, y, width)
+        local line = Style.Line("body")
+        card.standing:SetWidth(0)
+        local standingWidth = math.ceil(card.standing:GetStringWidth())
+        card.name:ClearAllPoints()
+        card.name:SetPoint("TOPLEFT", frame, "TOPLEFT", x + 10, -(y + 8))
+        card.name:SetWidth(width - 26 - standingWidth)
+        card.name:SetWordWrap(false)
+        card.name:Show()
+        card.standing:ClearAllPoints()
+        card.standing:SetPoint("TOPRIGHT", frame, "TOPLEFT", x + width - 10, -(y + 9))
+        card.standing:Show()
+        local cy = y + 8 + line + 5
+        card.value:ClearAllPoints()
+        card.value:SetPoint("TOPRIGHT", frame, "TOPLEFT", x + width - 10, -cy)
+        card.value:Show()
+        card.value:SetWidth(0)
+        local valueWidth = card.value:GetText() ~= "" and math.ceil(card.value:GetStringWidth()) + 8 or 0
+        card.bar.frame:ClearAllPoints()
+        card.bar.frame:SetPoint("TOPLEFT", frame, "TOPLEFT", x + 10, -(cy + math.floor((Style.Line("small") - 8) / 2)))
+        card.bar:Layout(width - 20 - valueWidth, 8)
+        card.bar.frame:Show()
+        cy = cy + Style.Line("small") + 8
+        card.box:Place(x, y, width, cy - y)
+        return cy - y
+    end
+
+    local function LayoutPage(column, width)
+        local frame = column.parent
+        if not p.groups then
+            column:Add(p.none, W.Wrap(p.none, width))
+            return
+        end
+        p.none:Hide()
+        local columns = width >= 600 and 3 or width >= 380 and 2 or 1
+        local gap = 8
+        local cardWidth = math.floor((width - (columns - 1) * gap) / columns)
+        local y = column.y
+        for i, group in ipairs(p.groups) do
+            if i > 1 then y = y + 14 end
+            y = y + p.heads.items[i]:Layout(column.left, y, width) + 8
+            local col, rowTop, rowBottom = 0, y, y
+            for c = group.first, group.last do
+                if col == columns then col, rowTop = 0, rowBottom + gap end
+                local h = LayoutCard(frame, p.cards.items[c], column.left + col * (cardWidth + gap), rowTop, cardWidth)
+                rowBottom = math.max(rowBottom, rowTop + h)
+                col = col + 1
+            end
+            y = rowBottom
+        end
+        column.y, column.first = y, false
+    end
+
+    return { Build = Build, Refresh = Refresh, Layout = LayoutPage }
+end
+
 -- The page: the character list, the character's card, and its tabs ---------------------------------------
 
 local SUBS = {
     { key = "details", label = L.SUB_DETAILS, page = DetailsPage() },
     { key = "professions", label = L.SUB_PROFESSIONS, page = ProfessionsPage() },
     { key = "legacy", label = L.SUB_LEGACY, page = LegacyPage() },
+    { key = "reputation", label = L.SUB_REPUTATION, page = ReputationPage() },
 }
 local parts = {}
 
@@ -607,6 +765,15 @@ local function Build(frame)
         sub.frame:SetAllPoints(frame)
         sub.page.Build(sub.frame)
     end
+end
+
+-- How many factions the game has told us about for a character, for the tab's count.
+local function RepCount(char)
+    local facts = Pages.Facts(char)
+    if not (facts and facts.reps) then return nil end
+    local n = 0
+    for _ in pairs(facts.reps) do n = n + 1 end
+    return n
 end
 
 local function Refresh()
@@ -639,6 +806,7 @@ local function Refresh()
         { key = "details", label = L.SUB_DETAILS },
         { key = "professions", label = L.SUB_PROFESSIONS, count = #MyRecipes(char) > 0 and #MyRecipes(char) or nil },
         { key = "legacy", label = L.SUB_LEGACY, count = not char.noLegacy and (#mine.done .. (#mine.plan > 0 and (" +" .. #mine.plan) or "")) or nil },
+        { key = "reputation", label = L.SUB_REPUTATION, count = RepCount(char) },
     }, parts.sub.key)
     parts.sub.page.Refresh(char, account)
 end

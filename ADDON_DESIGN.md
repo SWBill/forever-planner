@@ -264,10 +264,11 @@ For entering gear sources by hand, and for tidying imported ones.
 | Bags and equipped gear | Login, window open, and after bag or gear changes (`BAG_UPDATE_DELAYED`, `PLAYER_EQUIPMENT_CHANGED`) |
 | Bank | When the bank opens, and after bag changes while it's open. Not on closing: the game has already stopped showing it. |
 | Legacy challenges and points | Login, window open. Plus "achievement earned", which reads only when the achievement is a Legacy challenge. A done challenge is never re-read. |
+| Reputations | Login, window open, and five seconds after a burst of `UPDATE_FACTION` (reputation comes with every kill). Shown on the Character card's Reputation tab (0.7.3). |
 
-**Left out until a feature needs them** (section 0: nothing is read that nothing uses): honour rank (Forever has no API for it found so far), battleground reputations, gold, currencies, Legacy perks, Explore Azeroth per character and quest chains. The website doesn't use any of them yet; each comes back with the feature that does.
+**Left out until a feature needs them** (section 0: nothing is read that nothing uses): honour rank (Forever has no API for it found so far), gold, currencies, Legacy perks, Explore Azeroth per character and quest chains. The website doesn't use any of them yet; each comes back with the feature that does.
 
-**Listeners, window open or closed:** level-up (below max level, not on bank characters), bag changes, gear changes, skill-ups, the bank opening, a profession window opening and "achievement earned". The closing events (bank, profession window) are only listened for while that window is open. Bag and skill events are frequent in play, but each burst costs one short read.
+**Listeners, window open or closed:** level-up (below max level, not on bank characters), bag changes, gear changes, skill-ups, reputation changes, the bank opening, a profession window opening and "achievement earned". The closing events (bank, profession window) are only listened for while that window is open. Bag and skill events are frequent in play, but each burst costs one short read.
 
 **Combat:** a scan due during combat waits for combat to end.
 
@@ -293,6 +294,7 @@ For entering gear sources by hand, and for tidying imported ones.
   - A tradeskill challenge's criteria hold the account's best skill in that craft. Explorer is per character.
 - **Legacy points** are renown on the Legacy Track (faction 2802), out of `GetMaxAvailableTraitCurrency(4225, false)`. They're shown beside our own count, and flagged if the two differ.
 - **Legacy perks** are a trait config, the same system as class talents. Read only. We never buy or refund perks.
+- **Reputations:** `C_Reputation.GetFactionDataByIndex` lists what the player's Reputation window shows, headings included, in its order; `currentStanding` is the raw value (Classic standings: Neutral from 0, Friendly 3000, Honored 9000, Revered 21000, Exalted 42000). A faction under a heading the player has folded isn't listed, but `GetFactionDataByID` still answers for it (measured by AltStable), so the shipped factions and any the character had before are read by ID. Headings are never opened or shut by us: that would change the player's own window. The game's names, headings and order are kept for the account (`db.factions`); each character's standings go in its facts (`reps`). A faction under the Inactive heading keeps the heading it was last seen under.
 - **Quests:** `C_QuestLog.IsQuestFlaggedCompleted`.
 - **Field of Honor:** each week is a quest in a chain (weeks 1 to 4 are quests 96912 to 96915; the later IDs are still to be found). The Legacy challenges for weeks 4, 7 and 10 are achievements in the Legacy PvP category (15620), so they're read like every other challenge, and no quests need watching.
 
@@ -639,6 +641,7 @@ Built in sections, each tested by the owner before the next.
      - The character list sits in a raised panel ("Characters 7" heading; lighter fill, brighter top and left edges, a soft dark shadow texture below right), with a gold divider fading at both ends between it and the right side, whose cards are a shade darker.
      - The right side is one card: the class icon in a ring, the name large in class colour, a class-coloured line "Troll Warlock · Horde · #1 in levelling order", then chips of current values only: "Level 42", "Tailoring 205", "Enchanting 190". Goals live in the tabs. A "Gear planner · N to get →" button in the header's top right opens the Gear planner for this character.
      - Details, Professions and Legacy become tabs nested in that card under the header (Blizzard's top-tab style), replacing the window's sub-tab buttons. Professions shows its recipes-wanted count and Legacy its "6 +4" on the tab.
+     - A fourth tab, Reputation (0.7.3, asked for after the redesign), with the count of factions read: a heading per game heading (count badge, "N exalted"), and a small card per faction with its standing in the game's colour, a bar for how far into it, and "500 / 12000". A character not read yet says to log in on it.
      - Details: one Name box for name and surname (WoW names are one word, so it splits at the first space and the saved data keeps both fields); Class, Race, Spec 1, Spec 2, Level goal; no Level now box (a character exists once logged in, so the level is the game's). Tick boxes: Ignore for Legacy Points, and a new **Ignore professions** (the character drops out of profession coverage, Recipes wanted and the Advisor's profession suggestions; needs the same flag on the website, kept in parity). Notes below.
      - **Hardcore is not supported** (decided 21 Dec 2026): the addon is for non-Hardcore play, and the CurseForge page says so. The Hardcore tick box, the HC tag and the Hardcore pool line go from the addon. The Legacy logic keeps its Hardcore rules for parity with the website, so a plan synced from the website still adds up the same.
    - **Gear (agreed 21 Dec 2026):**
