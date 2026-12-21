@@ -584,6 +584,7 @@ Built in sections, each tested by the owner before the next.
      - Each piece is an item icon (quality border) with its slot above and the character's name (class colour) below, then one detail line: the price for vendors (game coin or currency icon), the standing for reputation, the required skill level for crafts and enchants. Pointing at it shows the game's tooltip; a click marks it Have (greyed, with a tick).
      - Crafted pieces show the finished item's icon; enchants show the spell's icon, drawn round to tell them from items. A craft with no recipe has no level line.
      - Card subtitles: the vendor's faction and zone; who can craft or enchant (the old "who can make this" line).
+     - Totals: each section heading has a gold count badge of the pieces in it (with stops and money owed on the right), each card a count badge by its name; a boss with more than one piece shows its count; a vendor card ends with its total price.
      - Dungeon and raid cards have a row per boss, the boss's name above its icons. Dungeons are split by wing (Dire Maul East/West/North, Lower/Upper Blackrock Spire, Scarlet Monastery, Stratholme) using the shipped boss wings; trash drops go on a "<dungeon> (any wing)" card.
    - **Roster (agreed 21 Dec 2026):**
      - Top row, every card clickable to its tab (gold border on hover, a "Tab →" hint):
