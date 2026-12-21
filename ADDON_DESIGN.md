@@ -585,6 +585,14 @@ Built in sections, each tested by the owner before the next.
      - Crafted pieces show the finished item's icon; enchants show the spell's icon, drawn round to tell them from items. A craft with no recipe has no level line.
      - Card subtitles: the vendor's faction and zone; who can craft or enchant (the old "who can make this" line).
      - Dungeon and raid cards have a row per boss, the boss's name above its icons. Dungeons are split by wing (Dire Maul East/West/North, Lower/Upper Blackrock Spire, Scarlet Monastery, Stratholme) using the shipped boss wings; trash drops go on a "<dungeon> (any wing)" card.
+   - **Roster (agreed 21 Dec 2026):**
+     - Top row, every card clickable to its tab (gold border on hover, a "Tab →" hint):
+       1. **This character**, twice as wide: the logged-in character's class icon in a ring, name in class colour with race and class, "Level 42 → 60" with a progress bar to the goal, their Legacy "6 +4 planned", and a "Shopping list · N pieces →" button that opens their own shopping list. When the window is narrow it takes a row of its own.
+       2. **Characters**: the count, then one line per Legacy level milestone from the master data ("At 25: 2", "At 45: 0", "At 60: 0"; reached, so a 60 counts on every line). Icon: the logged-in character's faction banner. Opens the Character tab.
+       3. **Professions** (was Crafts kept at max): "8 / 9" professions anyone has (6 crafting + 3 gathering), "3 at max on the account", "This character: 1 of 2". Opens Professions.
+       4. **Legacy Points**: as before ("12 / 65", "+20 planned · 3 to next"), then after a gap "This character: 6 earned". Opens Legacy.
+     - The roster table drops Race and Specs (still on the character's Details), shows five rows with its own scroll bar (the wheel scrolls the list while over it; dragging a row to the edge scrolls it), and says "Scroll for N more".
+     - The Races card is replaced by **Professions**: Crafting and Gathering lines with each profession's icon and how many characters have it now, unused ones greyed; the note says "N of 6 crafts covered". Classes stays on the right.
    - Further pages to follow as they are mocked up.
 9. **Sync:** export, codes, baseline, review list, and the website changes in section 10.
 10. **Polish:** first-run help, `/gameplan help`, the in-game check list, a closed test with a few players, then the public beta.
