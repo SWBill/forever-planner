@@ -83,14 +83,19 @@ function FromGame.Recipes(char, known, profession)
 end
 
 -- items = { [item ID] = counts } for everything the character carries, banks or wears. A gear
--- piece the character has anywhere is ticked; a tick the player made by hand is never removed.
+-- piece the character has anywhere is ticked, in every one of their gear lists; a tick the player
+-- made by hand is never removed.
 function FromGame.Items(char, items)
     local changed = false
-    for _, piece in ipairs(char.gear.pieces) do
-        if piece.k == "g" and piece.idType == "item" and items[piece.id] and not piece.have then
-            piece.have, changed = true, true
+    local function Tick(list)
+        for _, piece in ipairs(list.pieces) do
+            if piece.k == "g" and piece.idType == "item" and items[piece.id] and not piece.have then
+                piece.have, changed = true, true
+            end
         end
     end
+    Tick(char.gear)
+    for _, list in ipairs(char.gearLists or {}) do Tick(list) end
     return changed
 end
 

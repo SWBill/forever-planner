@@ -23,7 +23,7 @@ local function Blank()
     -- 0 and "" mean nothing picked (a menu choice can't carry nil).
     return { kind = "item", idText = "", id = nil, slot = "", t = "", zone = 0, boss = "", vendor = "", faction = 0,
         quest = 0, skill = 0, spellText = "", spell = 0, keep = nil, costType = "", gold = "", cur = 0, amt = "",
-        standing = "", note = "", editing = nil, asked = nil, msg = "" }
+        standing = "", note = "", editing = nil, asked = nil, list = nil, msg = "" }
 end
 
 local function Names() return ns.Scan.Names.Source(State.Get()) end
@@ -130,9 +130,8 @@ function Form.New(frame, onDone)
             local item = rawget(_G, "C_Item")
             if item and item.GetItemInfoInstant then
                 local ok, _, _, _, equipLoc = pcall(item.GetItemInfoInstant, id)
-                local char = Pages.Selected()
                 local taken = {}
-                for _, p in ipairs(char and char.gear.pieces or {}) do if p.k == "g" and p ~= fv.editing then taken[p.slot] = true end end
+                for _, p in ipairs(fv.list and fv.list.pieces or {}) do if p.k == "g" and p ~= fv.editing then taken[p.slot] = true end end
                 local slot = ok and Logic.SlotFor(equipLoc, taken)
                 -- A ring or trinket keeps the socket it was added from.
                 local asked = fv.asked or ""
@@ -225,10 +224,10 @@ function Form.New(frame, onDone)
     return f
 end
 
--- Starts a new piece for a socket: kind "item" or "spell", and its slot.
-function Form.Start(f, kind, slot)
+-- Starts a new piece for a socket of gear list `list`: kind "item" or "spell", and its slot.
+function Form.Start(f, list, kind, slot)
     f.v = Blank()
-    f.v.kind, f.v.slot, f.v.asked = kind, slot, slot
+    f.v.list, f.v.kind, f.v.slot, f.v.asked = list, kind, slot, slot
 end
 
 -- Fills the form's source from an existing source (the shipped list's, or a piece being edited).
@@ -252,10 +251,11 @@ function Form.FillSource(f, src)
 end
 
 -- Starts editing a piece of the picked character.
-function Form.Edit(f, piece)
+-- Edits `piece` of gear list `list`.
+function Form.Edit(f, list, piece)
     f.v = Blank()
     local fv = f.v
-    fv.editing = piece
+    fv.editing, fv.list = piece, list
     fv.kind, fv.id, fv.idText, fv.slot, fv.asked = piece.idType, piece.id, tostring(piece.id), piece.slot, piece.slot
     Form.FillSource(f, piece.src)
 end
@@ -285,7 +285,7 @@ function Form.Save(f)
     local piece, why = Form.Piece(f)
     if not piece then fv.msg = why; Pages.Changed("gearform"); return end
     -- A piece for a slot that already has one replaces it.
-    local pieces, target = char.gear.pieces, fv.editing
+    local pieces, target = fv.list.pieces, fv.editing
     for i = #pieces, 1, -1 do
         if pieces[i] ~= target and pieces[i].k == piece.k and pieces[i].slot == piece.slot then table.remove(pieces, i) end
     end
@@ -302,10 +302,10 @@ function Form.Save(f)
 end
 
 function Form.Remove(f)
-    local char, piece = Pages.Selected(), f.v.editing
-    if not (char and piece) then return end
-    for i, p in ipairs(char.gear.pieces) do
-        if p == piece then table.remove(char.gear.pieces, i); break end
+    local piece, pieces = f.v.editing, f.v.list and f.v.list.pieces
+    if not (piece and pieces) then return end
+    for i, p in ipairs(pieces) do
+        if p == piece then table.remove(pieces, i); break end
     end
     f.v = Blank()
     f.onDone()

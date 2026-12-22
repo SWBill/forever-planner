@@ -118,6 +118,26 @@ function Pages.SetSub(page, key)
     Pages.Changed("tab")
 end
 
+-- Which of a character's gear lists the Gear planner shows (ns.GearLists numbering: 0 is the
+-- active one). Remembered for the session only; the planner opens on the active list.
+local viewing = {}
+function Pages.ViewedList(char)
+    local n = viewing[char.id] or 0
+    local list = ns.GearLists.Get(char, n)
+    if not list then n, list = 0, char.gear end
+    return list, n
+end
+
+function Pages.ViewList(char, n)
+    viewing[char.id] = n
+end
+
+-- A gear list's name: its own, or "Main list" / "List 2" while it has none.
+function Pages.ListName(list, n)
+    if list.name ~= "" then return list.name end
+    return n == 0 and L.LIST_MAIN or L.LIST_N:format(n + 1)
+end
+
 -- How many pieces a character still has to get.
 function Pages.ToGet(char)
     local n = 0

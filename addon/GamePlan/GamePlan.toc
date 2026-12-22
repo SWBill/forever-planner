@@ -23,6 +23,7 @@ Data\Locations.lua
 Model\State.lua
 Model\Facts.lua
 Model\Characters.lua
+Model\GearLists.lua
 Logic\Legacy.lua
 Logic\Professions.lua
 Logic\Advisor.lua

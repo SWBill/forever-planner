@@ -65,10 +65,13 @@ Locations.BossKey = BossKey
 local function VendorKey(npc, zone) return npc .. ":" .. (zone or 0) end
 Locations.VendorKey = VendorKey
 
--- Every piece in the plan, for the places they name.
+-- Every piece in the plan, in every gear list, for the places they name.
 local function EachSource(state, fn)
     for _, char in ipairs(state.chars) do
         for _, piece in ipairs(char.gear and char.gear.pieces or {}) do fn(piece.src) end
+        for _, list in ipairs(char.gearLists or {}) do
+            for _, piece in ipairs(list.pieces) do fn(piece.src) end
+        end
     end
 end
 

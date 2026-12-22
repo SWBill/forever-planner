@@ -49,9 +49,13 @@ end
 
 local importer = { msg = "" }
 
+local function Undo(text, fn) parts.undo:Set(text, fn) end
+
+-- Into the gear list being viewed. The list it replaces can be had back with Undo.
 local function DoImport()
     local char = Char()
     if not char then return end
+    local list = Pages.ViewedList(char)
     local text = importer.paste.box:GetText()
     local pieces, err = Import.Read(text)
     if not pieces then
@@ -61,13 +65,15 @@ local function DoImport()
     end
     -- Pieces marked Have stay marked if they're still in the plan, as on the website.
     local had = {}
-    for _, p in ipairs(char.gear.pieces) do
+    for _, p in ipairs(list.pieces) do
         if p.have then had[p.k .. ":" .. p.slot .. ":" .. p.id] = true end
     end
     for _, p in ipairs(pieces) do
         if had[p.k .. ":" .. p.slot .. ":" .. p.id] then p.have = true end
     end
-    char.gear.pieces, char.gear.src = pieces, text
+    local oldPieces, oldSrc = list.pieces, list.src
+    list.pieces, list.src = pieces, text
+    Undo(L.IMPORTED_N:format(#pieces), function() list.pieces, list.src = oldPieces, oldSrc; Changed() end)
     importer.paste.box:SetText("")
     importer.msg = ""
     -- The bags may already hold some of the new pieces.
@@ -149,17 +155,108 @@ local function LayoutAdder()
     popup:Layout(column.y)
 end
 
+-- The list a piece is in, of a character's lists.
+local function ListOf(char, piece)
+    for n = 0, ns.GearLists.Count(char) - 1 do
+        local list = ns.GearLists.Get(char, n)
+        for _, p in ipairs(list.pieces) do if p == piece then return list end end
+    end
+end
+
 local function OpenAdd(kind, slot, piece)
     local popup = Adder()
-    if piece then ns.GearForm.Edit(adder.form, piece) else ns.GearForm.Start(adder.form, kind, slot) end
+    local char = Char()
+    if piece then
+        ns.GearForm.Edit(adder.form, ListOf(char, piece), piece)
+    else
+        ns.GearForm.Start(adder.form, (Pages.ViewedList(char)), kind, slot)
+    end
     popup:Open(ns.GearForm.Title(adder.form))
     LayoutAdder()
     Changed()
 end
 
--- Ticking, clearing and undoing ----------------------------------------------------------------------
+-- Gear lists: the picker, and the popup that names, adds, deletes and makes lists active ------------
 
-local function Undo(text, fn) parts.undo:Set(text, fn) end
+local lists = { rows = nil }
+
+local function MakeActive(char, n)
+    ns.GearLists.MakeActive(char, n)
+    Pages.ViewList(char, 0)
+    Changed()
+end
+
+local function ListsPopup()
+    if lists.popup then return lists.popup end
+    local popup = Parts.Popup(ns.Window.Frame(), "lists", 460)
+    lists.popup = popup
+    local frame = popup.content
+    lists.rows = Kit.Pool(function()
+        local row = {}
+        row.name = W.Edit(frame, { maxLetters = 40 }, function() return row.list and row.list.name or "" end, function(text)
+            row.list.name = text:match("^%s*(.-)%s*$")
+            Changed()
+        end)
+        row.active = W.Text(frame, "small")
+        row.active:SetText(Kit.Color("done", L.ACTIVE_LIST))
+        row.make = W.Button(frame, L.MAKE_ACTIVE, function() MakeActive(Char(), row.n) end)
+        row.delete = W.ConfirmButton(frame, L.DELETE, L.CLICK_AGAIN, function()
+            local char = Char()
+            if ns.GearLists.Delete(char, row.n) then Pages.ViewList(char, 0) end
+            Changed()
+        end)
+        function row:Hide() self.name:Hide(); self.active:Hide(); self.make:Hide(); self.delete:Hide() end
+        return row
+    end)
+    lists.new = W.Button(frame, L.NEW_LIST, function()
+        local char = Char()
+        Pages.ViewList(char, ns.GearLists.New(char, L.LIST_N:format(ns.GearLists.Count(char) + 1)))
+        Changed()
+    end)
+    return popup
+end
+
+local function LayoutLists()
+    local popup, char = lists.popup, Char()
+    local width = popup:Inside()
+    local count = ns.GearLists.Count(char)
+    local y, buttonH = 0, Style.Line("button") + 8
+    for n = 0, count - 1 do
+        local row = lists.rows:Get(n + 1)
+        row.n, row.list = n, ns.GearLists.Get(char, n)
+        row.name:Update()
+        W.FitButton(row.make, 90)
+        W.FitButton(row.delete, 70)
+        local nameWidth = width - row.make:GetWidth() - row.delete:GetWidth() - 20
+        row.name:ClearAllPoints()
+        row.name:SetPoint("TOPLEFT", popup.content, "TOPLEFT", row.name.inset, -y)
+        row.name:SetSize(nameWidth - row.name.inset * 2, buttonH)
+        row.name:Show()
+        local status = n == 0 and row.active or row.make
+        ;(n == 0 and row.make or row.active):Hide()
+        status:ClearAllPoints()
+        status:SetPoint("LEFT", row.name, "RIGHT", row.name.inset + 8, 0)
+        status:Show()
+        row.delete:ClearAllPoints()
+        row.delete:SetPoint("TOPRIGHT", popup.content, "TOPLEFT", width, -y)
+        row.delete:SetShown(count > 1)
+        y = y + buttonH + 6
+    end
+    lists.rows:HideFrom(count + 1)
+    W.FitButton(lists.new, 100)
+    lists.new:ClearAllPoints()
+    lists.new:SetPoint("TOPLEFT", popup.content, "TOPLEFT", 0, -(y + 6))
+    lists.new:Show()
+    popup:Layout(y + 6 + lists.new:GetHeight())
+end
+
+local function OpenLists()
+    ListsPopup():Open(L.GEAR_LISTS)
+    LayoutLists()
+    Changed()
+end
+
+-- Ticking, clearing and undoing ----------------------------------------------------------------------
 
 -- Where the game found a piece, or that it was ticked by hand.
 local function FoundIn(char, piece)
@@ -182,7 +279,7 @@ local function PlannerClick(data, button)
 end
 
 local function ClearSlot(data)
-    local pieces = data.char.gear.pieces
+    local pieces = Pages.ViewedList(data.char).pieces
     for i, p in ipairs(pieces) do
         if p == data.piece then
             table.remove(pieces, i)
@@ -190,6 +287,16 @@ local function ClearSlot(data)
             break
         end
     end
+    Changed()
+end
+
+-- Empties the viewed list (Undo puts it back).
+local function ClearAll()
+    local char = Char()
+    local list = Pages.ViewedList(char)
+    local old = list.pieces
+    list.pieces = {}
+    Undo(L.CLEARED_LIST:format(#old), function() list.pieces = old; Changed() end)
     Changed()
 end
 
@@ -243,6 +350,25 @@ local function Build(frame)
     parts.promptButton = W.Button(planner, L.IMPORT_FROM_WOWHEAD, OpenImport)
     parts.clickNote = W.Text(planner, "note")
     parts.clickNote:SetText(L.TILE_HELP)
+    parts.listPick = W.Dropdown(planner,
+        function()
+            local char, out = Char(), {}
+            for n = 0, ns.GearLists.Count(char) - 1 do
+                local name = Pages.ListName(ns.GearLists.Get(char, n), n)
+                out[#out + 1] = { value = n, text = n == 0 and L.LIST_ACTIVE_N:format(name) or name }
+            end
+            return out
+        end,
+        function() return select(2, Pages.ViewedList(Char())) end,
+        function(n) Pages.ViewList(Char(), n); Changed() end)
+    parts.manage = W.Button(planner, L.MANAGE_LISTS, OpenLists)
+    parts.clearAll = W.ConfirmButton(planner, L.CLEAR_ALL, L.CLICK_AGAIN, ClearAll)
+    parts.ahead = Parts.Box(planner, "deep")
+    parts.aheadText = W.Text(planner, "body")
+    parts.aheadButton = W.Button(planner, L.MAKE_ACTIVE, function()
+        local char = Char()
+        MakeActive(char, select(2, Pages.ViewedList(char)))
+    end)
 
     -- Shopping list: section tabs and the cards.
     local shopping = CreateFrame("Frame", nil, frame)
@@ -276,8 +402,13 @@ local function SlotTile(tiles, i, char, slot, piece, kind, names)
 end
 
 local function RefreshPlanner(char, names)
+    local list, n = Pages.ViewedList(char)
+    parts.listPick:Update()
+    parts.viewingOther = n ~= 0
+    if n ~= 0 then parts.aheadText:SetText(L.PLANNING_AHEAD:format(Pages.ListName(char.gear, 0))) end
+    W.SetLocked(parts.clearAll, #list.pieces == 0)
     local gear, ench = {}, {}
-    for _, p in ipairs(char.gear.pieces) do
+    for _, p in ipairs(list.pieces) do
         if p.k == "e" then ench[p.slot] = p else gear[p.slot] = p end
     end
     local slots = {}
@@ -315,7 +446,7 @@ local function RefreshPlanner(char, names)
     parts.enchTiles:HideFrom(#enchSlots + 1)
     parts.nEnch = #enchSlots
     parts.enchHead:Set(L.ENCHANTS, nil, L.N_DONE_EMPTY:format(done, nEnch, #enchSlots - nEnch))
-    parts.noPlan = #char.gear.pieces == 0
+    parts.noPlan = #list.pieces == 0
     return have, planned, done, nEnch
 end
 
@@ -387,6 +518,38 @@ end
 
 local function LayoutPlanner(x, y, width)
     local cy = y
+    -- The list picker and its buttons.
+    local frame = parts.planner
+    W.FitButton(parts.listPick, 200)
+    W.FitButton(parts.manage, 100)
+    W.FitButton(parts.clearAll, 90)
+    parts.listPick:ClearAllPoints()
+    parts.listPick:SetPoint("TOPLEFT", frame, "TOPLEFT", x, -cy)
+    parts.listPick:Show()
+    parts.manage:ClearAllPoints()
+    parts.manage:SetPoint("LEFT", parts.listPick, "RIGHT", 8, 0)
+    parts.manage:Show()
+    parts.clearAll:ClearAllPoints()
+    parts.clearAll:SetPoint("TOPRIGHT", frame, "TOPLEFT", x + width, -cy)
+    parts.clearAll:Show()
+    cy = cy + math.max(parts.listPick:GetHeight(), parts.manage:GetHeight()) + 10
+    if parts.viewingOther then
+        W.FitButton(parts.aheadButton, 100)
+        local h = math.max(W.Wrap(parts.aheadText, width - parts.aheadButton:GetWidth() - 40), parts.aheadButton:GetHeight()) + 16
+        parts.ahead:SetAccent(.43, .71, 1)
+        parts.ahead:Place(x, cy, width, h)
+        parts.aheadText:ClearAllPoints()
+        parts.aheadText:SetPoint("TOPLEFT", frame, "TOPLEFT", x + 12, -(cy + 8))
+        parts.aheadText:Show()
+        parts.aheadButton:ClearAllPoints()
+        parts.aheadButton:SetPoint("TOPRIGHT", frame, "TOPLEFT", x + width - 10, -(cy + 8))
+        parts.aheadButton:Show()
+        cy = cy + h + 12
+    else
+        parts.ahead:Hide()
+        parts.aheadText:Hide()
+        parts.aheadButton:Hide()
+    end
     if parts.noPlan then
         W.FitButton(parts.promptButton, 140)
         local h = math.max(W.Wrap(parts.promptText, width - parts.promptButton:GetWidth() - 40), parts.promptButton:GetHeight()) + 20
@@ -471,6 +634,7 @@ local function LayoutPage(frame, width)
     bottom = math.max(bottom, listBottom)
     parts.divider:Place(dividerX, 8, bottom - 8)
     if importer.popup and importer.popup:IsOpen() then LayoutImporter() end
+    if lists.popup and lists.popup:IsOpen() then LayoutLists() end
     if adder.popup and adder.popup:IsOpen() then LayoutAdder() end
     return bottom + 8
 end
@@ -483,8 +647,7 @@ local function Open(sub)
         view.all = false
     end
     view.held = {}
-    if importer.popup then importer.popup:Close() end
-    if adder.popup then adder.popup:Close() end
+    for _, popup in pairs({ importer.popup, adder.popup, lists.popup }) do popup:Close() end
 end
 
 ns.Window.AddPage("gear", { Build = Build, Refresh = Refresh, Layout = LayoutPage, Open = Open })

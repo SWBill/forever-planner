@@ -84,6 +84,8 @@ def char(i, spells, npcs, zones):
         pieces.append({"k": "e" if maybe(0.2) else "g", "slot": slot, "idType": pick(["item", "item", "spell"]),
                        "id": rng.randint(1000, 30000), "src": source(spells, npcs, zones), "have": maybe(0.25)})
     c["gear"] = {"link": "", "src": "", "pieces": pieces}
+    if maybe(0.15):
+        c["gearLists"] = [{"name": "Phase 1", "pieces": pieces[:2]}, "junk"]
     return c
 
 def plan(size=None):

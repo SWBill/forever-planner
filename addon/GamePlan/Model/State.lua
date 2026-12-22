@@ -61,14 +61,15 @@ end
 local function BlankAfter() return { p = "", skill = 0, goal = 300 } end
 State.BlankAfter = BlankAfter
 local function BlankProf() return { p = "", skill = 0, goal = 300, drop = false, after = BlankAfter() } end
-local function BlankGear() return { link = "", src = "", pieces = {} } end
+local function BlankGear() return { name = "", link = "", src = "", pieces = {} } end
+State.BlankGear = BlankGear
 
 -- blankChar()
 function State.BlankChar()
     return { id = State.NewId(), name = "New character", surname = "", cls = "Warrior", race = "",
         spec1 = "", spec2 = "", hc = false, faction = "", level = 0, levelGoal = 60,
         profs = { BlankProf(), BlankProf() }, firstAid = "", fishing = "", cooking = "",
-        rank = 0, rankGoal = 0, t = {}, notes = "", gear = BlankGear(), recipes = {}, effort = {},
+        rank = 0, rankGoal = 0, t = {}, notes = "", gear = BlankGear(), gearLists = {}, recipes = {}, effort = {},
         noLegacy = false, noProfs = false }
 end
 
@@ -86,7 +87,7 @@ end
 -- normGear()
 local function NormGear(gear)
     gear = type(gear) == "table" and gear or {}
-    local out = { link = Text(gear.link), src = Text(gear.src), pieces = {} }
+    local out = { name = Text(gear.name), link = Text(gear.link), src = Text(gear.src), pieces = {} }
     if type(gear.pieces) == "table" then
         for _, piece in ipairs(gear.pieces) do
             if type(piece) == "table" and Truthy(piece.slot) and Truthy(piece.id) then
@@ -143,6 +144,11 @@ function State.NormChar(char)
     if out.faction ~= "Horde" and out.faction ~= "Alliance" then out.faction = "" end
     if out.name == "" then out.name = "Unnamed" end
     out.gear = NormGear(char.gear)
+    -- The character's other gear lists (the active one is `gear`), planned ahead.
+    out.gearLists = {}
+    if type(char.gearLists) == "table" then
+        for i, list in ipairs(char.gearLists) do out.gearLists[i] = NormGear(list) end
+    end
     out.noLegacy = Truthy(char.noLegacy)
     out.noProfs = Truthy(char.noProfs)
     out.effort = {}

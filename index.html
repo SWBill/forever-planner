@@ -482,7 +482,7 @@ function blankAfter(){return {p:"",skill:0,goal:300}}
 function blankProf(){return {p:"",skill:0,goal:300,drop:false,after:blankAfter()}}
 function blankChar(o){
   var c={id:uid(),name:"New character",surname:"",cls:"Warrior",race:"",spec1:"",spec2:"",hc:false,
-    faction:"",level:0,levelGoal:60,profs:[blankProf(),blankProf()],firstAid:"",fishing:"",cooking:"",rank:0,rankGoal:0,t:{},notes:"",gear:blankGear(),recipes:{},effort:{},noLegacy:false,noProfs:false};
+    faction:"",level:0,levelGoal:60,profs:[blankProf(),blankProf()],firstAid:"",fishing:"",cooking:"",rank:0,rankGoal:0,t:{},notes:"",gear:blankGear(),gearLists:[],recipes:{},effort:{},noLegacy:false,noProfs:false};
   if(o)for(var k in o)c[k]=o[k];return c;
 }
 function blankAccount(){return {name:"",faction:"",ruleset:"Normal",notes:"",zones:{},recipeSkill:{},currencies:{},effort:{}}}
@@ -501,6 +501,7 @@ function normChar(c){
   if(!out.name)out.name="Unnamed";
   delete out.gender;delete out.purpose;
   out.gear=normGear(c&&c.gear);
+  out.gearLists=(c&&Array.isArray(c.gearLists))?c.gearLists.map(normGear):[];
   out.noLegacy=!!(c&&c.noLegacy);out.noProfs=!!(c&&c.noProfs);out.effort={};if(c&&c.effort&&typeof c.effort==="object")Object.keys(c.effort).forEach(function(k){if(/^[qmbh]$/.test(c.effort[k]))out.effort[k]=c.effort[k]});
   out.recipes={};if(c&&c.recipes&&typeof c.recipes==="object")Object.keys(c.recipes).forEach(function(k){if(c.recipes[k]===true||c.recipes[k]===false)out.recipes[k]=c.recipes[k]});
   /* the Game Plan addon's own fields: kept and handed back untouched */
@@ -570,10 +571,10 @@ var WH="https://www.wowhead.com/forever/";
 var NAME_KEY="forever-legacy-planner-names";
 var NAMES={};try{NAMES=JSON.parse(localStorage.getItem(NAME_KEY)||"{}")||{}}catch(e){NAMES={}}
 
-function blankGear(){return {link:"",src:"",pieces:[]}}
+function blankGear(){return {name:"",link:"",src:"",pieces:[]}}
 function normGear(g){
   g=g&&typeof g==="object"?g:{};
-  var out={link:String(g.link||""),src:String(g.src||""),pieces:[]};
+  var out={name:String(g.name||""),link:String(g.link||""),src:String(g.src||""),pieces:[]};
   if(Array.isArray(g.pieces))g.pieces.forEach(function(p){if(p&&p.slot&&p.id)out.pieces.push({k:p.k==="e"?"e":"g",slot:String(p.slot),idType:p.idType==="spell"?"spell":"item",id:+p.id||0,src:p.src||{t:"other",raw:""},have:!!p.have})});
   return out;
 }
