@@ -87,6 +87,7 @@ local function Build(page)
     frame = parts.frames.general
     parts.reset = W.ConfirmButton(frame, L.RESET_WINDOW, L.CLICK_AGAIN, ns.Window.Reset)
     parts.resetNote = Note(frame, L.RESET_WINDOW_NOTE)
+    parts.nudge = W.Check(frame, L.NUDGE_SETTING, function(on) ns.db.notify.dungeons = on end)
 
     frame = parts.frames.minimap
     parts.minimapShow = W.Check(frame, L.MINIMAP_SHOW, function(on)
@@ -158,6 +159,8 @@ local function LayoutPage(page, width)
         W.FitButton(parts.reset, 140)
         column:Add(parts.reset, parts.reset:GetHeight())
         PlaceNote(column, parts.resetNote, inner)
+        W.FitCheck(parts.nudge)
+        column:Add(parts.nudge, parts.nudge:GetHeight(), 16)
     elseif key == "appearance" then
         LayoutAppearance(column, inner, frame)
     else
@@ -187,6 +190,7 @@ local function Refresh()
         W.SelectSubTab(parts.presets[i], ns.db.ui.text == preset[1])
     end
     parts.minimapShow:SetChecked(not ns.db.minimap.hide)
+    parts.nudge:SetChecked(ns.db.notify.dungeons)
 end
 
 ns.Window.AddTab({ key = "settings", label = L.SETTINGS, hidden = true })

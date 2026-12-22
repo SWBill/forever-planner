@@ -1107,4 +1107,34 @@ function T.reputation_cards_show_if_the_standing_is_there(ns)
     eq(ns.State.Get().sel, "a", "of the piece's character")
 end
 
+function T.entering_a_dungeon_says_what_is_needed(ns)
+    plan()
+    ns.State.Get().sel = "a"                                  -- Soul, the one logged in
+    importWarrior(ns)
+    ns.Window.Toggle()
+    local before = #STUB.printed
+    G.instance = { name = "Blackrock Spire", kind = "party", id = 229 }
+    STUB.Fire("ZONE_CHANGED_NEW_AREA")
+    STUB.RunTimers()
+    local line = STUB.printed[#STUB.printed]
+    eq(#STUB.printed, before + 1, "one line")
+    yes(line:find("Soul needs 1 piece here", 1, true), "what's needed: " .. line)
+    yes(line:find("[Shopping list]", 1, true), "a link to the list")
+    STUB.Fire("ZONE_CHANGED_NEW_AREA")
+    STUB.RunTimers()
+    eq(#STUB.printed, before + 1, "said once a visit")
+    STUB.ClickLink("addon:GamePlan:shop")
+    STUB.RunTimers()
+    eq(GamePlanDB.ui.tab, "gear", "the link opens the shopping list")
+    eq(GamePlanDB.ui.sub.gear, "shopping")
+    G.instance = nil
+    STUB.Fire("ZONE_CHANGED_NEW_AREA")
+    STUB.RunTimers()
+    ns.db.notify.dungeons = false
+    G.instance = { name = "Blackrock Spire", kind = "party", id = 229 }
+    STUB.Fire("ZONE_CHANGED_NEW_AREA")
+    STUB.RunTimers()
+    eq(#STUB.printed, before + 1, "turned off in Settings")
+end
+
 return T

@@ -259,11 +259,12 @@ For entering gear sources by hand, and for tidying imported ones.
 | Bags and equipped gear | Login, window open, and after bag or gear changes (`BAG_UPDATE_DELAYED`, `PLAYER_EQUIPMENT_CHANGED`) |
 | Bank | When the bank opens, and after bag changes while it's open. Not on closing: the game has already stopped showing it. |
 | Legacy challenges and points | Login, window open. Plus "achievement earned", which reads only when the achievement is a Legacy challenge. A done challenge is never re-read. |
+| Worn enchants | With the bags and worn gear: each worn item link's enchant ID (0.8.0). |
 | Reputations | Login, window open, and five seconds after a burst of `UPDATE_FACTION` (reputation comes with every kill). Shown on the Character card's Reputation tab (0.7.3). |
 
 **Left out until a feature needs them** (section 0: nothing is read that nothing uses): honour rank (Forever has no API for it found so far), gold, currencies, Legacy perks, Explore Azeroth per character and quest chains. The website doesn't use any of them yet; each comes back with the feature that does.
 
-**Listeners, window open or closed:** level-up (below max level, not on bank characters), bag changes, gear changes, skill-ups, reputation changes, the bank opening, a profession window opening and "achievement earned". The closing events (bank, profession window) are only listened for while that window is open. Bag and skill events are frequent in play, but each burst costs one short read.
+**Listeners, window open or closed:** level-up (below max level, not on bank characters), bag changes, gear changes, skill-ups, reputation changes, entering a new zone (for the dungeon line), the bank opening, a profession window opening and "achievement earned". The closing events (bank, profession window) are only listened for while that window is open. Bag and skill events are frequent in play, but each burst costs one short read.
 
 **Combat:** a scan due during combat waits for combat to end.
 
@@ -613,6 +614,14 @@ Built in sections, each tested by the owner before the next.
      - Saved data: `GamePlanDB.profiles[name]` holds each plan, `GamePlanDB.profile` the one in use; existing data becomes the "Default" profile in a saved-data upgrade.
      - UI: the Account & data card gains a Profile picker in its header (where the Gear planner button sits on the Character page) and a Profiles section in its Data tab: new (blank), copy the current one, rename, delete (second click to confirm; the last profile can't be deleted).
    - Further pages to follow as they are mocked up.
+8e. **After the redesign (0.8.0, 22 Dec 2026)**, agreed from Claude's suggestions, each kept to the planner's scope:
+   - **Gear lists.** A character keeps several lists: the active one (`char.gear`) feeds the shopping list, ticks and the dungeon line; the others (`char.gearLists`) are planned ahead, e.g. pre-BiS active while phase 1 raid gear is planned. The planner opens on the active list; a picker views another ("Planning ahead. The shopping list uses Main list." with Make active), and a Lists popup names, adds, deletes and makes lists active (`Model/GearLists.lua`). Importing, adding, clearing and editing work on the list being viewed; the game ticks pieces in every list. The website keeps the lists round-trip (`gearLists`, `gear.name`) but doesn't show them.
+   - **Undo after import, and Clear all** for the list being viewed (second click to confirm, then Undo).
+   - **Pieces another character can send.** Bags and bank also count copies that aren't soulbound (`bagsFree`, `bankFree`; worn gear is always bound). A piece another character holds that way gets a small bag badge and "Forthe has one to send, in their bank". It isn't ticked: it hasn't reached the character yet.
+   - **Enchants from worn gear.** Item links carry the enchant's ID; `data/enchants.json` (compiled by `tools/extract-enchants.py` from OneForAll's table, generated from the Forever client database) says which ID each enchanting spell or enchant item applies; all 88 enchants in the owner's lists are covered. Two checks: the enchant on the planned item (or in a slot with no item planned) ticks itself; the enchant on a different item, a stand-in until the planned piece is got, shows an amber tick and says so. Read with the bags (`facts.worn`).
+   - **Reputation on the shopping list.** A reputation card's faction name is green when every piece's character has the standing it needs, red when one hasn't (white until the game has shown their reputations), and opens that character's Reputation tab. Each tile's standing is coloured the same way.
+   - **The dungeon line.** Entering a dungeon or raid, one chat line: "Soul needs 3 pieces here (North 2, East 1) [Shopping list]", for the logged-in character's active list, once a visit, nothing when nothing's needed. The link opens the shopping list on that section (addon links reach EventRegistry's "SetItemRef", as Alts Forever and Syndicator use). On by default; Settings > General turns it off.
+   - **Not done, by choice:** more on the minimap button (kept plain), material counts across the account (inventory addons do it), and sync (section 7).
 9. **Sync:** dropped (section 7).
 10. **Polish:** first-run help, `/gameplan help`, the in-game check list, a closed test with a few players, then the public beta.
 

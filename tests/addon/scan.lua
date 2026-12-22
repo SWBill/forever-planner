@@ -337,7 +337,7 @@ end
 function T.listeners_are_only_the_designed_ones(ns)
     G.player.level = 30
     login()
-    local idle = "ACHIEVEMENT_EARNED,BAG_UPDATE_DELAYED,BANKFRAME_OPENED,PLAYER_EQUIPMENT_CHANGED,PLAYER_LEVEL_UP,SKILL_LINES_CHANGED,TRADE_SKILL_SHOW,UPDATE_FACTION"
+    local idle = "ACHIEVEMENT_EARNED,BAG_UPDATE_DELAYED,BANKFRAME_OPENED,PLAYER_ENTERING_WORLD,PLAYER_EQUIPMENT_CHANGED,PLAYER_LEVEL_UP,SKILL_LINES_CHANGED,TRADE_SKILL_SHOW,UPDATE_FACTION,ZONE_CHANGED_NEW_AREA"
     eq(listening(), idle, "events")
     ns.Window.Open()
     eq(listening(), idle, "events with the window open")

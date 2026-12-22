@@ -134,7 +134,7 @@ function Shop.Sections(chars, names, held)
                         local n = Count(row.entries)
                         if n > 1 then row.label = row.label .. Kit.Color("muted", " · " .. n) end
                     end
-                    cards[#cards + 1] = { title = card.title, rows = rows, entries = card.entries,
+                    cards[#cards + 1] = { title = card.title, rows = rows, entries = card.entries, zone = stop.zone, wing = key,
                         sub = stop.unknownZone and Kit.Color("warn", L.ZONE_UNKNOWN:format(stop.zone)) or nil }
                 end
             else

@@ -10,7 +10,7 @@ ns.ICON_PATH = "Interface\\Icons\\inv_inscription_scroll_kings"
 
 local PREFIX = "|cffffd100" .. ns.L.TITLE .. ":|r "
 
--- Chat output, only ever in answer to something the player asked for.
+-- Chat output: answers to commands, and the dungeon line (UI/Nudge.lua), which can be turned off.
 function ns.Print(text)
     print(PREFIX .. text)
 end

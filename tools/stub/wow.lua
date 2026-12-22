@@ -417,7 +417,27 @@ STUB.game = {
                                 -- isHeader, isChild, isHeaderWithRep }
     folded = {},                -- factionID -> { name, currentStanding }: under a folded heading,
                                 -- so only answered by ID
+    instance = nil,             -- { name, kind = "party"/"raid", id } while inside one
 }
+
+function IsInInstance()
+    local i = STUB.game.instance
+    if not i then return false, "none" end
+    return true, i.kind
+end
+function GetInstanceInfo()
+    local i = STUB.game.instance or { name = "Orgrimmar", kind = "none", id = 1 }
+    return i.name, i.kind, 1, "Normal", 5, 0, false, i.id
+end
+-- Addon links in chat: the game hands them to EventRegistry's "SetItemRef"; STUB.ClickLink(link)
+-- clicks one.
+local itemRefCallbacks = {}
+EventRegistry = { RegisterCallback = function(_, event, fn, owner)
+    if event == "SetItemRef" then itemRefCallbacks[#itemRefCallbacks + 1] = fn end
+end }
+function STUB.ClickLink(link)
+    for _, fn in ipairs(itemRefCallbacks) do fn(nil, link) end
+end
 
 -- The Reputation window's list, and factions by ID (folded ones too; nil for one the character
 -- can't have).

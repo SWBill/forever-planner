@@ -19,6 +19,7 @@ local DEFAULTS = {
         -- width, height and pos are only saved once the player moves or resizes the window
     },
     minimap = { hide = false, angle = ns.DEFAULT_MINIMAP_ANGLE },
+    notify = { dungeons = true },   -- the chat line on entering a dungeon or raid (UI/Nudge.lua)
     facts = {},                     -- character GUID -> snapshot (Model/Facts.lua)
     -- the account's Legacy challenges (Scan/Legacy.lua): achievement ID -> our challenge ID (or
     -- false if unmatched), the game build they were found in, completed challenges, points
