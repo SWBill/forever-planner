@@ -547,6 +547,7 @@ end
 local QUALITY = { [0] = { .62, .62, .62 }, [1] = { 1, 1, 1 }, [2] = { .12, 1, 0 }, [3] = { 0, .44, .87 },
     [4] = { .64, .21, .93 }, [5] = { 1, .5, 0 }, [6] = { .9, .8, .5 } }
 local TICK = "Interface\\RAIDFRAME\\ReadyCheck-Ready"
+local HELD = "Interface\\Icons\\INV_Misc_Bag_08"
 local CLEAR = "Interface\\Buttons\\UI-GroupLoot-Pass-Up"
 
 -- Equipment slot names the game's empty-slot art goes by.
@@ -583,7 +584,8 @@ end
 -- A pool of tiles. onClick(data, mouseButton) for a filled tile; onEmpty(data) for an empty
 -- socket; onClear(data) for a filled tile's ✕ (only shown where spec.canClear).
 -- spec = { slot (label above), icon, quality, round (a spell), empty (the slot, for its art),
--- ticked, detail (text below), tooltip = function(GameTooltip), data, canClear }
+-- ticked, held (another character has one to send), detail (text below), tooltip =
+-- function(GameTooltip), data, canClear }
 function Parts.Tiles(parent, handlers)
     handlers = handlers or {}
     local SIZE = 36
@@ -608,6 +610,10 @@ function Parts.Tiles(parent, handlers)
         t.glow:Hide()
         t.tick = t:CreateTexture(nil, "OVERLAY", nil, 3)
         t.tick:SetTexture(TICK)
+        -- Held by another of the account's characters: a small bag in the top left corner.
+        t.held = t:CreateTexture(nil, "OVERLAY", nil, 3)
+        t.held:SetTexture(HELD)
+        t.held:SetTexCoord(.08, .92, .08, .92)
         t.clear = CreateFrame("Button", nil, t)
         t.clear:SetNormalTexture(CLEAR)
         t.clear:SetSize(16, 16)
@@ -664,6 +670,7 @@ function Parts.Tiles(parent, handlers)
         for _, edge in ipairs(t.edges) do edge:SetVertexColor(r, g, b, spec.round and 0 or 1) end
         t.round = spec.round
         t.tick:SetShown(spec.ticked == true)
+        t.held:SetShown(spec.held == true and spec.ticked ~= true)
         t:Show()
         return t
     end
@@ -692,6 +699,7 @@ function Parts.Tiles(parent, handlers)
         Put(t.glow, t, ix, iy, SIZE, SIZE)
         t.glow:Hide()
         if t.tick:IsShown() then Put(t.tick, t, ix + SIZE - 11, iy + SIZE - 11, 16, 16) end
+        if t.held:IsShown() then Put(t.held, t, ix - 4, iy - 4, 15, 15) end
         t.clear:ClearAllPoints()
         t.clear:SetPoint("TOPLEFT", t, "TOPLEFT", ix + SIZE - 9, -(iy - 7))
         Put(t.detail, t, -4, iy + SIZE + 4, w + 8, Style.Line("small") * self.lines)

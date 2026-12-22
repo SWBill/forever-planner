@@ -467,7 +467,7 @@ C_Container = {
     GetContainerItemInfo = function(bag, slot)
         local item = STUB.game.bags[bag] and STUB.game.bags[bag][slot]
         if not item then return nil end
-        return { itemID = item[1], stackCount = item[2] }
+        return { itemID = item[1], stackCount = item[2], isBound = item.bound == true }
     end,
 }
 function GetInventoryItemID(unit, slot) return STUB.game.equipped[slot] end

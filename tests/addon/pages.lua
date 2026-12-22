@@ -1047,4 +1047,17 @@ function T.clear_all_and_undo(ns)
     eq(char(ns, "b").gear.pieces, old, "back")
 end
 
+function T.pieces_another_character_can_send(ns)
+    G.bags[0] = { { 22150, 1 }, { 12936, 1, bound = true }, slots = 16 }     -- in Soul's bags
+    plan()
+    importWarrior(ns)                                                         -- Udder's plan
+    local neck, wrist = pieceTile("Neck"), pieceTile("Wrist")
+    eq(neck.held:IsShown(), true, "Soul's spare neck can be sent")
+    eq(wrist.held:IsShown(), false, "a soulbound copy can't")
+    eq(#ns.Pages.HeldElsewhere(char(ns, "a"), char(ns, "a").gear.pieces[1] or { k = "g", idType = "item", id = 22150 }), 0,
+        "a character's own bags don't count as elsewhere")
+    open(ns, "gear", "shopping")
+    eq(pieceTile("Neck").held:IsShown(), true, "on the shopping list too")
+end
+
 return T

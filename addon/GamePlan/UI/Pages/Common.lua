@@ -138,6 +138,29 @@ function Pages.ListName(list, n)
     return n == 0 and L.LIST_MAIN or L.LIST_N:format(n + 1)
 end
 
+-- The account's other characters holding a copy of a gear item that isn't soulbound, so could be
+-- sent: { { char, where = L.HELD_BAGS or L.HELD_BANK } }. Empty for a piece already had.
+function Pages.HeldElsewhere(char, piece)
+    local out = {}
+    if piece.have or piece.k ~= "g" or piece.idType ~= "item" then return out end
+    for _, other in ipairs(State.Get().chars) do
+        local facts = other ~= char and Pages.Facts(other)
+        local seen = facts and facts.items and facts.items[piece.id]
+        if seen then
+            if (seen.bagsFree or 0) > 0 then out[#out + 1] = { char = other, where = L.HELD_BAGS } end
+            if (seen.bankFree or 0) > 0 then out[#out + 1] = { char = other, where = L.HELD_BANK } end
+        end
+    end
+    return out
+end
+
+-- Tooltip lines for a piece another character could send.
+function Pages.AddHeldLines(tooltip, held)
+    for _, h in ipairs(held) do
+        tooltip:AddLine(L.HELD_BY:format(Kit.ClassName(h.char.cls, h.char.name), h.where), .9, .8, .5)
+    end
+end
+
 -- How many pieces a character still has to get.
 function Pages.ToGet(char)
     local n = 0
