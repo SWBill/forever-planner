@@ -5,8 +5,8 @@
 local _, ns = ...
 local L = ns.L
 
-local function Tab(key, label, shown)
-    ns.Window.AddTab({ key = key, label = label, shown = shown })
+local function Tab(key, label)
+    ns.Window.AddTab({ key = key, label = label })
 end
 
 Tab("roster", L.TAB_ROSTER)
@@ -15,4 +15,3 @@ Tab("gear", L.TAB_GEAR)
 Tab("professions", L.TAB_PROFESSIONS)
 Tab("legacy", L.TAB_LEGACY)
 Tab("account", L.TAB_ACCOUNT)
-Tab("sync", L.TAB_SYNC, function() return ns.db.sync.unlocked end)

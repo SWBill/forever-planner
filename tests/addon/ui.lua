@@ -130,18 +130,6 @@ function T.tabs_in_website_order(ns)
     eq(table.concat(labels, ","), "Roster,Character,Gear,Professions,Legacy Points,Account & data", "tabs")
 end
 
-function T.sync_tab_only_when_unlocked(ns)
-    login()
-    ns.Window.Open()
-    eq(#buttonsNamed("Sync"), 0, "Sync tab before link")
-    STUB.Slash("link")
-    eq(#buttonsNamed("Sync"), 1, "Sync tab after link")
-    ns.Window.Open("sync")
-    STUB.Slash("unlink")
-    eq(#buttonsNamed("Sync"), 0, "Sync tab after unlink")
-    eq(GamePlanDB.ui.tab, "roster", "moved off the hidden tab")
-end
-
 function T.clicking_tabs_selects_them(ns)
     login()
     ns.Window.Open()

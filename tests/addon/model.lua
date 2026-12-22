@@ -179,7 +179,7 @@ end
 function T.old_plan_becomes_the_default_profile(ns)
     GamePlanDB = { version = 2, state = { chars = { { id = "p1", name = "Soul" } } } }
     login()
-    eq(GamePlanDB.version, 3, "upgraded")
+    eq(GamePlanDB.version, 4, "upgraded")
     eq(GamePlanDB.state, nil, "the old place is empty")
     eq(ns.State.ProfileName(), "Default", "in use")
     eq(ns.State.Get().chars[1].name, "Soul", "the plan kept")

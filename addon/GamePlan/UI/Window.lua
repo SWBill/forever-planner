@@ -14,7 +14,7 @@ local MIN_WIDTH, MIN_HEIGHT, MAX_WIDTH, MAX_HEIGHT = 640, 420, 1800, 1300
 local TITLE_HEIGHT = 24      -- the portrait frame's title bar
 local SCROLLBAR_SPACE = 28
 
-local tabs = {}              -- in display order: { key, label, shown, hidden, button }
+local tabs = {}              -- in display order: { key, label, hidden, button }
 local tabsByKey = {}
 local pages = {}             -- tab key -> page
 local current = {}           -- { tab = spec }
@@ -23,8 +23,8 @@ local layoutPending = false
 
 -- Registration (done by page files as they load) -----------------------------------------------
 
--- spec = { key, label, shown = function, hidden = true }
--- `hidden` tabs (Settings) have no tab button; `shown` hides a tab while it returns false.
+-- spec = { key, label, hidden = true }
+-- `hidden` tabs (Settings) have no tab button.
 function Window.AddTab(spec)
     tabs[#tabs + 1] = spec
     tabsByKey[spec.key] = spec
@@ -46,7 +46,7 @@ local function PageId(tab)
 end
 
 local function TabShown(tab)
-    return not tab.hidden and (not tab.shown or tab.shown())
+    return not tab.hidden
 end
 
 -- Runs a page step. An error goes to the game's error handler; the return says if it worked.
@@ -122,19 +122,15 @@ local function LayoutTabs()
     for _, tab in ipairs(tabs) do
         local button = tab.button
         if button then
-            local shown = TabShown(tab)
-            button:SetShown(shown)
-            if shown then
-                W.FitTab(button)
-                button:ClearAllPoints()
-                if previous then
-                    button:SetPoint("TOPLEFT", previous, "TOPRIGHT", 3, 0)
-                else
-                    button:SetPoint("TOPLEFT", frame, "BOTTOMLEFT", 11, 2)
-                end
-                W.SelectTab(button, tab == current.tab)
-                previous = button
+            W.FitTab(button)
+            button:ClearAllPoints()
+            if previous then
+                button:SetPoint("TOPLEFT", previous, "TOPRIGHT", 3, 0)
+            else
+                button:SetPoint("TOPLEFT", frame, "BOTTOMLEFT", 11, 2)
             end
+            W.SelectTab(button, tab == current.tab)
+            previous = button
         end
     end
 end
@@ -320,7 +316,7 @@ function Window.Reset()
     if frame then Place() end
 end
 
--- Style and sync changes ---------------------------------------------------------------------------
+-- Style changes ---------------------------------------------------------------------------------
 
 ns.Bus.On("Window", ns.MSG.STYLE_CHANGED, function()
     for _, page in pairs(pages) do page.stale = true end
@@ -330,11 +326,6 @@ ns.Bus.On("Window", ns.MSG.STYLE_CHANGED, function()
         LayoutChrome()
         ShowPage(true)
     end
-end)
-
-ns.Bus.On("Window", ns.MSG.SYNC_CHANGED, function()
-    if not (frame and frame:IsShown()) then return end
-    if TabShown(current.tab) or current.tab.hidden then LayoutChrome() else Window.Open(tabs[1].key) end
 end)
 
 ns.Bus.On("Window", ns.MSG.STATE_CHANGED, RefreshSoon)

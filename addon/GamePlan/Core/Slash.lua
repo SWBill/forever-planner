@@ -35,15 +35,6 @@ Slash.Add("mem", function()
     ns.Print(L.MEMORY:format(GetAddOnMemoryUsage(ns.NAME)))
 end, L.HELP_MEM)
 
--- Hidden: sync stays out of sight unless you know these (ADDON_DESIGN.md 7.1).
-local function SetSync(on)
-    ns.db.sync.unlocked = on
-    ns.Print(on and L.SYNC_ON or L.SYNC_OFF)
-    ns.Bus.Fire(ns.MSG.SYNC_CHANGED, on)
-end
-Slash.Add("link", function() SetSync(true) end)
-Slash.Add("unlink", function() SetSync(false) end)
-
 Slash.Add("debug", function()
     ns.db.debug = not ns.db.debug
     ns.Print(ns.db.debug and L.DEBUG_ON or L.DEBUG_OFF)

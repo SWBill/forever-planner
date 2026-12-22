@@ -4,13 +4,12 @@
 
 local addonName, ns = ...
 
-local DB_VERSION = 3
+local DB_VERSION = 4
 
 ns.DEFAULT_MINIMAP_ANGLE = 225
 
 local DEFAULTS = {
     debug = false,
-    sync = { unlocked = false },
     ui = {
         scale = 100,                -- window size, percent; frames only (UI/Style.lua)
         text = 100,                 -- text size, percent; independent of the window size
@@ -41,6 +40,8 @@ local UPGRADES = {
         db.profile = "Default"
         db.state = nil
     end,
+    -- 4: website sync is dropped; the addon stands on its own (ADDON_DESIGN.md step 9).
+    [4] = function(db) db.sync = nil end,
 }
 
 local function Load()

@@ -9,7 +9,6 @@ ns.MSG = {
     STATE_CHANGED = "STATE_CHANGED",    -- the plan changed
     FACTS_CHANGED = "FACTS_CHANGED",    -- a scan stored new facts
     STYLE_CHANGED = "STYLE_CHANGED",    -- fonts, text size or window size changed
-    SYNC_CHANGED = "SYNC_CHANGED",      -- sync was unlocked or hidden
     WINDOW_SHOWN = "WINDOW_SHOWN",      -- the main window opened (scans refresh what it shows)
     WINDOW_HIDDEN = "WINDOW_HIDDEN",    -- the main window closed
     NAMES_CHANGED = "NAMES_CHANGED",    -- item or quest names the game was asked for have loaded

@@ -26,23 +26,24 @@ end
 function T.saved_data_created_with_defaults(ns)
     STUB.Login("GamePlan")
     eq(type(GamePlanDB), "table", "GamePlanDB")
-    eq(GamePlanDB.version, 3, "version")
-    eq(GamePlanDB.sync.unlocked, false, "sync.unlocked")
+    eq(GamePlanDB.version, 4, "version")
     eq(ns.db, GamePlanDB, "ns.db")
 end
 
 function T.old_typed_locations_dropped(ns)
-    GamePlanDB = { version = 1, locations = { npcs = { [777] = "A Vendor" }, list = {} }, sync = { unlocked = true } }
+    GamePlanDB = { version = 1, locations = { npcs = { [777] = "A Vendor" }, list = {} }, sync = { unlocked = true },
+        minimap = { hide = true } }
     STUB.Login("GamePlan")
-    eq(GamePlanDB.version, 3, "upgraded")
+    eq(GamePlanDB.version, 4, "upgraded")
     eq(GamePlanDB.locations, nil, "typed locations gone")
-    eq(GamePlanDB.sync.unlocked, true, "the rest kept")
+    eq(GamePlanDB.sync, nil, "website sync gone")
+    eq(GamePlanDB.minimap.hide, true, "the rest kept")
 end
 
 function T.existing_settings_kept_and_gaps_filled(ns)
-    GamePlanDB = { version = 1, sync = { unlocked = true }, debug = nil, extra = "kept" }
+    GamePlanDB = { version = 4, minimap = { hide = true }, debug = nil, extra = "kept" }
     STUB.Login("GamePlan")
-    eq(GamePlanDB.sync.unlocked, true, "player's setting")
+    eq(GamePlanDB.minimap.hide, true, "player's setting")
     eq(GamePlanDB.debug, false, "filled default")
     eq(GamePlanDB.extra, "kept", "unknown key")
 end
@@ -187,7 +188,6 @@ function T.help_lists_only_public_commands(ns)
     STUB.Login("GamePlan")
     STUB.Slash("help")
     eq(printedContains("/gameplan mem"), true, "mem listed")
-    eq(printedContains("link"), false, "link listed")
     eq(printedContains("debug"), false, "debug listed")
 end
 
@@ -209,17 +209,6 @@ function T.unknown_command_explained(ns)
     STUB.Login("GamePlan")
     STUB.Slash("frobnicate")
     eq(printedContains("Unknown command"), true, "message")
-end
-
-function T.link_and_unlink_toggle_sync(ns)
-    STUB.Login("GamePlan")
-    local seen = {}
-    ns.Bus.On("test", ns.MSG.SYNC_CHANGED, function(_, on) seen[#seen + 1] = tostring(on) end)
-    STUB.Slash("link")
-    eq(GamePlanDB.sync.unlocked, true, "after link")
-    STUB.Slash("unlink")
-    eq(GamePlanDB.sync.unlocked, false, "after unlink")
-    eq(table.concat(seen, ","), "true,false", "SYNC_CHANGED")
 end
 
 function T.debug_toggle(ns)

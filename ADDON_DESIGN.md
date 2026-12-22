@@ -47,7 +47,7 @@ AI-written addons have a bad name for messy, wasteful code. This addon has to st
 4. **Plans belong to the player.** Goals, planned challenges, effort tags, notes, gear plans and manual ticks can be changed on either side. Changes from the other side go through an Accept/Ignore review list.
 5. **Fully independent.** Character data only ever comes from the game. Nothing is read from other addons.
 6. **Characters exist once they've been logged into.** A character the addon hasn't seen while logged in doesn't exist for it, even if the website knows them (section 4.2).
-7. **Sync with the website is hidden.** A player who downloads the addon never sees anything about the website (section 7.1).
+7. **No sync with the website** (decided 22 Dec 2026). The website inspired the addon and is being phased out; publicly, the addon is its own thing. Nothing in the addon mentions or needs the website.
 8. **Built to be published.** The owner comes first, but it should be clean enough for CurseForge.
 
 ---
@@ -65,7 +65,7 @@ AI-written addons have a bad name for messy, wasteful code. This addon has to st
 | Icon | `inv_inscription_scroll_kings`, file ID 979575. Loaded by file ID, with `Interface\Icons\inv_inscription_scroll_kings` as the fallback. Used in the addon list, on the minimap button, in the addon compartment and as the window's portrait. |
 | Interface | `16001` (Forever 1.60.x). Forever-only TOC. |
 | Optional dependencies | `LibSharedMedia-3.0` only, to list extra fonts if another addon has loaded it. |
-| Bundled libraries | LibDeflate (zlib licence), for sync codes. Nothing else. |
+| Bundled libraries | None. |
 | Fonts | Blizzard's standard UI fonts by default. Fonts from LibSharedMedia can be picked if present. No fonts bundled. |
 | Licence | All Rights Reserved (`LICENSE.txt` in the addon folder). No GPL code may be copied in; other addons are for learning from only. |
 | Name check | No addon called "Game Plan" was found, 18 Dec 2026. Near neighbours: War Plan and Master Plan (retail mission tables), and Forever's class "Plan" family (MagePlan, WarriorPlan). |
@@ -90,7 +90,6 @@ GamePlan/
   Core/DB.lua              saved data: defaults, upgrade steps, accessors
   Core/Slash.lua           slash commands
   Core/Util.lua            small shared helpers (copy, clamp, time, colour)
-  Core/JSON.lua            JSON encode/decode for sync payloads
   Core/Codec.lua           GP1 codes: JSON -> deflate -> base64url + checksum
 
   Data/Master.lua          GENERATED from data/master.json (section 5.1)
@@ -112,9 +111,6 @@ GamePlan/
   Logic/Gear.lua           port of the shopping list, craft status and cost totals
   Logic/WowheadImport.lua  port of the website's Wowhead Sources reader
 
-  Sync/Export.lua          export string into saved data at logout; GP1 code on request
-  Sync/Import.lua          read a GP1 code, work out changes
-  Sync/Review.lua          three-way compare and the review list (section 7.6)
 
   UI/Style.lua             fonts and text size: our own font objects (section 8.3)
   UI/Colors.lua            class colours and the few website colours used inside pages (added with the first page that uses them)
@@ -130,7 +126,6 @@ GamePlan/
   UI/Pages/Professions.lua
   UI/Pages/Legacy.lua
   UI/Pages/Account.lua
-  UI/Pages/Sync.lua        hidden until unlocked
   UI/Pages/Settings.lua
 ```
 
@@ -300,67 +295,9 @@ For entering gear sources by hand, and for tidying imported ones.
 
 ---
 
-## 7. Sync with the website
+## 7. Sync with the website (dropped)
 
-### 7.1 Kept hidden
-
-- **In game:** `/gameplan link` unlocks sync for this WoW account. It isn't in `/gameplan help` or anywhere in the interface. Once unlocked, a Sync tab and a Sync section in Settings appear. `/gameplan unlink` hides them again.
-- **On the website:** the import and export controls only appear once sync has been used, or after a hidden switch (`?link` added to the address once, then remembered).
-
-### 7.2 Game → website: the saved data file
-
-1. At logout or `/reload`, the addon writes `GamePlanDB.export` as one JSON string, so the website only needs to find one string, not read a whole Lua table.
-2. The website's **Import from game** asks for `WTF\Account\<account>\SavedVariables\GamePlan.lua`.
-3. In Chrome and Edge the website remembers the file, so later imports are one click plus the browser's permission prompt. Firefox asks for the file each time.
-4. **Backup:** the Sync tab can show the same export as a code to copy.
-
-### 7.3 Website → game: a pasted code
-
-Addons can't read files, so this is copy and paste. **Export to game** on the website makes a `GP1:` code. It's pasted into the Sync tab, followed by **Review**. It only carries plans, so it stays small.
-
-### 7.4 Code format
-
-```
-GP1:<dataVersion>:<base64url of raw-deflate(JSON payload)>:<crc32 hex>
-```
-
-- Website side: the browser's built-in `CompressionStream("deflate-raw")`.
-- Game side: LibDeflate, with our own base64url.
-- A bad checksum or a different data version is refused with a clear message, and nothing changes.
-
-### 7.5 Payload
-
-```
-{ "app": "gameplan", "fmt": 1, "dataVersion": N, "from": "game" | "web", "at": unixTime,
-  "syncId": "s-<random>", "basedOn": "<syncId of the last sync this side accepted>",
-  "state":  { ...plan state, section 4.1... },
-  "facts":  { ...section 4.3, game -> website only... },
-  "legacy": { ...account-wide challenges, game -> website only... } }
-```
-
-### 7.6 Three-way compare and the review list
-
-Each side keeps the **baseline**: a copy of the state at the last accepted sync, with its `syncId`. When a payload arrives, every field is compared across the baseline, this side now, and the incoming copy.
-
-| Case | Result |
-|---|---|
-| Fact from the game | Applied automatically. Listed as "Updated from game", with nothing to accept. |
-| Only the other side changed it | Listed with **Accept** and **Ignore**. |
-| Only this side changed it | Kept. Not listed. |
-| Both changed it differently | Listed as a conflict showing both values. You pick one. |
-| Character added or removed on the other side | Listed. A removal always needs confirming. |
-
-- The list is grouped by character in roster order, with **Accept all** and **Ignore all** per group and for the whole list.
-- An ignored change stays ignored until either side changes that field again.
-- Both sides have the same review screen with the same wording.
-- After review, this side's state becomes the new baseline, under the incoming `syncId`.
-- If `basedOn` matches no known baseline, every difference is listed for review, and nothing but game facts is applied automatically.
-
-### 7.7 Google Drive
-
-Unchanged on the website. The baseline lives inside the plan, so it travels with Drive sync.
-
----
+Dropped on 22 Dec 2026, before it was built: sync was only ever for the owner to move data across quickly, and the website is being phased out. The hidden `/gameplan link` and `unlink` commands, the hidden Sync tab and the saved `sync` setting were taken out in 0.8.0 (saved data version 4 removes the setting). The plan's shape still follows the website's where the logic was ported with parity tests, which costs nothing and keeps those tests meaningful.
 
 ## 8. User interface
 
@@ -515,7 +452,7 @@ The game can't open web pages, so this is copy and paste.
 
 ### 8.8 Website-only features
 
-Google Drive sync, CSV export and import, and Wowhead links. In game, the Sync tab and game tooltips take their place.
+Google Drive sync, CSV export and import, and Wowhead links. In game, game tooltips take their place.
 
 ### 8.9 Docking (later)
 
@@ -568,9 +505,9 @@ When a vendor window opens, the shopping list can sit beside it, filtered to tha
 Built in sections, each tested by the owner before the next.
 
 1. **Check the client:** done 18 Dec 2026 (section 8.1 and 6.2). The "likely" templates get checked on the first in-game test.
-2. **Core:** Init, Events, Bus, DB, Slash, Util; the stand-in game and test runner. Done 18 Dec 2026: 23 tests. `Core/JSON.lua` and `Core/Codec.lua` arrive with sync (step 9).
+2. **Core:** Init, Events, Bus, DB, Slash, Util; the stand-in game and test runner. Done 18 Dec 2026: 23 tests.
 3. **Style and window:** font objects, the window, tabs and sub-tabs, the page lifecycle, the minimap button, Settings (Appearance and Minimap). This proves the look and the font rule early. Done 18 Dec 2026: 58 tests in all, including one that fails if restyling or resizing creates any new frame. The other tabs show placeholder pages until built (`UI/Pages/Placeholders.lua`, deleted line by line as real pages arrive). The Settings class colour option waits for the character pages.
-4. **Data:** master data and its build script, State, Characters, Facts. Done 19 Dec 2026. The website now reads its tables from the generated block (checked page by page against the old version: identical) and keeps the `gp` field. Parity tests (`tools/parity/`) run the website's own `normState` against the addon's port on messy plans. 78 tests in all. Note for step 9: the JSON reader must turn a `null` inside an array into a placeholder rather than a gap, as the website treats `null` entries as blank characters.
+4. **Data:** master data and its build script, State, Characters, Facts. Done 19 Dec 2026. The website now reads its tables from the generated block (checked page by page against the old version: identical) and keeps the `gp` field. Parity tests (`tools/parity/`) run the website's own `normState` against the addon's port on messy plans. 78 tests in all.
 5. **Scans:** every scan in section 6, with the schedule and the "done is done" rule. Done 19 Dec 2026: 126 tests in all. The first in-game test of it found that logout reads come back empty, so the schedule now reads after login and on change instead (6.1). The read list was cut to what the website uses (section 6.1). `Logic/Legacy.lua` (allProfs, charStatus, account) came forward from step 6 because crediting needs it.
 6. **Logic:** Legacy, Professions, Advisor and Gear ports, with parity tests. Done 19 Dec 2026: 485 tests in all: 130 addon tests and 355 parity cases (the Advisor's run each plan for every Who, 321 runs in all).
    - Logic the website kept inside its page code was first moved into named website functions, unchanged in behaviour: `legacySummary`, `profCoverage`, `advCounts` and `advView`. Checked page by page (13 pages) and view by view (97 Advisor, Legacy and Professions views, with and without Hardcore characters): identical.
@@ -669,15 +606,14 @@ Built in sections, each tested by the owner before the next.
        - **Advisor**: the side list is its category filter (All categories = the whole account). **Who** is a row of underlined name tabs like the shopping list's section tabs: Everyone, then each character in class colour with how many suggestions they have left. Then the tally by effort tag, then the suggestions, planned first, then the rest easiest first: status icon, challenge name, the reason line (in Everyone, the character's name first in class colour), the effort tag (editable; with a character picked it applies to that character only), and Add to plan / "On the plan". The Advisor tab shows its count of suggestions not yet planned.
    - **Account & data (agreed 21 Dec 2026):** one card like the character card, no side list (there's one account): the addon icon in a ring, the account name large, "Horde · Normal ruleset" in faction colour, chips "Characters 7", "Legacy 12 +20 / 65", "Gear still to get 41". Two tabs:
      - **Details**: Account name, Faction, Ruleset (with the PvP ruleset note), Account notes.
-     - **Data**: a short summary (saved on logout or /reload; how many characters and how they're added; last read from the game), then **Start fresh** in a red-edged box, second click to confirm. Sync's controls join this tab when unlocked.
-   - **Settings (agreed 21 Dec 2026):** still opened by the gear icon in the title bar. The Character layout: a raised list of sections (General, Appearance, Minimap button; Sync when unlocked), each entry with its icon and a one-line description; the picked section opens a card (icon in a ring, name large, description) with its options, a grey note under each. General: Reset window. Appearance: text size and window size sliders, heading / body / number fonts, and a live preview of the fonts. Minimap button: show it, reset its position.
+     - **Data**: a short summary (saved on logout or /reload; how many characters and how they're added; last read from the game), then **Start fresh** in a red-edged box, second click to confirm.
+   - **Settings (agreed 21 Dec 2026):** still opened by the gear icon in the title bar. The Character layout: a raised list of sections (General, Appearance, Minimap button), each entry with its icon and a one-line description; the picked section opens a card (icon in a ring, name large, description) with its options, a grey note under each. General: Reset window. Appearance: text size and window size sliders, heading / body / number fonts, and a live preview of the fonts. Minimap button: show it, reset its position.
    - **Profiles (requested 21 Dec 2026):** several named plans that can be swapped, as most addons offer.
      - A profile holds the plan: the account details, every character's planned values and notes, gear plans, effort tags, ignored challenges. What the game reports (facts: levels, skills, items, recipes, Legacy progress, names) is shared by every profile, so switching never loses game data, and every profile sees the same characters.
      - Saved data: `GamePlanDB.profiles[name]` holds each plan, `GamePlanDB.profile` the one in use; existing data becomes the "Default" profile in a saved-data upgrade.
      - UI: the Account & data card gains a Profile picker in its header (where the Gear planner button sits on the Character page) and a Profiles section in its Data tab: new (blank), copy the current one, rename, delete (second click to confirm; the last profile can't be deleted).
-     - Sync with the website uses the profile in use; the website keeps one plan. To settle when building step 9.
    - Further pages to follow as they are mocked up.
-9. **Sync:** export, codes, baseline, review list, and the website changes in section 10.
+9. **Sync:** dropped (section 7).
 10. **Polish:** first-run help, `/gameplan help`, the in-game check list, a closed test with a few players, then the public beta.
 
 ---

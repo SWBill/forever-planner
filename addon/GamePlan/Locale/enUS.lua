@@ -17,8 +17,6 @@ L.UNKNOWN_COMMAND = "Unknown command. Type /gameplan help for the list."
 
 L.MEMORY = "Memory in use: %.0f KB"
 
-L.SYNC_ON = "Sync is unlocked for this account."
-L.SYNC_OFF = "Sync is hidden."
 L.DEBUG_ON = "Debug messages on."
 L.DEBUG_OFF = "Debug messages off."
 
@@ -27,7 +25,6 @@ L.HELP_MINIMAP = "/gameplan minimap - show or hide the minimap button"
 
 L.SETTINGS = "Settings"
 L.PAGE_ERROR = "Something went wrong drawing this page. It will try again next time you open it."
-L.NOT_BUILT = "This page isn't built yet. It will match the website's %s page."
 
 -- Tabs and sub-tabs, as named on the website
 L.TAB_ROSTER = "Roster"
@@ -36,7 +33,6 @@ L.TAB_GEAR = "Gear"
 L.TAB_PROFESSIONS = "Professions"
 L.TAB_LEGACY = "Legacy Points"
 L.TAB_ACCOUNT = "Account & data"
-L.TAB_SYNC = "Sync"
 L.SUB_DETAILS = "Details"
 L.SUB_PROFESSIONS = "Professions"
 L.SUB_LEGACY = "Legacy"
