@@ -127,7 +127,7 @@ function T.tabs_in_website_order(ns)
     for _, f in ipairs(STUB.Clickables(GamePlanFrame)) do
         if f.template == "PanelTabButtonTemplate" then labels[#labels + 1] = f:GetText() end
     end
-    eq(table.concat(labels, ","), "Roster,Character,Gear,Professions,Legacy Points,Account & data", "tabs")
+    eq(table.concat(labels, ","), "Roster,Character,Gear,Professions,Legacy Points,Account & data,Info", "tabs")
 end
 
 function T.clicking_tabs_selects_them(ns)

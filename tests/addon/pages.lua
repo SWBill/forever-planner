@@ -93,7 +93,7 @@ end
 local PAGES = { { "roster" }, { "character", "details" }, { "character", "professions" }, { "character", "legacy" },
     { "gear", "planner" }, { "gear", "shopping" }, { "professions" }, { "legacy", "progress" }, { "legacy", "advisor" },
     { "account", "details" }, { "account", "data" }, { "settings", "general" }, { "settings", "appearance" },
-    { "settings", "minimap" } }
+    { "settings", "minimap" }, { "info" } }
 
 -- Every page, every control -------------------------------------------------------------------------
 
@@ -1135,6 +1135,24 @@ function T.entering_a_dungeon_says_what_is_needed(ns)
     STUB.Fire("ZONE_CHANGED_NEW_AREA")
     STUB.RunTimers()
     eq(#STUB.printed, before + 1, "turned off in Settings")
+end
+
+function T.info_page(ns)
+    plan()
+    open(ns, "info")
+    says("Version " .. ns.VERSION, "the version")
+    says("game build 70959", "the build, for reports")
+    says("Report missing data")
+    says("Regrowth")
+    yes(STUB.texturesUsed["Interface\\AddOns\\GamePlan\\Media\\Regrowth"], "the guild banner")
+    local urls = {}
+    for _, b in ipairs(STUB.EditBoxes(GamePlanFrame)) do if b:IsVisible() then urls[b:GetText()] = b end end
+    yes(urls["https://discord.gg/regrowth"], "Discord to copy")
+    yes(urls["https://regrowth.gg/"], "the website to copy")
+    local curse = urls["https://www.curseforge.com/wow/addons/game-plan-legacy-and-alt-planner"]
+    yes(curse, "CurseForge to copy")
+    STUB.Type(curse, "something else")
+    eq(curse:GetText(), "https://www.curseforge.com/wow/addons/game-plan-legacy-and-alt-planner", "typing changes nothing")
 end
 
 return T

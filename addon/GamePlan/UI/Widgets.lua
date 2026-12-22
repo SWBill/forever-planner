@@ -249,6 +249,17 @@ function W.Edit(parent, opts, get, set)
     return box
 end
 
+-- A box holding text to copy (a web address: the game can't open one). Clicking selects it all,
+-- ready for Ctrl+C; typing in it changes nothing.
+function W.CopyBox(parent, text)
+    local box = W.Edit(parent, { maxLetters = 200 }, function() return text end, function() end)
+    box:SetText(text)
+    box:SetScript("OnEditFocusGained", function(self) self:SetText(text); self:HighlightText() end)
+    box:SetScript("OnTextChanged", function(self, user) if user then self:SetText(text); self:HighlightText() end end)
+    box:SetScript("OnEditFocusLost", function(self) self:SetText(text) end)
+    return box
+end
+
 -- A notes box: several lines, growing with its text. onResize() is called when its height
 -- changes, so the page can lay out again.
 function W.Notes(parent, get, set, onResize)
