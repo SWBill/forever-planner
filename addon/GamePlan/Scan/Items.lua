@@ -77,6 +77,20 @@ function ItemsScan.Carried(items)
     return true
 end
 
+-- What's worn in each slot and its enchant: { [inventory slot] = { item, enchant } } (enchant 0 for
+-- none), from the item links (item:ID:enchantID:...). Nil if the game hid one.
+function ItemsScan.Worn()
+    local worn = {}
+    for slot = INVSLOT_FIRST_EQUIPPED, INVSLOT_LAST_EQUIPPED do
+        local link = GetInventoryItemLink("player", slot)
+        if link ~= nil and not Plain(link) then return nil end
+        local item, enchant
+        if link then item, enchant = link:match("item:(%d+):(%d*)") end
+        if item then worn[slot] = { item = tonumber(item), enchant = tonumber(enchant) or 0 } end
+    end
+    return worn
+end
+
 -- Reads the bank into `items`, leaving its bag and equipped counts as they were.
 function ItemsScan.Bank(items)
     local bank, free = ReadContainers(BANK, {}, {})

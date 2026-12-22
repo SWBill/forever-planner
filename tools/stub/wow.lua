@@ -407,6 +407,7 @@ STUB.game = {
     bags = { [0] = { slots = 16 } }, -- bag index -> { { id, count }, ... } (false for an empty slot;
                                 -- slots = n for a size larger than the list)
     equipped = {},              -- inventory slot -> item ID
+    enchanted = {},             -- inventory slot -> enchant ID on the worn item
     achievements = {},          -- category -> { id, ... }
     achievementInfo = {},       -- id -> { name, desc, completed, points }
     renown = 0, maxPoints = 65, build = "70959",
@@ -471,6 +472,12 @@ C_Container = {
     end,
 }
 function GetInventoryItemID(unit, slot) return STUB.game.equipped[slot] end
+-- A worn item's link, with its enchant (STUB.game.enchanted[slot] = enchant ID) as the game writes it.
+function GetInventoryItemLink(unit, slot)
+    local id = STUB.game.equipped[slot]
+    if not id then return nil end
+    return "|cff1eff00|Hitem:" .. id .. ":" .. (STUB.game.enchanted[slot] or "") .. "::::::::60:::::|h[Item " .. id .. "]|h|r"
+end
 
 local function trade() return STUB.game.trade or {} end
 C_TradeSkillUI = {

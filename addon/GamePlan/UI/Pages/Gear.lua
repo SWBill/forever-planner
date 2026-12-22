@@ -387,8 +387,9 @@ local function SlotTile(tiles, i, char, slot, piece, kind, names)
         local found = FoundIn(char, piece)
         local tribute = Shop.IsTribute(piece.src.zone, piece)
         local held = Pages.HeldElsewhere(char, piece)
+        local enchant = Pages.EnchantState(char, (Pages.ViewedList(char)), piece)
         tiles:Fill(i, { slot = slot, icon = Parts.IconFor(piece.idType, piece.id), quality = Parts.QualityOf(piece.id),
-            round = piece.idType == "spell", ticked = piece.have, held = #held > 0,
+            round = piece.idType == "spell", ticked = piece.have, held = #held > 0, partial = enchant == "other",
             detail = tribute and L.TRIBUTE or Text.Brief(piece.src, Names()),
             data = { char = char, piece = piece }, canClear = true,
             tooltip = function(tooltip)
@@ -397,6 +398,7 @@ local function SlotTile(tiles, i, char, slot, piece, kind, names)
                 tooltip:AddLine(Text.Where(piece.src, names), 1, 1, 1, true)
                 if found then tooltip:AddLine(found, .37, .82, .41) end
                 Pages.AddHeldLines(tooltip, held)
+                if enchant == "other" then tooltip:AddLine(L.ENCHANT_ON_OTHER, 1, .72, .2, true) end
                 tooltip:AddLine(L.TILE_HINT, .6, .6, .6)
             end })
     else

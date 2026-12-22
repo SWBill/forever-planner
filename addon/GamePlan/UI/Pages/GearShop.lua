@@ -238,11 +238,14 @@ function Shop.View(frame, onClick)
                                 if detail ~= "" then lines = 2 end
                             end
                             local held = ns.Pages.HeldElsewhere(e.c, p)
+                            local enchant = ns.Pages.EnchantState(e.c, e.c.gear, p)
                             card.tiles:Fill(n, { slot = p.slot, icon = Parts.IconFor(p.idType, p.id), quality = Parts.QualityOf(p.id),
-                                round = p.idType == "spell", ticked = p.have, held = #held > 0, detail = text, data = e,
+                                round = p.idType == "spell", ticked = p.have, held = #held > 0, partial = enchant == "other",
+                                detail = text, data = e,
                                 tooltip = function(tooltip)
                                     Text.Tooltip(p.idType, p.id)(tooltip)
                                     ns.Pages.AddHeldLines(tooltip, held)
+                                    if enchant == "other" then tooltip:AddLine(L.ENCHANT_ON_OTHER, 1, .72, .2, true) end
                                     tooltip:AddLine(L.TILE_HINT, .6, .6, .6)
                                 end })
                         end

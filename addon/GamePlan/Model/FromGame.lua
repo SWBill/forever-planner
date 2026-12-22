@@ -99,6 +99,48 @@ function FromGame.Items(char, items)
     return changed
 end
 
+-- Enchants against what's worn (ADDON_DESIGN.md 12, step 8e). A worn item's link carries its
+-- enchant's ID; the shipped tables say which ID each enchanting spell or enchant item puts on.
+local INV_SLOT = { Head = 1, Neck = 2, Shoulders = 3, Chest = 5, Waist = 6, Legs = 7, Feet = 8, Wrist = 9, Hands = 10,
+    ["Ring 1"] = 11, ["Ring 2"] = 12, ["Trinket 1"] = 13, ["Trinket 2"] = 14, Back = 15, ["Main Hand"] = 16,
+    ["Off Hand"] = 17, Ranged = 18 }
+
+-- The enchant ID a planned enchant puts on gear, or nil if we don't know it.
+local function EnchantID(piece)
+    local locations = ns.Locations
+    if piece.idType == "spell" then return locations.ENCHANT_SPELLS[piece.id] end
+    return locations.ENCHANT_ITEMS[piece.id]
+end
+
+-- How a planned enchant of gear list `list` stands against `worn` (facts.worn): "done" when it's
+-- on the planned item, or on whatever is worn in a slot with no item planned; "other" when it's on
+-- a different item than the one planned (a stand-in until the planned piece is got); nil when it
+-- isn't worn at all.
+function FromGame.EnchantState(list, piece, worn)
+    if piece.k ~= "e" or not worn then return nil end
+    local slot = worn[INV_SLOT[piece.slot]]
+    local enchant = EnchantID(piece)
+    if not (slot and enchant and slot.enchant == enchant) then return nil end
+    for _, p in ipairs(list.pieces) do
+        if p.k == "g" and p.slot == piece.slot then return p.id == slot.item and "done" or "other" end
+    end
+    return "done"
+end
+
+-- Ticks each planned enchant that's on the planned item (or in a slot with none planned), in every
+-- gear list. Like items, a tick is never removed.
+function FromGame.Enchants(char, worn)
+    local changed = false
+    local function Tick(list)
+        for _, piece in ipairs(list.pieces) do
+            if not piece.have and FromGame.EnchantState(list, piece, worn) == "done" then piece.have, changed = true, true end
+        end
+    end
+    Tick(char.gear)
+    for _, list in ipairs(char.gearLists or {}) do Tick(list) end
+    return changed
+end
+
 -- Who a challenge can be credited to: not a character left out of Legacy, and only one who
 -- could have earned it (that class, that craft, not hardcore for PvP).
 local function Eligible(char, challenge)

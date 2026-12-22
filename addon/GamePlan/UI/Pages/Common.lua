@@ -154,6 +154,12 @@ function Pages.HeldElsewhere(char, piece)
     return out
 end
 
+-- A planned enchant against what the character wears: "done", "other" (on a stand-in item) or nil.
+function Pages.EnchantState(char, list, piece)
+    local facts = Pages.Facts(char)
+    return ns.FromGame.EnchantState(list, piece, facts and facts.worn)
+end
+
 -- Tooltip lines for a piece another character could send.
 function Pages.AddHeldLines(tooltip, held)
     for _, h in ipairs(held) do

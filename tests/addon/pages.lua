@@ -1060,4 +1060,29 @@ function T.pieces_another_character_can_send(ns)
     eq(pieceTile("Neck").held:IsShown(), true, "on the shopping list too")
 end
 
+function T.worn_enchants_tick_or_show_a_stand_in(ns)
+    -- Wrist 20011 (Enchant Bracer - Superior Stamina) on the planned wrist; Hands 25080 (Enchant
+    -- Gloves - Superior Agility) on other gloves than the planned ones.
+    plan()
+    ns.State.Get().sel = "a"                                    -- the plan of Soul, who is logged in
+    importWarrior(ns)
+    local soul = char(ns, "a")
+    local function piece(slot, k)
+        for _, p in ipairs(soul.gear.pieces) do if p.slot == slot and p.k == k then return p end end
+    end
+    local wristItem = piece("Wrist", "g").id
+    table.insert(soul.gear.pieces, { k = "g", slot = "Hands", idType = "item", id = 500, src = { t = "other", raw = "" }, have = false })
+    G.equipped = { [9] = wristItem, [10] = 99999 }
+    G.enchanted = { [9] = ns.Locations.ENCHANT_SPELLS[20011], [10] = ns.Locations.ENCHANT_SPELLS[25080] }
+    yes(G.enchanted[9] and G.enchanted[10], "the shipped enchant IDs")
+    STUB.Fire("PLAYER_EQUIPMENT_CHANGED")
+    STUB.RunTimers()
+    eq(piece("Wrist", "e").have, true, "the enchant on the planned item ticks")
+    eq(piece("Hands", "e").have, false, "on a stand-in it doesn't")
+    open(ns, "gear", "planner")
+    local tile = tile(function(d) return d.piece == piece("Hands", "e") end)
+    eq(tile.tick:IsShown(), true, "a tick shows")
+    eq(tile.tick.vertex[2] < 1, true, "in amber, for the stand-in")
+end
+
 return T

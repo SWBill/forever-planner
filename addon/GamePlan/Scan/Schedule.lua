@@ -60,7 +60,13 @@ local function ReadCarried()
     facts.items = facts.items or {}
     if not Scan.Items.Carried(facts.items) then return false end
     facts.seen.items = time()
-    return FromGame.Items(me, facts.items)
+    local changed = FromGame.Items(me, facts.items)
+    local worn = Scan.Items.Worn()
+    if worn then
+        facts.worn = worn
+        changed = FromGame.Enchants(me, worn) or changed
+    end
+    return changed
 end
 
 local function ReadBank()

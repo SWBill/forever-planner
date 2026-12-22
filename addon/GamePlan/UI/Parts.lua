@@ -584,7 +584,7 @@ end
 -- A pool of tiles. onClick(data, mouseButton) for a filled tile; onEmpty(data) for an empty
 -- socket; onClear(data) for a filled tile's ✕ (only shown where spec.canClear).
 -- spec = { slot (label above), icon, quality, round (a spell), empty (the slot, for its art),
--- ticked, held (another character has one to send), detail (text below), tooltip =
+-- ticked, partial (an enchant on a stand-in item), held (another character has one to send), detail (text below), tooltip =
 -- function(GameTooltip), data, canClear }
 function Parts.Tiles(parent, handlers)
     handlers = handlers or {}
@@ -669,7 +669,10 @@ function Parts.Tiles(parent, handlers)
         else r, g, b = unpack(QUALITY[spec.quality or 1] or QUALITY[1]) end
         for _, edge in ipairs(t.edges) do edge:SetVertexColor(r, g, b, spec.round and 0 or 1) end
         t.round = spec.round
-        t.tick:SetShown(spec.ticked == true)
+        -- An amber tick: the enchant is there, on a stand-in item.
+        t.tick:SetShown(spec.ticked == true or spec.partial == true)
+        t.tick:SetDesaturated(spec.partial == true and not spec.ticked)
+        if spec.partial and not spec.ticked then t.tick:SetVertexColor(1, .72, .2) else t.tick:SetVertexColor(1, 1, 1) end
         t.held:SetShown(spec.held == true and spec.ticked ~= true)
         t:Show()
         return t

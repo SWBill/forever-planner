@@ -47,6 +47,7 @@ const npcs = JSON.parse(fs.readFileSync(path.join(ROOT, "data", "npcs.json"), "u
 delete npcs._note;
 const places = JSON.parse(fs.readFileSync(path.join(ROOT, "data", "places.json"), "utf8"));
 const wings = JSON.parse(fs.readFileSync(path.join(ROOT, "data", "wings.json"), "utf8"));
+const enchants = JSON.parse(fs.readFileSync(path.join(ROOT, "data", "enchants.json"), "utf8"));
 for (const id of Object.keys(places.npcs)) {
     if (npcs[id] && npcs[id] !== places.npcs[id]) throw new Error("NPC " + id + " is named twice: " + npcs[id] + " / " + places.npcs[id]);
     npcs[id] = places.npcs[id];
@@ -66,7 +67,7 @@ function lua(value, indent) {
 const lines = [
     "-- Game Plan -- Data/Locations.lua",
     "-- Written by tools/build-locations.js from data/prebis/*.txt, data/npcs.json, data/places.json",
-    "-- and data/wings.json.",
+    "-- data/wings.json and data/enchants.json.",
     "-- Do not edit by hand.",
     "-- NPCS: NPC names (the game can't tell an addon an NPC's name).",
     "-- ITEM_SOURCES: where each item in the owner's pre-BiS lists comes from, as the website reads it.",
@@ -75,6 +76,7 @@ const lines = [
     "-- English names, used until the game gives its own.",
     "-- ITEM_WINGS: zone -> item -> the wing it drops in, for dungeons with wings; TRIBUTE: the items",
     "-- in Dire Maul North's tribute chest.",
+    "-- ENCHANT_SPELLS, ENCHANT_ITEMS: the enchant ID an enchanting spell or enchant item puts on gear.",
     "",
     "local _, ns = ...",
     "ns.Locations = {",
@@ -104,6 +106,13 @@ for (const zone of Object.keys(wings.wings).sort((a, b) => a - b)) {
 lines.push("    },", "    TRIBUTE = {");
 for (let i = 0; i < wings.tribute.length; i += 8) {
     lines.push("        " + wings.tribute.slice(i, i + 8).map((id) => "[" + id + "] = true").join(", ") + ",");
+}
+for (const [name, map] of [["ENCHANT_SPELLS", enchants.spells], ["ENCHANT_ITEMS", enchants.items]]) {
+    lines.push("    },", "    " + name + " = {");
+    const ids = Object.keys(map).sort((a, b) => a - b);
+    for (let i = 0; i < ids.length; i += 8) {
+        lines.push("        " + ids.slice(i, i + 8).map((id) => "[" + id + "] = " + map[id]).join(", ") + ",");
+    }
 }
 lines.push("    },", "}", "");
 const text = lines.join("\n");
