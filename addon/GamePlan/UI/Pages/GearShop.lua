@@ -10,9 +10,13 @@ local Parts, Gear, Text, Util = ns.Parts, ns.Gear, ns.GearText, ns.Util
 local Shop = {}
 ns.GearShop = Shop
 
--- The shipped bosses of each instance by key ("n:<npc>" or "b:<name>"), for their wings.
+local TRIBUTE_ZONE = 2557          -- Dire Maul
+
+-- The wing a piece drops in: its boss's, else the item's own (shipped from AtlasLoot, which also
+-- places trash drops). Returns the wing (nil for "any wing") and whether the instance has wings.
 local BOSS_WING
-local function WingOf(zone, src)
+local function WingOf(zone, piece)
+    local src = piece.src
     if not BOSS_WING then
         BOSS_WING = {}
         for _, inst in ipairs(ns.Locations.INSTANCES) do
@@ -25,7 +29,13 @@ local function WingOf(zone, src)
     end
     local map = BOSS_WING[zone]
     if not map then return nil, false end
-    return map[ns.LocationLogic.BossKey(src)], true
+    local items = ns.Locations.ITEM_WINGS[zone]
+    return map[ns.LocationLogic.BossKey(src)] or (piece.idType == "item" and items and items[piece.id]), true
+end
+
+-- Dire Maul North's tribute chest: its items get a row of their own.
+function Shop.IsTribute(zone, piece)
+    return zone == TRIBUTE_ZONE and piece.idType == "item" and ns.Locations.TRIBUTE[piece.id] == true
 end
 
 -- The faction a shipped quartermaster sells for.
@@ -97,7 +107,8 @@ function Shop.Sections(chars, names, held)
                 -- A card per wing where the instance has wings, rows per boss.
                 local byWing, order, zoneName = {}, {}, stop.name
                 for _, entry in ipairs(group.entries) do
-                    local wing, winged = WingOf(stop.zone, entry.p.src)
+                    local wing, winged = WingOf(stop.zone, entry.p)
+                    if Shop.IsTribute(stop.zone, entry.p) then wing = "North" end
                     local key = winged and (wing or "*") or ""
                     if not byWing[key] then
                         local title = zoneName
@@ -111,7 +122,7 @@ function Shop.Sections(chars, names, held)
                     local card = byWing[key]
                     local rows, rowByBoss = {}, {}
                     for _, entry in ipairs(card.entries) do
-                        local label = BossName(entry.p.src, names)
+                        local label = Shop.IsTribute(stop.zone, entry.p) and L.TRIBUTE_ROW or BossName(entry.p.src, names)
                         if not rowByBoss[label] then
                             rowByBoss[label] = { label = label, entries = {} }
                             rows[#rows + 1] = rowByBoss[label]
@@ -167,8 +178,8 @@ end
 
 -- Drawing ----------------------------------------------------------------------------------------
 
--- The cards of a shopping list on `frame`. handlers.onTick(entry) when a tile is clicked.
-function Shop.View(frame, onTick)
+-- The cards of a shopping list on `frame`. onClick(entry, mouseButton) when a tile is clicked.
+function Shop.View(frame, onClick)
     local view = { frame = frame }
     view.heads = Kit.Pool(function() return Parts.SectionHead(frame) end)
     view.cards = Kit.Pool(function()
@@ -180,7 +191,7 @@ function Shop.View(frame, onTick)
         card.ribbon:SetTextColor(1, .9, .5)
         card.labels = Kit.Pool(function() return W.Text(frame, "label") end)
         card.tiles = Parts.Tiles(frame, { onClick = function(data, button)
-            if button ~= "RightButton" then onTick(data) end
+            onClick(data, button)
         end })
         card.tiles.width = 64
         function card:Hide()
@@ -228,7 +239,10 @@ function Shop.View(frame, onTick)
                             end
                             card.tiles:Fill(n, { slot = p.slot, icon = Parts.IconFor(p.idType, p.id), quality = Parts.QualityOf(p.id),
                                 round = p.idType == "spell", ticked = p.have, detail = text, data = e,
-                                tooltip = Text.Tooltip(p.idType, p.id) })
+                                tooltip = function(tooltip)
+                                    Text.Tooltip(p.idType, p.id)(tooltip)
+                                    tooltip:AddLine(L.TILE_HINT, .6, .6, .6)
+                                end })
                         end
                         row.last = n
                     end

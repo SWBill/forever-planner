@@ -653,6 +653,52 @@ function T.dungeons_split_by_wing(ns)
     says("Blackrock Spire · Upper", "the wrist's boss is in Upper Blackrock Spire")
 end
 
+-- A plan of hand-made pieces for Udder (b).
+local function piecesFor(ns, list)
+    local pieces = {}
+    for _, p in ipairs(list) do
+        pieces[#pieces + 1] = { k = "g", slot = p[1], idType = "item", id = p[2], src = p[3], have = false }
+    end
+    char(ns, "b").gear.pieces = pieces
+    ns.State.Get().sel = "b"
+end
+
+function T.items_find_their_wing_without_a_boss(ns)
+    plan()
+    piecesFor(ns, {
+        { "Wrist", 18497, { t = "zonedrop", zone = 2557 } },       -- Sublime Wristguards: Guard Mol'dar, North
+        { "Hands", 13181, { t = "zonedrop", zone = 1583 } },       -- Demonskin Gloves: Burning Felguard, Lower
+    })
+    open(ns, "gear", "shopping")
+    says("Dire Maul · North")
+    says("Blackrock Spire · Lower")
+    yes(not shown():find("(any wing)", 1, true), "nothing left on an any-wing card")
+end
+
+function T.tribute_items_get_their_own_row(ns)
+    plan()
+    piecesFor(ns, {
+        { "Chest", 18530, { t = "drop", zone = 2557, npc = 14324 } },   -- Ogre Forged Hauberk, from the tribute chest
+        { "Head", 18526, { t = "drop", zone = 2557, npc = 14324 } },    -- Crown of the Ogre King, King Gordok himself
+    })
+    open(ns, "gear", "shopping")
+    says("Dire Maul · North")
+    says("Tribute run")
+    open(ns, "gear", "planner")
+    says("Tribute", "the planner's note under the piece")
+end
+
+function T.right_click_on_the_shopping_list_edits(ns)
+    plan()
+    importWarrior(ns)
+    open(ns, "gear", "shopping")
+    click("All characters")
+    STUB.Click(pieceTile("Back"), "RightButton")
+    STUB.RunTimers()
+    says("Edit Back", "the edit popup")
+    eq(char(ns, "b").gear.pieces[3].have, false, "a right click doesn't tick")
+end
+
 function T.shopping_for_the_whole_account(ns)
     plan()
     importWarrior(ns)

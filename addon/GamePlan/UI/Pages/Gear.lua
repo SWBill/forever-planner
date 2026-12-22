@@ -193,8 +193,14 @@ local function ClearSlot(data)
     Changed()
 end
 
-local function ShopTick(entry)
+local function ShopClick(entry, button)
     local piece = entry.p
+    if button == "RightButton" then
+        -- The popup edits the picked character's plan: pick whose piece it is.
+        State.Get().sel = entry.c.id
+        OpenAdd(nil, nil, piece)
+        return
+    end
     piece.have = not piece.have
     if piece.have then
         view.held[piece] = true
@@ -243,7 +249,7 @@ local function Build(frame)
     shopping:SetAllPoints(frame)
     parts.shopping = shopping
     parts.sections = Parts.SectionTabs(shopping, function(key) ns.db.ui.sub.shopping = key; Changed() end)
-    parts.shop = Shop.View(shopping, ShopTick)
+    parts.shop = Shop.View(shopping, ShopClick)
     parts.allDone = W.Text(shopping, "note")
 end
 
@@ -253,14 +259,16 @@ end
 local function SlotTile(tiles, i, char, slot, piece, kind, names)
     if piece then
         local found = FoundIn(char, piece)
+        local tribute = Shop.IsTribute(piece.src.zone, piece)
         tiles:Fill(i, { slot = slot, icon = Parts.IconFor(piece.idType, piece.id), quality = Parts.QualityOf(piece.id),
-            round = piece.idType == "spell", ticked = piece.have, detail = Text.Brief(piece.src, Names()),
+            round = piece.idType == "spell", ticked = piece.have, detail = tribute and L.TRIBUTE or Text.Brief(piece.src, Names()),
             data = { char = char, piece = piece }, canClear = true,
             tooltip = function(tooltip)
                 Text.Tooltip(piece.idType, piece.id)(tooltip)
                 tooltip:AddLine(" ")
                 tooltip:AddLine(Text.Where(piece.src, names), 1, 1, 1, true)
                 if found then tooltip:AddLine(found, .37, .82, .41) end
+                tooltip:AddLine(L.TILE_HINT, .6, .6, .6)
             end })
     else
         tiles:Fill(i, { slot = slot, empty = slot, detail = "", data = { kind = kind, slot = slot } })

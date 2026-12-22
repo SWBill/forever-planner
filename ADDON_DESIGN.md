@@ -615,6 +615,8 @@ Built in sections, each tested by the owner before the next.
    - Enchant sockets: Head, Shoulders, Back, Chest, Wrist, Hands, Legs, Feet, Main Hand, Off Hand, Ranged, plus any other slot an imported enchant names.
    - Ticking enchants from the worn item is not built (still a possible extra).
    - Wing card names read "Blackrock Spire · Upper", "Dire Maul · East"; trash reads "Stratholme (any wing)".
+   - 0.7.4: a piece's wing is its boss's, else the item's own from `data/wings.json` (compiled by `tools/extract-wings.py` from AtlasLoot Classic Forever's dungeon tables: Blackrock Spire, Dire Maul and Scarlet Monastery, trash included; an item AtlasLoot lists in two wings stays on "(any wing)"). Dire Maul North's tribute-chest items get their own "Tribute run" row on the North card, and "Tribute" under the tile on the planner.
+   - 0.7.4: right-click edits a piece on the shopping list too (picking whose piece it is in All characters), and every tile's tooltip says "Click: tick or untick · Right-click: edit". Shift-click is left to the game (linking the item in chat).
    - The profile picker sits in the Account card's top right; the Data tab renames, copies, adds and deletes profiles.
    - Characters set to Ignore professions also drop out of Recipes wanted (website too).
    - The roster's top row: This character (with a level bar and a "Shopping list · N pieces" button), then Characters, Professions and Legacy Points cards that open their tabs.

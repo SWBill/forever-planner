@@ -1,11 +1,14 @@
 -- Game Plan -- Data/Locations.lua
--- Written by tools/build-locations.js from data/prebis/*.txt, data/npcs.json and data/places.json.
+-- Written by tools/build-locations.js from data/prebis/*.txt, data/npcs.json, data/places.json
+-- and data/wings.json.
 -- Do not edit by hand.
 -- NPCS: NPC names (the game can't tell an addon an NPC's name).
 -- ITEM_SOURCES: where each item in the owner's pre-BiS lists comes from, as the website reads it.
 -- INSTANCES: every dungeon and raid with its bosses, by NPC (or by name where no ID is known).
 -- VENDORS: the reputation quartermasters and the currency vendor; FACTIONS and CURRENCIES:
 -- English names, used until the game gives its own.
+-- ITEM_WINGS: zone -> item -> the wing it drops in, for dungeons with wings; TRIBUTE: the items
+-- in Dire Maul North's tribute chest.
 
 local _, ns = ...
 ns.Locations = {
@@ -600,5 +603,91 @@ ns.Locations = {
     },
     CURRENCIES = {
         [3469] = "Tarnished Undermine Real",
+    },
+    ITEM_WINGS = {
+        [796] = {
+            [3456] = "Library", [6829] = "Cathedral", [6830] = "Cathedral", [6831] = "Cathedral", [7146] = "Library", [7495] = "Cathedral",
+            [7682] = "Graveyard", [7683] = "Graveyard", [7684] = "Graveyard", [7685] = "Graveyard", [7686] = "Graveyard", [7687] = "Graveyard",
+            [7688] = "Graveyard", [7689] = "Graveyard", [7690] = "Graveyard", [7691] = "Graveyard", [7708] = "Graveyard", [7709] = "Graveyard",
+            [7710] = "Library", [7711] = "Library", [7712] = "Library", [7713] = "Library", [7714] = "Library", [7717] = "Armory",
+            [7718] = "Armory", [7719] = "Armory", [7720] = "Cathedral", [7721] = "Cathedral", [7722] = "Cathedral", [7723] = "Cathedral",
+            [7724] = "Cathedral", [7726] = "Cathedral", [7731] = "Graveyard", [7756] = "Library", [8157] = "Cathedral", [11262] = "Cathedral",
+            [19507] = "Cathedral", [19508] = "Cathedral", [19509] = "Cathedral", [23168] = "Graveyard", [23169] = "Graveyard", [23170] = "Graveyard",
+            [23192] = "Armory", [33154] = "Graveyard", [33176] = "Graveyard", [33182] = "Graveyard", [33184] = "Graveyard", [33277] = "Graveyard",
+            [33292] = "Graveyard", [34068] = "Graveyard", [37011] = "Graveyard", [37012] = "Graveyard", [211817] = "Graveyard", [211844] = "Graveyard",
+            [211847] = "Graveyard", [211850] = "Graveyard", [211851] = "Graveyard", [252455] = "Graveyard", [252456] = "Graveyard", [252512] = "Graveyard",
+            [252513] = "Graveyard", [252822] = "Graveyard", [274290] = "Graveyard", [274291] = "Graveyard", [274293] = "Library", [274294] = "Library",
+            [274295] = "Armory",
+        },
+        [1583] = {
+            [9214] = "Lower", [12219] = "Lower", [12335] = "Lower", [12336] = "Lower", [12337] = "Lower", [12358] = "Upper",
+            [12534] = "Lower", [12582] = "Lower", [12583] = "Upper", [12586] = "Lower", [12587] = "Upper", [12588] = "Upper",
+            [12589] = "Upper", [12590] = "Upper", [12592] = "Upper", [12602] = "Upper", [12603] = "Upper", [12604] = "Upper",
+            [12605] = "Upper", [12606] = "Upper", [12608] = "Lower", [12609] = "Upper", [12621] = "Lower", [12626] = "Lower",
+            [12630] = "Upper", [12634] = "Lower", [12637] = "Lower", [12651] = "Lower", [12653] = "Lower", [12654] = "Lower",
+            [12696] = "Upper", [12709] = "Upper", [12728] = "Upper", [12731] = "Upper", [12780] = "Lower", [12806] = "Upper",
+            [12834] = "Upper", [12835] = "Lower", [12837] = "Upper", [12838] = "Lower", [12871] = "Upper", [12905] = "Upper",
+            [12926] = "Upper", [12927] = "Upper", [12929] = "Upper", [12930] = "Upper", [12935] = "Upper", [12936] = "Upper",
+            [12939] = "Upper", [12940] = "Upper", [12952] = "Upper", [12953] = "Upper", [12960] = "Upper", [12963] = "Upper",
+            [12964] = "Upper", [12965] = "Upper", [12966] = "Upper", [12967] = "Upper", [12968] = "Upper", [12969] = "Upper",
+            [13053] = "Lower", [13098] = "Upper", [13141] = "Upper", [13142] = "Upper", [13143] = "Lower", [13148] = "Lower",
+            [13161] = "Lower", [13162] = "Lower", [13163] = "Lower", [13164] = "Lower", [13166] = "Lower", [13167] = "Lower",
+            [13168] = "Lower", [13169] = "Lower", [13170] = "Lower", [13173] = "Lower", [13177] = "Lower", [13178] = "Lower",
+            [13179] = "Lower", [13181] = "Lower", [13182] = "Lower", [13183] = "Lower", [13184] = "Lower", [13185] = "Lower",
+            [13198] = "Lower", [13203] = "Lower", [13204] = "Lower", [13205] = "Lower", [13206] = "Lower", [13208] = "Lower",
+            [13210] = "Lower", [13211] = "Lower", [13212] = "Lower", [13213] = "Lower", [13218] = "Lower", [13244] = "Lower",
+            [13247] = "Lower", [13252] = "Lower", [13253] = "Lower", [13255] = "Lower", [13257] = "Lower", [13258] = "Lower",
+            [13259] = "Lower", [13260] = "Upper", [13261] = "Lower", [13282] = "Lower", [13283] = "Lower", [13284] = "Lower",
+            [13285] = "Lower", [13286] = "Lower", [13494] = "Lower", [13498] = "Upper", [13502] = "Upper", [13519] = "Upper",
+            [13522] = "Upper", [14513] = "Lower", [15730] = "Upper", [15749] = "Lower", [15775] = "Lower", [16244] = "Lower",
+            [16247] = "Upper", [16250] = "Lower", [16663] = "Upper", [16666] = "Upper", [16669] = "Upper", [16670] = "Lower",
+            [16672] = "Upper", [16674] = "Upper", [16676] = "Lower", [16679] = "Lower", [16681] = "Upper", [16688] = "Upper",
+            [16690] = "Upper", [16695] = "Upper", [16700] = "Upper", [16706] = "Upper", [16712] = "Lower", [16715] = "Lower",
+            [16717] = "Upper", [16718] = "Lower", [16721] = "Upper", [16726] = "Upper", [16729] = "Upper", [16730] = "Upper",
+            [16733] = "Upper", [17322] = "Upper", [18047] = "Upper", [18048] = "Upper", [18102] = "Upper", [18103] = "Upper",
+            [18104] = "Upper", [18657] = "Upper", [18779] = "Upper", [18784] = "Lower", [19227] = "Upper", [22225] = "Upper",
+            [22231] = "Lower", [22232] = "Lower", [22247] = "Upper", [22253] = "Upper", [22267] = "Upper", [22268] = "Upper",
+            [22269] = "Upper", [22302] = "Upper", [22306] = "Lower", [22311] = "Upper", [22313] = "Lower", [22319] = "Lower",
+            [22321] = "Lower", [22322] = "Lower", [22325] = "Lower", [22335] = "Upper", [22336] = "Upper", [22337] = "Upper",
+            [22339] = "Upper", [22340] = "Upper", [22342] = "Upper", [22343] = "Upper", [22398] = "Lower", [23320] = "Upper",
+            [24101] = "Upper", [24102] = "Upper", [249520] = "Upper", [249521] = "Lower", [252939] = "Upper", [273109] = "Upper",
+            [273115] = "Lower", [284587] = "Upper",
+        },
+        [2557] = {
+            [9260] = "North", [18240] = "North", [18249] = "East", [18250] = "North", [18255] = "East", [18258] = "North",
+            [18261] = "East", [18266] = "North", [18267] = "East", [18268] = "North", [18269] = "North", [18284] = "North",
+            [18287] = "North", [18288] = "North", [18289] = "East", [18295] = "East", [18296] = "East", [18297] = "East",
+            [18298] = "East", [18299] = "East", [18301] = "East", [18302] = "East", [18305] = "East", [18306] = "East",
+            [18307] = "East", [18308] = "East", [18309] = "East", [18310] = "East", [18311] = "East", [18312] = "East",
+            [18313] = "East", [18314] = "East", [18315] = "East", [18316] = "East", [18317] = "East", [18318] = "East",
+            [18319] = "East", [18320] = "East", [18321] = "East", [18322] = "East", [18323] = "East", [18324] = "East",
+            [18325] = "East", [18326] = "East", [18327] = "East", [18328] = "East", [18338] = "West", [18340] = "West",
+            [18344] = "West", [18345] = "West", [18346] = "West", [18347] = "West", [18349] = "West", [18350] = "West",
+            [18351] = "West", [18352] = "West", [18353] = "West", [18354] = "East", [18370] = "West", [18371] = "West",
+            [18372] = "West", [18373] = "West", [18374] = "West", [18375] = "West", [18376] = "West", [18377] = "West",
+            [18378] = "West", [18379] = "West", [18380] = "West", [18381] = "West", [18382] = "West", [18383] = "West",
+            [18384] = "West", [18385] = "West", [18386] = "West", [18387] = "West", [18388] = "West", [18389] = "West",
+            [18390] = "West", [18391] = "West", [18392] = "West", [18393] = "West", [18394] = "West", [18395] = "West",
+            [18396] = "West", [18397] = "West", [18414] = "North", [18415] = "North", [18416] = "North", [18417] = "North",
+            [18418] = "North", [18425] = "North", [18426] = "East", [18450] = "North", [18451] = "North", [18458] = "North",
+            [18459] = "North", [18460] = "North", [18462] = "North", [18463] = "North", [18464] = "North", [18475] = "North",
+            [18476] = "North", [18477] = "North", [18478] = "North", [18479] = "North", [18480] = "North", [18481] = "North",
+            [18482] = "North", [18483] = "North", [18484] = "North", [18485] = "North", [18487] = "West", [18490] = "North",
+            [18493] = "North", [18494] = "North", [18495] = "North", [18496] = "North", [18497] = "North", [18498] = "North",
+            [18499] = "North", [18500] = "North", [18502] = "North", [18503] = "North", [18505] = "North", [18507] = "North",
+            [18514] = "North", [18515] = "North", [18516] = "North", [18517] = "North", [18518] = "North", [18519] = "North",
+            [18520] = "North", [18521] = "North", [18522] = "North", [18523] = "North", [18524] = "North", [18525] = "North",
+            [18526] = "North", [18527] = "North", [18528] = "North", [18529] = "North", [18530] = "North", [18531] = "North",
+            [18532] = "North", [18533] = "North", [18534] = "North", [18537] = "North", [18538] = "North", [18640] = "North",
+            [18655] = "North", [18754] = "West", [18755] = "West", [18756] = "West", [18757] = "West", [18780] = "North",
+            [19258] = "North", [19268] = "East", [22304] = "East", [22309] = "West", [22314] = "East", [22315] = "East",
+            [22345] = "East", [22401] = "East", [22472] = "East", [23127] = "West", [23128] = "West", [23129] = "West",
+            [273120] = "West",
+        },
+    },
+    TRIBUTE = {
+        [18475] = true, [18476] = true, [18477] = true, [18478] = true, [18479] = true, [18480] = true, [18481] = true, [18482] = true,
+        [18495] = true, [18499] = true, [18500] = true, [18528] = true, [18529] = true, [18530] = true, [18531] = true, [18532] = true,
+        [18533] = true, [18534] = true, [18537] = true, [18538] = true, [18655] = true,
     },
 }

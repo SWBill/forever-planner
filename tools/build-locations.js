@@ -1,7 +1,8 @@
 // Builds the addon's location data (addon/GamePlan/Data/Locations.lua) from the owner's pre-BiS
 // lists (data/prebis/*.txt, Wowhead Sources exports), the hand-checked NPC names (data/npcs.json)
 // and the compiled places (data/places.json: every dungeon and raid with its bosses, the
-// reputation factions, the quartermasters and the currency vendor). The lists are read with the
+// reputation factions, the quartermasters and the currency vendor), and the wing each item drops
+// in (data/wings.json, compiled from AtlasLoot by tools/extract-wings.py). The lists are read with the
 // website's own reader, copied out of index.html, so the addon's table holds exactly what the
 // website would read.
 //
@@ -45,6 +46,7 @@ for (const file of lists) {
 const npcs = JSON.parse(fs.readFileSync(path.join(ROOT, "data", "npcs.json"), "utf8"));
 delete npcs._note;
 const places = JSON.parse(fs.readFileSync(path.join(ROOT, "data", "places.json"), "utf8"));
+const wings = JSON.parse(fs.readFileSync(path.join(ROOT, "data", "wings.json"), "utf8"));
 for (const id of Object.keys(places.npcs)) {
     if (npcs[id] && npcs[id] !== places.npcs[id]) throw new Error("NPC " + id + " is named twice: " + npcs[id] + " / " + places.npcs[id]);
     npcs[id] = places.npcs[id];
@@ -63,13 +65,16 @@ function lua(value, indent) {
 
 const lines = [
     "-- Game Plan -- Data/Locations.lua",
-    "-- Written by tools/build-locations.js from data/prebis/*.txt, data/npcs.json and data/places.json.",
+    "-- Written by tools/build-locations.js from data/prebis/*.txt, data/npcs.json, data/places.json",
+    "-- and data/wings.json.",
     "-- Do not edit by hand.",
     "-- NPCS: NPC names (the game can't tell an addon an NPC's name).",
     "-- ITEM_SOURCES: where each item in the owner's pre-BiS lists comes from, as the website reads it.",
     "-- INSTANCES: every dungeon and raid with its bosses, by NPC (or by name where no ID is known).",
     "-- VENDORS: the reputation quartermasters and the currency vendor; FACTIONS and CURRENCIES:",
     "-- English names, used until the game gives its own.",
+    "-- ITEM_WINGS: zone -> item -> the wing it drops in, for dungeons with wings; TRIBUTE: the items",
+    "-- in Dire Maul North's tribute chest.",
     "",
     "local _, ns = ...",
     "ns.Locations = {",
@@ -86,6 +91,20 @@ lines.push("    },", "    FACTIONS = {");
 for (const id of Object.keys(places.factions).sort((a, b) => a - b)) lines.push("        [" + id + "] = " + JSON.stringify(places.factions[id]) + ",");
 lines.push("    },", "    CURRENCIES = {");
 for (const id of Object.keys(places.currencies).sort((a, b) => a - b)) lines.push("        [" + id + "] = " + JSON.stringify(places.currencies[id]) + ",");
+lines.push("    },", "    ITEM_WINGS = {");
+for (const zone of Object.keys(wings.wings).sort((a, b) => a - b)) {
+    lines.push("        [" + zone + "] = {");
+    const items = wings.wings[zone];
+    const ids = Object.keys(items).sort((a, b) => a - b);
+    for (let i = 0; i < ids.length; i += 6) {
+        lines.push("            " + ids.slice(i, i + 6).map((id) => "[" + id + "] = " + JSON.stringify(items[id])).join(", ") + ",");
+    }
+    lines.push("        },");
+}
+lines.push("    },", "    TRIBUTE = {");
+for (let i = 0; i < wings.tribute.length; i += 8) {
+    lines.push("        " + wings.tribute.slice(i, i + 8).map((id) => "[" + id + "] = true").join(", ") + ",");
+}
 lines.push("    },", "}", "");
 const text = lines.join("\n");
 
