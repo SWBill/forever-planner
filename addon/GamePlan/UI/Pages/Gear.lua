@@ -375,7 +375,10 @@ local function Build(frame)
     shopping:SetAllPoints(frame)
     parts.shopping = shopping
     parts.sections = Parts.SectionTabs(shopping, function(key) ns.db.ui.sub.shopping = key; Changed() end)
-    parts.shop = Shop.View(shopping, ShopClick)
+    parts.shop = Shop.View(shopping, ShopClick, function(char)
+        State.Get().sel = char.id
+        ns.Window.Open("character", "reputation")
+    end)
     parts.allDone = W.Text(shopping, "note")
 end
 

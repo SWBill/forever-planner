@@ -1085,4 +1085,26 @@ function T.worn_enchants_tick_or_show_a_stand_in(ns)
     eq(tile.tick.vertex[2] < 1, true, "in amber, for the stand-in")
 end
 
+function T.reputation_cards_show_if_the_standing_is_there(ns)
+    G.reps = { { factionID = 730, name = "Stormpike Guard", currentStanding = 9500 } }    -- Honored
+    plan()
+    ns.State.Get().sel = "a"                                  -- Soul, logged in, so read
+    importWarrior(ns)
+    open(ns, "gear", "shopping")
+    local title = buttons("Stormpike Guard")[1]
+    yes(title, "the faction's card")
+    eq(title.fontString.textColor[2] < .5, true, "red: Exalted is needed, Soul is Honored")
+    G.reps[1].currentStanding = 42500
+    STUB.Fire("UPDATE_FACTION")
+    STUB.RunTimers()
+    STUB.RunTimers()                                          -- the page redraws a frame later
+    title = buttons("Stormpike Guard")[1]
+    eq(ns.Facts.Peek(G.player.guid).reps[730], 42500, "read again")
+    eq(title.fontString.textColor[1] < .5, true, "green once Exalted")
+    click("Stormpike Guard")
+    eq(GamePlanDB.ui.tab, "character", "opens the character")
+    eq(GamePlanDB.ui.sub.character, "reputation", "on the Reputation tab")
+    eq(ns.State.Get().sel, "a", "of the piece's character")
+end
+
 return T

@@ -582,27 +582,6 @@ end
 
 -- Reputation ------------------------------------------------------------------------------------------------
 
--- Classic standings: the lowest value of each (Hated .. Exalted), then the top of Exalted.
-local STANDING_FLOOR = { -42000, -6000, -3000, 0, 3000, 9000, 21000, 42000, 42999 }
-local STANDING_NAME = { "Hated", "Hostile", "Unfriendly", "Neutral", "Friendly", "Honored", "Revered", "Exalted" }
-local STANDING_COLOR = { { .8, .13, .13 }, { 1, 0, 0 }, { .93, .4, .13 }, { 1, 1, 0 }, { 0, 1, 0 }, { 0, 1, .53 },
-    { 0, 1, .8 }, { 0, 1, 1 } }
-
--- A standing's level (1-8) and how far into it: done of `need`.
-local function Standing(value)
-    for level = 8, 1, -1 do
-        if value >= STANDING_FLOOR[level] then
-            return level, value - STANDING_FLOOR[level], STANDING_FLOOR[level + 1] - STANDING_FLOOR[level]
-        end
-    end
-    return 1, 0, STANDING_FLOOR[2] - STANDING_FLOOR[1]
-end
-
--- The game's word for a level, or the English one.
-local function StandingName(level)
-    return rawget(_G, "FACTION_STANDING_LABEL" .. level) or STANDING_NAME[level]
-end
-
 -- The reputations shown for a character: by the game's heading, in the game's order.
 local function Reputations(char)
     local facts = Pages.Facts(char)
@@ -658,16 +637,16 @@ local function ReputationPage()
             for _, group in ipairs(groups) do
                 nHead = nHead + 1
                 local exalted = 0
-                for _, rep in ipairs(group.list) do if rep.value >= STANDING_FLOOR[8] then exalted = exalted + 1 end end
+                for _, rep in ipairs(group.list) do if rep.value >= Pages.STANDING_FLOOR[8] then exalted = exalted + 1 end end
                 p.heads:Get(nHead):Set(group.name, #group.list, exalted > 0 and L.N_EXALTED:format(exalted) or nil)
                 group.first = nCard + 1
                 for _, rep in ipairs(group.list) do
                     nCard = nCard + 1
                     local card = p.cards:Get(nCard)
-                    local level, done, need = Standing(rep.value)
-                    local r, g, b = unpack(STANDING_COLOR[level])
+                    local level, done, need = Pages.Standing(rep.value)
+                    local r, g, b = unpack(Pages.STANDING_COLOR[level])
                     card.name:SetText(rep.name)
-                    card.standing:SetText(StandingName(level))
+                    card.standing:SetText(Pages.StandingName(level))
                     card.standing:SetTextColor(r, g, b)
                     card.value:SetText(level < 8 and (done .. Kit.Color("muted", " / " .. need)) or "")
                     card.bar:SetFill(r * .75, g * .75, b * .75)

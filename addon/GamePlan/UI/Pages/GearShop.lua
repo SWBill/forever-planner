@@ -143,6 +143,7 @@ function Shop.Sections(chars, names, held)
                 Text.BySlot(entries, function(e) return e.p end)
                 local card = { title = stop.name, rows = { { entries = entries } }, entries = entries }
                 if cat.key == "craft" then card.sub = Crafters(state, group) end
+                if cat.key == "rep" then card.faction = stop.faction end
                 if cat.key == "vendor" then
                     local faction = VendorFaction(stop.npc)
                     card.sub = faction and names.Text("faction", faction) or nil
@@ -178,13 +179,27 @@ end
 
 -- Drawing ----------------------------------------------------------------------------------------
 
--- The cards of a shopping list on `frame`. onClick(entry, mouseButton) when a tile is clicked.
-function Shop.View(frame, onClick)
+-- Green when every piece's character has the standing it needs, red when one hasn't, white
+-- while the game hasn't shown a character's reputations.
+local function StandingColor(met)
+    if met == true then return .12, 1, .12 end
+    if met == false then return 1, .25, .25 end
+    return 1, 1, 1
+end
+
+-- The cards of a shopping list on `frame`. onClick(entry, mouseButton) when a tile is clicked;
+-- onFaction(char) when a reputation card's faction name is.
+function Shop.View(frame, onClick, onFaction)
     local view = { frame = frame }
     view.heads = Kit.Pool(function() return Parts.SectionHead(frame) end)
     view.cards = Kit.Pool(function()
-        local card = { box = Parts.Box(frame, "box"), title = W.Text(frame, "body"), badge = Parts.Badge(frame),
+        local card = { box = Parts.Box(frame, "box"), badge = Parts.Badge(frame),
             sub = W.Text(frame, "small"), foot = W.Text(frame, "small"), ribbon = W.Text(frame, "small") }
+        -- The title is a button: on a reputation card, clicking the faction opens the Reputation tab.
+        card.titleButton = CreateFrame("Button", nil, frame)
+        card.title = W.Text(card.titleButton, "body")
+        card.titleButton:SetFontString(card.title)
+        card.titleButton:SetScript("OnClick", function() if card.spec.faction then onFaction(card.repChar) end end)
         card.ribbonBg = frame:CreateTexture(nil, "ARTWORK")
         card.ribbonBg:SetColorTexture(.55, .43, .1, 1)
         card.ribbon:SetText(L.BEST_NEXT_STOP)
@@ -197,7 +212,7 @@ function Shop.View(frame, onClick)
         function card:Hide()
             self.box:Hide()
             self.badge:Hide()
-            for _, r in ipairs({ self.title, self.sub, self.foot, self.ribbon, self.ribbonBg }) do r:Hide() end
+            for _, r in ipairs({ self.titleButton, self.sub, self.foot, self.ribbon, self.ribbonBg }) do r:Hide() end
             self.labels:HideFrom(1)
             self.tiles:HideFrom(1)
         end
@@ -219,7 +234,19 @@ function Shop.View(frame, onClick)
                     nCard = nCard + 1
                     local card = self.cards:Get(nCard)
                     card.spec = spec
-                    card.title:SetText(spec.title)
+                    card.titleButton:SetText(spec.title)
+                    card.titleButton:EnableMouse(spec.faction ~= nil)
+                    if spec.faction then
+                        local met = true
+                        for _, e in ipairs(spec.entries) do
+                            local has = ns.Pages.HasStanding(e.c, spec.faction, e.p.src.standing)
+                            if has == false then met = false elseif has == nil and met then met = nil end
+                        end
+                        card.title:SetTextColor(StandingColor(met))
+                        card.repChar = spec.entries[1].c
+                    else
+                        card.title:SetTextColor(1, 1, 1)
+                    end
                     card.badge:Set(tostring(spec.count))
                     card.sub:SetText(spec.sub or "")
                     card.foot:SetText(spec.foot or "")
@@ -232,6 +259,10 @@ function Shop.View(frame, onClick)
                             n = n + 1
                             local p = e.p
                             local detail = Detail(p, names, state)
+                            if spec.faction and detail ~= "" then
+                                local r, g, b = StandingColor(ns.Pages.HasStanding(e.c, spec.faction, p.src.standing))
+                                detail = ("|cff%02x%02x%02x%s|r"):format(r * 255, g * 255, b * 255, detail)
+                            end
                             local text = detail
                             if account then
                                 text = Kit.ClassName(e.c.cls, e.c.name) .. (detail ~= "" and ("\n" .. detail) or "")
@@ -283,11 +314,14 @@ function Shop.View(frame, onClick)
         end
         card.title:ClearAllPoints()
         card.title:SetPoint("TOPLEFT", frame, "TOPLEFT", x + 10, -cy)
-        card.title:Show()
         card.title:SetWidth(0)
         local titleWidth = math.min(math.ceil(card.title:GetStringWidth()), inner - 40 - (spec.best and 90 or 0))
         card.title:SetWidth(titleWidth)
         card.title:SetWordWrap(false)
+        card.titleButton:ClearAllPoints()
+        card.titleButton:SetPoint("TOPLEFT", frame, "TOPLEFT", x + 10, -cy)
+        card.titleButton:SetSize(titleWidth, Style.Line("body"))
+        card.titleButton:Show()
         card.badge:Place(x + 10 + titleWidth + 6, cy, Style.Line("body"))
         cy = cy + Style.Line("body") + 3
         if (spec.sub or "") ~= "" then

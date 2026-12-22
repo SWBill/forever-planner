@@ -167,6 +167,40 @@ function Pages.AddHeldLines(tooltip, held)
     end
 end
 
+-- Reputation standings -------------------------------------------------------------------------------
+
+-- Classic standings: the lowest value of each (Hated .. Exalted), then the top of Exalted.
+Pages.STANDING_FLOOR = { -42000, -6000, -3000, 0, 3000, 9000, 21000, 42000, 42999 }
+local STANDING_NAME = { "Hated", "Hostile", "Unfriendly", "Neutral", "Friendly", "Honored", "Revered", "Exalted" }
+Pages.STANDING_COLOR = { { .8, .13, .13 }, { 1, 0, 0 }, { .93, .4, .13 }, { 1, 1, 0 }, { 0, 1, 0 }, { 0, 1, .53 },
+    { 0, 1, .8 }, { 0, 1, 1 } }
+
+-- A standing's level (1-8) and how far into it: done of `need`.
+function Pages.Standing(value)
+    local floor = Pages.STANDING_FLOOR
+    for level = 8, 1, -1 do
+        if value >= floor[level] then return level, value - floor[level], floor[level + 1] - floor[level] end
+    end
+    return 1, 0, floor[2] - floor[1]
+end
+
+-- The game's word for a level, or the English one.
+function Pages.StandingName(level)
+    return rawget(_G, "FACTION_STANDING_LABEL" .. level) or STANDING_NAME[level]
+end
+
+-- Whether a character's reputation with `faction` reaches `standing` (a source's "Honored" and
+-- the like): true or false, or nil when the game hasn't told us their reputations.
+function Pages.HasStanding(char, faction, standing)
+    local facts = Pages.Facts(char)
+    if not (facts and facts.reps) then return nil end
+    local value = facts.reps[faction] or 0          -- a faction not met yet is Neutral
+    for level, name in ipairs(STANDING_NAME) do
+        if name == standing or Pages.StandingName(level) == standing then return value >= Pages.STANDING_FLOOR[level] end
+    end
+    return nil
+end
+
 -- How many pieces a character still has to get.
 function Pages.ToGet(char)
     local n = 0
